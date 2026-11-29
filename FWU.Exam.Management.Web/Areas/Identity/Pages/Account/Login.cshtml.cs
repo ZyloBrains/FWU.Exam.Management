@@ -14,12 +14,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
 [AllowAnonymous]
+[EnableRateLimiting("account-actions")]
 public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUser> userManager, AppDbContext context, ILogger<LoginModel> logger, IAuditLogWriter auditLogWriter, ITenantContext tenantContext) : PageModel
 {
     private const string MustChangePasswordClaimType = "must_change_password";
@@ -106,6 +108,21 @@ public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUse
                 if (!await userManager.CheckPasswordAsync(user, Input.Password))
                 {
                     logger.LogWarning("Login failed for {Input} - invalid password", Input.EmailOrRegNumber);
+
+                    // Identity does not enforce lockout unless failed attempts are recorded.
+                    // Ensure existing accounts participate too, not only newly created ones.
+                    await userManager.SetLockoutEnabledAsync(user, true);
+                    await userManager.AccessFailedAsync(user);
+
+                    if (await userManager.IsLockedOutAsync(user))
+                    {
+                        logger.LogWarning("User account locked out after repeated failures: {Input}", Input.EmailOrRegNumber);
+                        await auditLogWriter.LogAsync(ActivityTypes.UserLoginLockedOut,
+                            $"Login blocked for locked-out user {Input.EmailOrRegNumber}",
+                            new { username = Input.EmailOrRegNumber, reason = "max_failed_attempts" }, AuditSeverity.Warning);
+                        return RedirectToPage("./Lockout");
+                    }
+
                     await auditLogWriter.LogAsync(ActivityTypes.UserLoginFailed,
                         $"Login failed for {Input.EmailOrRegNumber} - user not found or invalid credentials",
                         new { username = Input.EmailOrRegNumber, reason = "invalid_credentials" }, AuditSeverity.Warning);
@@ -126,6 +143,7 @@ public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUse
                     return Page();
                 }
 
+                await userManager.ResetAccessFailedCountAsync(user);
                 logger.LogInformation("User logged in.");
 
                 var tenant = await ResolveUserTenantAsync(user);
