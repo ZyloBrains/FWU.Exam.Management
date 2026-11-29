@@ -10,10 +10,12 @@ using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
+[EnableRateLimiting("account-actions")]
 public class ResetPasswordModel(UserManager<AppUser> userManager, IAuditLogWriter auditLogWriter) : PageModel
 {
 

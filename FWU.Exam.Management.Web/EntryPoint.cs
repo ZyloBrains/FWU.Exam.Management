@@ -23,7 +23,10 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpsPolicy;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using QuestPDF.Infrastructure;
 
 public partial class EntryPoint
@@ -45,6 +48,8 @@ public partial class EntryPoint
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Host.UseSerilog();
+
+        builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
@@ -81,14 +86,32 @@ public partial class EntryPoint
             options.Password.RequireNonAlphanumeric = true;
             options.Password.RequiredLength = 8;
             options.Password.RequiredUniqueChars = 1;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AppDbContext>();
 
         var isDevelopment = builder.Environment.IsDevelopment();
 
+        if (!isDevelopment)
+        {
+            builder.Services.Configure<HstsOptions>(options =>
+            {
+                options.MaxAge = TimeSpan.FromDays(365);
+                // Do not include subdomains until every subdomain is confirmed HTTPS.
+                options.IncludeSubDomains = false;
+                options.Preload = false;
+            });
+        }
+
         builder.Services.ConfigureApplicationCookie(options =>
         {
+            // Explicit path is required: tenant routes set Request.PathBase, and
+            // without this SignOut deletes the cookie at /tenant/{code} while
+            // login sets it at /, leaving the session authenticated after logout.
+            options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = isDevelopment ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Lax;
@@ -167,23 +190,41 @@ public partial class EntryPoint
             options.Cookie.SameSite = SameSiteMode.Lax;
         });
 
+        builder.Services.Configure<CookieTempDataProviderOptions>(options =>
+        {
+            options.Cookie.Path = "/";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = isDevelopment ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+        });
+
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.AddFixedWindowLimiter("fixed", limiterOptions =>
+            options.OnRejected = async (rejected, cancellationToken) =>
             {
-                limiterOptions.PermitLimit = 100;
-                limiterOptions.Window = TimeSpan.FromMinutes(1);
-                limiterOptions.QueueLimit = 0;
-            });
+                if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    rejected.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
+                }
 
-            options.AddFixedWindowLimiter("login", limiterOptions =>
-            {
-                limiterOptions.PermitLimit = 10;
-                limiterOptions.Window = TimeSpan.FromMinutes(1);
-                limiterOptions.QueueLimit = 0;
-            });
+                await rejected.HttpContext.Response.WriteAsync(
+                    "Too many attempts. Please try again later.", cancellationToken);
+            };
+
+            // Partition by the submitted account, not by policy name, otherwise
+            // one attacker would consume the limit for every real student.
+            options.AddPolicy("account-actions", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    AccountActionRateLimitKey.Build(context),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
         });
 
         builder.Services.AddAuthorization();
@@ -257,6 +298,7 @@ public partial class EntryPoint
         builder.Services.AddSession(options =>
         {
             options.IdleTimeout = TimeSpan.FromMinutes(30);
+            options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = isDevelopment ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Lax;
@@ -334,7 +376,6 @@ public partial class EntryPoint
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
-        app.UseRateLimiter();
 
         app.UseMiddleware<TenantResolutionMiddleware>();
 
@@ -343,7 +384,13 @@ public partial class EntryPoint
 
         app.UseRouting();
 
+        // Must run after routing so [EnableRateLimiting] endpoint metadata is visible.
+        app.UseRateLimiter();
+
         app.UseAuthentication();
+
+        // Rejects URL/cookie tenant switches after the user principal is known.
+        app.UseMiddleware<TenantAuthorizationMiddleware>();
 
         app.UseFacultyResolution();
 
@@ -386,4 +433,5 @@ public partial class EntryPoint
             StringComparison.OrdinalIgnoreCase)
             || string.Equals(request.ContentType, "application/json", StringComparison.OrdinalIgnoreCase);
     }
+
 }
