@@ -5,6 +5,7 @@ using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
+using FWU.Exam.Management.Domain.Helpers;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
@@ -291,7 +292,7 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
 
     public async Task<int> PromoteCompletedSemestersAsync()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = NepalTime.Today;
         var created = 0;
 
         var activeEnrollments = await context.SemesterEnrollments
@@ -416,7 +417,7 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
 
             if (endedDate == null || endedDate >= today) continue;
             if (mainSchedule.AdmissionCardReleaseDate == null ||
-                mainSchedule.AdmissionCardReleaseDate.Value.Date >= DateTime.UtcNow.Date)
+                DateOnly.FromDateTime(mainSchedule.AdmissionCardReleaseDate.Value) >= today)
             {
                 continue;
             }

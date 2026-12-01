@@ -65,12 +65,12 @@
                     </div>
                     <div>
                         <label asp-for="StartDate" class="text-sm font-medium text-gray-700 block mb-1">Start Date (AD)</label>
-                        <input asp-for="StartDate" type="date" min="@(Model.Id == 0 ? DateTime.Today.ToString("yyyy-MM-dd") : "")" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                        <input asp-for="StartDate" type="date" min="@(Model.Id == 0 ? NepalTime.Today.ToString("yyyy-MM-dd") : "")" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
                         <span asp-validation-for="StartDate" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
                     <div>
                         <label asp-for="EndDate" class="text-sm font-medium text-gray-700 block mb-1">End Date (AD)</label>
-                        <input asp-for="EndDate" type="date" min="@(Model.Id == 0 ? DateTime.Today.ToString("yyyy-MM-dd") : "")" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                        <input asp-for="EndDate" type="date" min="@(Model.Id == 0 ? NepalTime.Today.ToString("yyyy-MM-dd") : "")" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
                         <span asp-validation-for="EndDate" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
                 </div>
@@ -138,7 +138,7 @@
     <script>
         $(function () { $('.select2').select2({ width: 'resolve' }); });
 
-        var todayStr = '@DateTime.Today.ToString("yyyy-MM-dd")';
+        var todayStr = '@NepalTime.Today.ToString("yyyy-MM-dd")';
         var isEdit = @(Model.Id == 0 ? "false" : "true");
         var originalStart = '@(Model.StartDate?.ToString("yyyy-MM-dd") ?? "")';
         var originalEnd = '@(Model.EndDate?.ToString("yyyy-MM-dd") ?? "")';

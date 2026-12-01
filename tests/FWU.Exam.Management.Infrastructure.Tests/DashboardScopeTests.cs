@@ -5,6 +5,7 @@ using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -85,7 +86,7 @@ public class DashboardScopeTests
         // this faculty (ProgramId=1 -> FacultyId=1). Under the old FacultyAdmin-first
         // precedence a CollegeAdmin+FacultyAdmin user would leak it; college scope
         // must exclude it.
-        ctx.ExamSchedules.Add(TestData.Schedule(21, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.UtcNow), null));
+        ctx.ExamSchedules.Add(TestData.Schedule(21, 1, TestData.Regular, NepalTime.Today, null));
         ctx.ApplicationVouchers.Add(TestData.Voucher(1, 1, 21));
         ctx.ApplicationVouchers.Add(TestData.Voucher(2, 2, 21));
 

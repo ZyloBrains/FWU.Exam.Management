@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure.Services;
@@ -121,7 +122,7 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), null));
+            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today.AddDays(-1), null));
         });
 
         var service = CreateService(db);
@@ -136,7 +137,7 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today), null));
+            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today, null));
         });
 
         var service = CreateService(db);
@@ -151,8 +152,8 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            var schedule = TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), null);
-            schedule.ExtendedDate = DateTime.Today.AddDays(5);
+            var schedule = TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today.AddDays(-1), null);
+            schedule.ExtendedDate = NepalTime.Today.AddDays(5).ToDateTime(TimeOnly.MinValue);
             ctx.ExamSchedules.Add(schedule);
         });
 
@@ -168,8 +169,8 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            var schedule = TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-10)), null);
-            schedule.ExtendedDate = DateTime.Today.AddDays(-1);
+            var schedule = TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today.AddDays(-10), null);
+            schedule.ExtendedDate = NepalTime.Today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
             ctx.ExamSchedules.Add(schedule);
         });
 
@@ -180,14 +181,46 @@ public class ExamScheduleServiceTests
     }
 
     [Fact]
+    public async Task GetExamSchedulesAsync_ExpiredFilter_IsDateBased_EvenAfterDeactivation()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), ctx =>
+        {
+            TestData.SeedBase(ctx);
+
+            // Date passed and the background job already set IsActive=false.
+            var expired = TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today.AddDays(-1), null);
+            expired.IsActive = false;
+            ctx.ExamSchedules.Add(expired);
+
+            // Manually deactivated but still within its date window.
+            var inactive = TestData.Schedule(12, 1, TestData.Regular, NepalTime.Today.AddDays(5), null);
+            inactive.IsActive = false;
+            ctx.ExamSchedules.Add(inactive);
+        });
+
+        var userContext = new TestUserContext().WithUser(null, null, null, [], [Role.SuperAdmin]);
+        var service = new ExamScheduleService(db.Context, userContext, TestTenantContext.Standard());
+
+        var (expiredItems, expiredTotal) = await service.GetExamSchedulesAsync(
+            1, 10, null, "Id", "asc", status: "expired");
+        Assert.Equal(1, expiredTotal);
+        Assert.Equal(11, Assert.Single(expiredItems).Id);
+
+        var (inactiveItems, inactiveTotal) = await service.GetExamSchedulesAsync(
+            1, 10, null, "Id", "asc", status: "inactive");
+        Assert.Equal(1, inactiveTotal);
+        Assert.Equal(12, Assert.Single(inactiveItems).Id);
+    }
+
+    [Fact]
     public async Task CreateExamScheduleAsync_DerivesBsDates_WhenAdProvided()
     {
         using var db = new TestDb(TestTenantContext.Standard(), ctx => TestData.SeedBase(ctx));
         var service = CreateService(db);
 
-        var schedule = TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(30)), null);
-        schedule.StartDate = DateOnly.FromDateTime(DateTime.Today.AddDays(30));
-        schedule.EndDate = DateOnly.FromDateTime(DateTime.Today.AddDays(44));
+        var schedule = TestData.Schedule(11, 1, TestData.Regular, NepalTime.Today.AddDays(30), null);
+        schedule.StartDate = NepalTime.Today.AddDays(30);
+        schedule.EndDate = NepalTime.Today.AddDays(44);
         schedule.StartDateBs = null;
         schedule.EndDateBs = null;
 

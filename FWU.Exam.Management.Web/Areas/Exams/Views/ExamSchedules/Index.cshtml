@@ -22,7 +22,7 @@
     if (currentProgramId.HasValue) exportRouteValues["programId"] = currentProgramId.Value.ToString();
     if (currentExamTypeId.HasValue) exportRouteValues["examTypeId"] = currentExamTypeId.Value.ToString();
     if (!string.IsNullOrWhiteSpace(currentStatus)) exportRouteValues["status"] = currentStatus;
-    var today = DateOnly.FromDateTime(DateTime.Today);
+    var today = NepalTime.Today;
 }
 
 <div class="space-y-6">
@@ -194,7 +194,10 @@
                         </td>
                         <td class="px-4 py-3">
                             @{
-                                var isExpired = item.IsActive && item.EndDate.HasValue && item.EndDate.Value < today
+                                // Expiry is purely date-based. The background job sets IsActive=false
+                                // for expired schedules, but they must still render as "Expired" rather
+                                // than "Inactive".
+                                var isExpired = item.EndDate.HasValue && item.EndDate.Value < today
                                     && (!item.ExtendedDate.HasValue || DateOnly.FromDateTime(item.ExtendedDate.Value) < today);
                             }
                             @if (isExpired)
@@ -283,7 +286,7 @@
                         </div>
                         <div>
                             @{
-                                var isExpiredMobile = item.IsActive && item.EndDate.HasValue && item.EndDate.Value < today
+                                var isExpiredMobile = item.EndDate.HasValue && item.EndDate.Value < today
                                     && (!item.ExtendedDate.HasValue || DateOnly.FromDateTime(item.ExtendedDate.Value) < today);
                             }
                             @if (isExpiredMobile)

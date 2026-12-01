@@ -10,6 +10,7 @@ using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Entities.Subjects;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Enums;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -147,7 +148,7 @@ public class StudentDashboardService(
 
         var allSchedules = await query.ToListAsync();
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = NepalTime.Today;
 
         var filtered = new List<ExamSchedule>();
         foreach (var schedule in allSchedules)
@@ -908,7 +909,7 @@ public class StudentDashboardService(
         var extendedCharge = 0m;
         if (schedule?.ExtendedDate.HasValue == true && schedule.EndDate.HasValue)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = NepalTime.Today;
             var effectiveEnd = DateOnly.FromDateTime(schedule.ExtendedDate.Value);
             if (today > schedule.EndDate.Value && today <= effectiveEnd)
             {
@@ -1966,8 +1967,8 @@ public class StudentDashboardService(
 
         if (voucherIds.Count == 0) return false;
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var todayDateTime = DateTime.Today;
+        var today = NepalTime.Today;
+        var todayDateTime = today.ToDateTime(TimeOnly.MinValue);
 
         return await context.ExamRegistrations!
             .AsNoTracking()

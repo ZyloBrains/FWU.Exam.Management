@@ -4,6 +4,13 @@
 
 @{
     ViewData["Title"] = "Exam Schedule Details";
+
+    var today = NepalTime.Today;
+    // Expiry is purely date-based so it stays "Expired" after the background job
+    // flips IsActive to false.
+    var isExpired = Model.EndDate.HasValue
+        && Model.EndDate.Value < today
+        && (!Model.ExtendedDate.HasValue || DateOnly.FromDateTime(Model.ExtendedDate.Value) < today);
 }
 
 <div class="space-y-6">
@@ -161,7 +168,13 @@
         <div>
             <p class="text-xs sm:text-sm font-medium text-gray-600">Status</p>
             <div class="mt-1">
-                @if (Model!.IsActive)
+                @if (isExpired)
+                {
+                    <span class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-700 rounded-full">
+                        <i class="fas fa-hourglass-end mr-1"></i> Expired
+                    </span>
+                }
+                else if (Model!.IsActive)
                 {
                     <span class="px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-700 rounded-full">
                         <i class="fas fa-check-circle mr-1"></i> Active

@@ -1,5 +1,6 @@
 using FWU.Exam.Management.Domain.Entities.CollegeAdmins;
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure.Services;
 using Xunit;
 
@@ -51,7 +52,7 @@ public class SubjectOfferingServiceTests
         {
             TestData.SeedBase(ctx);
             ctx.StudentRegistrations.Add(TestData.StudentRegistration(1, "reg@test.com"));
-            ctx.ExamSchedules.Add(TestData.Schedule(21, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.UtcNow), null));
+            ctx.ExamSchedules.Add(TestData.Schedule(21, 1, TestData.Regular, NepalTime.Today, null));
             ctx.ApplicationVouchers.Add(TestData.Voucher(1, 1, 21));
             ctx.ExamRegistrations.Add(TestData.ExamRegistration(1, 21, 1));
             ctx.ExamSubjectResults.Add(TestData.Result(1, 1, ReferencedOfferingId, TestData.Regular, "C"));

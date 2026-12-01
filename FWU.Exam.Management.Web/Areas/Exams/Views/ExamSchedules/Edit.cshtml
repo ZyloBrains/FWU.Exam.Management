@@ -3,9 +3,10 @@
 
 @{
     ViewData["Title"] = "Edit Exam Schedule";
-    var today = DateOnly.FromDateTime(DateTime.Today);
-    var minStartDate = Model.StartDate.HasValue && Model.StartDate.Value >= today ? DateTime.Today.ToString("yyyy-MM-dd") : "";
-    var minEndDate = Model.EndDate.HasValue && Model.EndDate.Value >= today ? DateTime.Today.ToString("yyyy-MM-dd") : "";
+    var today = NepalTime.Today;
+    var todayIso = today.ToString("yyyy-MM-dd");
+    var minStartDate = Model.StartDate.HasValue && Model.StartDate.Value >= today ? todayIso : "";
+    var minEndDate = Model.EndDate.HasValue && Model.EndDate.Value >= today ? todayIso : "";
     var electiveConfig = ViewBag.ElectiveConfig as ExamScheduleElectiveConfigDto ?? new ExamScheduleElectiveConfigDto { AvailableElectives = 0, MinElectiveSubjects = Model?.MinElectiveSubjects ?? 1 };
 }
 

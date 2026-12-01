@@ -33,11 +33,12 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
     public async Task DeactivateExpiredSchedulesAsync()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = NepalTime.Today;
+        var todayStart = today.ToDateTime(TimeOnly.MinValue);
         var expired = await context.ExamSchedules
             .Where(e => e.IsActive
                         && e.EndDate != null
-                        && ((e.ExtendedDate != null && DateOnly.FromDateTime(e.ExtendedDate.Value) < today)
+                        && ((e.ExtendedDate != null && e.ExtendedDate < todayStart)
                             || (e.ExtendedDate == null && e.EndDate < today)))
             .ToListAsync();
 
@@ -148,7 +149,7 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
             if (extendedChanged)
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = NepalTime.Today;
                 var threshold = examSchedule.EndDate.Value.AddDays(-7);
                 if (today < threshold && today < examSchedule.EndDate.Value)
                 {
@@ -197,7 +198,7 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
             throw new InvalidOperationException("Start date cannot be after end date.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = NepalTime.Today;
 
         var startChanged = existing == null || schedule.StartDate != existing.StartDate;
         var endChanged = existing == null || schedule.EndDate != existing.EndDate;
@@ -725,16 +726,21 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
         if (!string.IsNullOrEmpty(status))
         {
-            var todayDate = DateOnly.FromDateTime(DateTime.Today);
-            var todayDateTime = DateTime.Today;
+            var todayDate = NepalTime.Today;
+            var todayDateTime = todayDate.ToDateTime(TimeOnly.MinValue);
 
             query = status.ToLower() switch
             {
                 "active" => query.Where(s => s.IsActive && (s.EndDate == null || s.EndDate >= todayDate
                     || (s.ExtendedDate != null && s.ExtendedDate >= todayDateTime))),
-                "expired" => query.Where(s => s.IsActive && s.EndDate != null && s.EndDate < todayDate
+                // Expiry is purely date-based: once the effective end date has passed the
+                // schedule is "Expired", even after the background job sets IsActive=false.
+                "expired" => query.Where(s => s.EndDate != null && s.EndDate < todayDate
                     && (s.ExtendedDate == null || s.ExtendedDate < todayDateTime)),
-                "inactive" => query.Where(s => !s.IsActive),
+                // "Inactive" means manually deactivated while still within its date window.
+                "inactive" => query.Where(s => !s.IsActive
+                    && (s.EndDate == null || s.EndDate >= todayDate
+                        || (s.ExtendedDate != null && s.ExtendedDate >= todayDateTime))),
                 _ => query
             };
         }

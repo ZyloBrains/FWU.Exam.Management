@@ -8,6 +8,7 @@ using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Entities.Subjects;
 using FWU.Exam.Management.Domain.Enums;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -123,7 +124,7 @@ public class StudentDashboardServiceTests
             ctx.Users.Add(TestData.User(UserId, Email));
             ctx.StudentRegistrations.Add(TestData.StudentRegistration(1, Email));
             var schedule = TestData.Schedule(11, 2, TestData.Regular, Past, null);
-            schedule.ExtendedDate = DateTime.Today.AddDays(5);
+            schedule.ExtendedDate = NepalTime.Today.AddDays(5).ToDateTime(TimeOnly.MinValue);
             ctx.ExamSchedules.Add(schedule);
             ctx.ApplicationVouchers.Add(TestData.Voucher(1, 1, 11));
             var er = TestData.ExamRegistration(1, 11, 1);
@@ -1844,8 +1845,8 @@ public class StudentDashboardServiceTests
         {
             TestData.SeedBase(ctx);
             var schedule = FeeSchedule();
-            schedule.EndDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-2));
-            schedule.ExtendedDate = DateTime.Today.AddDays(3);
+            schedule.EndDate = NepalTime.Today.AddDays(-2);
+            schedule.ExtendedDate = NepalTime.Today.AddDays(3).ToDateTime(TimeOnly.MinValue);
             schedule.ExtendedDateCharge = 1000;
             ctx.ExamSchedules.Add(schedule);
         });

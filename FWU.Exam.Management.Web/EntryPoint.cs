@@ -277,6 +277,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddScoped<IStudentRegistrationService, StudentRegistrationService>();
         builder.Services.AddScoped<IExamScheduleService, ExamScheduleService>();
+        builder.Services.AddHostedService<ExamScheduleExpiryBackgroundService>();
         builder.Services.AddScoped<IProgramService, ProgramService>();
         builder.Services.AddScoped<ILevelService, LevelService>();
         builder.Services.AddScoped<IGenderService, GenderService>();

@@ -9,6 +9,7 @@ using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Permissions;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using FWU.Exam.Management.Infrastructure.Services;
@@ -650,7 +651,7 @@ public class StudentDashboardController(
 
         if (schedule.ExtendedDate.HasValue && schedule.EndDate.HasValue)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = NepalTime.Today;
             var effectiveEnd = DateOnly.FromDateTime(schedule.ExtendedDate.Value);
             if (today > schedule.EndDate.Value && today <= effectiveEnd)
             {
@@ -2621,9 +2622,10 @@ public class StudentDashboardController(
 
     private static bool IsScheduleDeadlinePassed(ExamSchedule schedule)
     {
-        var effectiveDate = schedule.ExtendedDate?.Date
-            ?? schedule.EndDate?.ToDateTime(TimeOnly.MinValue).Date;
+        var effectiveDate = schedule.ExtendedDate.HasValue
+            ? DateOnly.FromDateTime(schedule.ExtendedDate.Value)
+            : schedule.EndDate;
 
-        return effectiveDate.HasValue && DateTime.Now.Date > effectiveDate.Value;
+        return effectiveDate.HasValue && NepalTime.Today > effectiveDate.Value;
     }
 }

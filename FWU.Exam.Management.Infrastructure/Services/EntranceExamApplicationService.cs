@@ -9,6 +9,7 @@ using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Helpers;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -373,7 +374,7 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
 
     public async Task<bool> IsExamScheduleOpenAsync(int programId, int collegeId, int academicYearId)
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = NepalTime.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)
@@ -655,7 +656,7 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
 
     public async Task<List<AvailableScheduleDto>> GetAvailableExamSchedulesAsync()
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = NepalTime.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)
