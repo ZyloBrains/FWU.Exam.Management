@@ -7,8 +7,11 @@ using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
+using FWU.Exam.Management.Web.Helpers;
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
+[EnableRateLimiting("login")]
 public class LoginWithRecoveryCodeModel(
     SignInManager<AppUser> signInManager,
     UserManager<AppUser> userManager,
@@ -86,7 +89,7 @@ public class LoginWithRecoveryCodeModel(
         if (result.IsLockedOut)
         {
             logger.LogWarning("User account locked out.");
-            return RedirectToPage("./Lockout");
+            return await AccountLockoutPageHelper.RedirectToLockoutAsync(this, userManager, user);
         }
         else
         {

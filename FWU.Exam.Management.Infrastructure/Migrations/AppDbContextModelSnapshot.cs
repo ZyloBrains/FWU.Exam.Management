@@ -4244,11 +4244,17 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<int?>("FacultyId")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset?>("FailedLoginWindowStartedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("LastLockoutAtUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -4275,6 +4281,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.Property<string>("ProfilePath")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("RecentLockoutCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");

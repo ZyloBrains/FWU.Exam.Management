@@ -6,10 +6,13 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using FWU.Exam.Management.Infrastructure.Data.Models;
+using FWU.Exam.Management.Web.Helpers;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
+[EnableRateLimiting("login")]
 public class LoginWith2faModel(
     SignInManager<AppUser> signInManager,
     UserManager<AppUser> userManager,
@@ -104,7 +107,7 @@ public class LoginWith2faModel(
         else if (result.IsLockedOut)
         {
             logger.LogWarning("User with ID '{UserId}' account locked out.", user.Id);
-            return RedirectToPage("./Lockout");
+            return await AccountLockoutPageHelper.RedirectToLockoutAsync(this, userManager, user);
         }
         else
         {

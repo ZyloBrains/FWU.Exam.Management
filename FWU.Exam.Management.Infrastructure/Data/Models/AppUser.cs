@@ -14,6 +14,9 @@ public class AppUser: IdentityUser, IAuditable
     public DateTime? ValidFrom { get; set; }
     public DateTime? ValidTo { get; set; }
     public string? Remarks { get; set; }
+    public DateTimeOffset? FailedLoginWindowStartedAtUtc { get; set; }
+    public int RecentLockoutCount { get; set; }
+    public DateTimeOffset? LastLockoutAtUtc { get; set; }
 
     public int? FacultyId { get; set; }
     public Faculty? Faculty { get; set; }
