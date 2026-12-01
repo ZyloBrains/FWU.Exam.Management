@@ -10,6 +10,7 @@ public static class ActivityTypes
     public const string UserLogin = "user.login";
     public const string UserLoginFailed = "user.login_failed";
     public const string UserLoginLockedOut = "user.login_locked_out";
+    public const string UserUnlocked = "user.unlocked";
     public const string UserLogout = "user.logout";
     public const string UserPasswordResetRequested = "user.password_reset_requested";
     public const string UserPasswordReset = "user.password_reset";

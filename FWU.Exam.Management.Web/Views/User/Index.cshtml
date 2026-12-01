@@ -1,4 +1,5 @@
 @model IEnumerable<UserListItemViewModel>
+@using FWU.Exam.Management.Domain.Constants
 
 @{
     ViewData["Title"] = "Users";
@@ -33,6 +34,13 @@
             </div>
         </div>
         <div class="flex items-center gap-2">
+            @if (User.IsInRole(Role.SuperAdmin) || User.IsInRole(Role.FacultyAdmin))
+            {
+                <a asp-action="LockedAccounts"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-100 text-amber-800 text-xs sm:text-sm font-medium rounded-lg hover:bg-amber-200 transition-colors duration-200 shadow-sm">
+                    <i class="fas fa-lock text-xs"></i> Locked Accounts
+                </a>
+            }
             @await Html.PartialAsync("_ExportDropdown", new ExportDropdownModel
             {
                 ButtonClass = "bg-gray-800 hover:bg-gray-900",

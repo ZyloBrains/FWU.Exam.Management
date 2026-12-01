@@ -10,6 +10,7 @@ using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Web.ViewModels;
 using FWU.Exam.Management.Web.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -707,6 +708,111 @@ public class UserController(
         TempData["SuccessMessage"] = "User roles updated successfully!";
         return RedirectToAction(nameof(Index));
     }
+
+    [Authorize(Roles = Role.SuperAdmin + "," + Role.FacultyAdmin)]
+    public async Task<IActionResult> LockedAccounts(string? search = null, int page = 1, int pageSize = 10)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 5, 50);
+        var now = DateTimeOffset.UtcNow;
+
+        IQueryable<AppUser> usersQuery = userManager.Users
+            .AsNoTracking()
+            .Include(u => u.Faculty)
+            .Include(u => u.College)
+            .ApplyScope(userContext)
+            .Where(u => u.IsActive && u.LockoutEnabled && u.LockoutEnd > now);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            usersQuery = usersQuery.Where(u =>
+                (u.UserName != null && u.UserName.ToLower().Contains(term)) ||
+                (u.Email != null && u.Email.ToLower().Contains(term)) ||
+                (u.FullName != null && u.FullName.ToLower().Contains(term)));
+        }
+
+        var totalCount = await usersQuery.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        if (totalPages > 0)
+            page = Math.Min(page, totalPages);
+
+        var accounts = await usersQuery
+            .OrderBy(u => u.LockoutEnd)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(u => new LockedAccountViewModel
+            {
+                Id = u.Id,
+                UserName = u.UserName ?? string.Empty,
+                Email = u.Email ?? string.Empty,
+                FullName = u.FullName,
+                FacultyName = u.Faculty == null ? null : u.Faculty.Name,
+                CollegeName = u.College == null ? null : u.College.Name,
+                LockoutEnd = u.LockoutEnd,
+                AccessFailedCount = u.AccessFailedCount
+            })
+            .ToListAsync();
+
+        return View(new LockedAccountsPageViewModel
+        {
+            Search = search,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages,
+            Accounts = accounts
+        });
+    }
+
+    [Authorize(Roles = Role.SuperAdmin + "," + Role.FacultyAdmin)]
+    [RequirePermission("users.edit")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnlockAccount(string id, string? search, int page = 1, int pageSize = 10)
+    {
+        var user = await LoadScopedUserAsync(id);
+        if (user == null)
+            return NotFound();
+
+        if (!await CanManageTargetAsync(user))
+            return Forbid();
+
+        if (!user.IsActive)
+        {
+            TempData["ErrorMessage"] = "This account is inactive and cannot sign in.";
+            return RedirectToAction(nameof(LockedAccounts), new { search, page, pageSize });
+        }
+
+        if (!await userManager.IsLockedOutAsync(user))
+        {
+            TempData["ErrorMessage"] = "This account is no longer locked.";
+            return RedirectToAction(nameof(LockedAccounts), new { search, page, pageSize });
+        }
+
+        var resetResult = await userManager.ResetAccessFailedCountAsync(user);
+        if (!resetResult.Succeeded)
+        {
+            TempData["ErrorMessage"] = string.Join(" ", resetResult.Errors.Select(error => error.Description));
+            return RedirectToAction(nameof(LockedAccounts), new { search, page, pageSize });
+        }
+
+        var unlockResult = await userManager.SetLockoutEndDateAsync(user, null);
+        if (!unlockResult.Succeeded)
+        {
+            TempData["ErrorMessage"] = string.Join(" ", unlockResult.Errors.Select(error => error.Description));
+            return RedirectToAction(nameof(LockedAccounts), new { search, page, pageSize });
+        }
+
+        await auditLogWriter.LogAsync(ActivityTypes.UserUnlocked,
+            $"Admin unlocked account {user.UserName}",
+            new { userId = user.Id, userName = user.UserName, unlockedBy = userContext.UserId },
+            entityName: "AppUser", entityId: user.Id);
+
+        TempData["SuccessMessage"] = $"Account '{user.UserName}' was unlocked successfully.";
+        return RedirectToAction(nameof(LockedAccounts), new { search, page, pageSize });
+    }
+
     [RequirePermission("users.edit")]
     public async Task<IActionResult> ResetPassword(string? userId, string? search, int page = 1, int pageSize = 10)
     {

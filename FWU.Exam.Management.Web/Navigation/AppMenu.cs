@@ -49,6 +49,7 @@ public static class AppMenu
             "text-blue-600", "bg-blue-100", "group-hover:bg-blue-200",
             [
                 M("All Users", "fa-list", ["users.view"], R(null, "User", "Index"), ["users", "accounts", "user list"]),
+                M("Locked Accounts", "fa-unlock-alt", ["users.view"], R(null, "User", "LockedAccounts"), ["locked accounts", "account lockout", "unlock"]),
                 M("Create New User", "fa-user-plus", ["users.create"], R(null, "User", "Create"), ["new user", "add user"]),
                 M("Reset Password", "fa-key", ["users.edit"], R(null, "User", "ResetPassword"), ["password", "reset"]),
                 M("Roles", "fa-user-shield", ["roles.view"], R(null, "Role", "Index"), ["role"], [R(null, "Role", null)]),

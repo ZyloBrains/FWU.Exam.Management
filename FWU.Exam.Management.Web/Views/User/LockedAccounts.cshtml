@@ -1,0 +1,138 @@
+@model LockedAccountsPageViewModel
+
+@{
+    ViewData["Title"] = "Locked Accounts";
+}
+
+<div class="space-y-6">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 bg-amber-100 rounded-xl flex items-center justify-center">
+                <i class="fas fa-unlock-alt text-amber-700 text-lg"></i>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Far Western University</p>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Unlock Accounts</h1>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    Review locked accounts and restore sign-in access.
+                </p>
+            </div>
+        </div>
+        <a asp-action="Index"
+           class="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors">
+            <i class="fas fa-arrow-left text-xs"></i> Back to Users
+        </a>
+    </div>
+
+    <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-900">
+        Unlocking clears the failed sign-in counter and lockout time. The user must still enter the correct password.
+    </div>
+
+    <form method="get" asp-action="LockedAccounts" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row gap-3">
+        <label for="lockedAccountSearch" class="sr-only">Search locked accounts</label>
+        <input id="lockedAccountSearch" type="search" name="search" value="@Model.Search"
+               placeholder="Search by name, email, or registration number"
+               class="flex-1 px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        <button type="submit"
+                class="inline-flex justify-center items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+            <i class="fas fa-search text-xs"></i> Search
+        </button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search))
+        {
+            <a asp-action="LockedAccounts"
+               class="inline-flex justify-center items-center px-4 py-2.5 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors">
+                Clear
+            </a>
+        }
+    </form>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 class="font-semibold text-gray-800">Currently locked accounts</h2>
+            <span class="text-xs font-medium text-gray-500">@Model.TotalCount account(s)</span>
+        </div>
+
+        @if (Model.Accounts.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <div class="mx-auto w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-3">
+                    <i class="fas fa-check text-green-600"></i>
+                </div>
+                <p class="font-medium text-gray-800">No locked accounts found</p>
+                <p class="text-sm text-gray-500 mt-1">There are no active locked accounts in your authorized scope.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase">User</th>
+                            <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Faculty / College</th>
+                            <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Lockout ends (UTC)</th>
+                            <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Failed attempts</th>
+                            <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-5 py-4">
+                                    <div class="font-medium text-gray-800">@(account.FullName ?? account.UserName)</div>
+                                    <div class="text-xs text-gray-500">@account.UserName · @account.Email</div>
+                                </td>
+                                <td class="px-5 py-4 text-gray-600">
+                                    @(account.FacultyName ?? account.CollegeName ?? "—")
+                                </td>
+                                <td class="px-5 py-4 text-gray-600">
+                                    @(account.LockoutEnd?.UtcDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—")
+                                </td>
+                                <td class="px-5 py-4 text-gray-600">@account.AccessFailedCount</td>
+                                <td class="px-5 py-4 text-right">
+                                    <form asp-action="UnlockAccount" method="post" class="inline"
+                                          onsubmit="return confirm('Unlock this account? The user will still need the correct password.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@account.Id" />
+                                        <input type="hidden" name="search" value="@Model.Search" />
+                                        <input type="hidden" name="page" value="@Model.Page" />
+                                        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                                        <button type="submit"
+                                                class="inline-flex items-center gap-2 px-3 py-2 bg-amber-600 text-white text-xs font-semibold rounded-lg hover:bg-amber-700 transition-colors">
+                                            <i class="fas fa-unlock-alt"></i> Unlock
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-between">
+                    <span class="text-xs text-gray-500">Page @Model.Page of @Model.TotalPages</span>
+                    <div class="flex gap-2">
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-action="LockedAccounts" asp-route-search="@Model.Search"
+                               asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize"
+                               class="px-3 py-2 text-xs font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Previous</a>
+                        }
+                        @if (Model.Page < Model.TotalPages)
+                        {
+                            <a asp-action="LockedAccounts" asp-route-search="@Model.Search"
+                               asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize"
+                               class="px-3 py-2 text-xs font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Next</a>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
