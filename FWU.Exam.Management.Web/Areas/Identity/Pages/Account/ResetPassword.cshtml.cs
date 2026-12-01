@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
-[EnableRateLimiting("account-actions")]
+[EnableRateLimiting("password-reset")]
 public class ResetPasswordModel(UserManager<AppUser> userManager, IAuditLogWriter auditLogWriter) : PageModel
 {
 

@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using FWU.Exam.Management.Infrastructure.Interceptor;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using FWU.Exam.Management.Web.Middleware;
+using FWU.Exam.Management.Web.Identity;
 
 using System.IO.Compression;
 using Serilog;
@@ -88,10 +89,11 @@ public partial class EntryPoint
             options.Password.RequiredUniqueChars = 1;
             options.Lockout.AllowedForNewUsers = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
-            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddUserManager<AccountLockoutUserManager>();
 
         var isDevelopment = builder.Environment.IsDevelopment();
 
@@ -204,24 +206,48 @@ public partial class EntryPoint
 
             options.OnRejected = async (rejected, cancellationToken) =>
             {
+                var message = "Too many attempts. Please try again later.";
                 if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
-                    rejected.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
+                    var retryAfterSeconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+                    rejected.HttpContext.Response.Headers.RetryAfter =
+                        retryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    message = $"Too many attempts. Please try again in {retryAfterSeconds} seconds.";
                 }
 
-                await rejected.HttpContext.Response.WriteAsync(
-                    "Too many attempts. Please try again later.", cancellationToken);
+                rejected.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+                await rejected.HttpContext.Response.WriteAsync(message, cancellationToken);
             };
 
-            // Partition by the submitted account, not by policy name, otherwise
-            // one attacker would consume the limit for every real student.
-            options.AddPolicy("account-actions", context =>
+            options.AddPolicy("login", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    AccountActionRateLimitKey.Build(context),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
+            options.AddPolicy("account-recovery", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    AccountActionRateLimitKey.Build(context),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 3,
+                        Window = TimeSpan.FromMinutes(15),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
+            options.AddPolicy("password-reset", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1),
+                        Window = TimeSpan.FromMinutes(15),
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));

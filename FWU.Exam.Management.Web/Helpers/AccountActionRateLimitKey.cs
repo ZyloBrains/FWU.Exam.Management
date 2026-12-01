@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http;
 namespace FWU.Exam.Management.Web.Helpers;
 
 /// <summary>
-/// Builds the partition key used by the "account-actions" rate limiter.
+/// Builds the account-and-client partition key used by authentication rate limits.
 /// Including the client IP prevents an attacker from bypassing the limit by
 /// cycling through different email addresses or registration numbers.
 /// </summary>

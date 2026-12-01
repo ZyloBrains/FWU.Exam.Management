@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
 [AllowAnonymous]
-[EnableRateLimiting("account-actions")]
+[EnableRateLimiting("account-recovery")]
 public class ResendEmailConfirmationModel(UserManager<AppUser> userManager, INotificationService notificationService) : PageModel
 {
 
