@@ -720,10 +720,10 @@ public class UserController(
         var lockoutThreshold = identityOptions.Value.Lockout.MaxFailedAccessAttempts;
 
         IQueryable<AppUser> usersQuery = userManager.Users
+            .ApplyLockedAccountScope(context, userContext)
             .AsNoTracking()
             .Include(u => u.Faculty)
             .Include(u => u.College)
-            .ApplyScope(userContext)
             .Where(u => u.IsActive && u.LockoutEnabled && u.LockoutEnd > now);
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -774,7 +774,9 @@ public class UserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UnlockAccount(string id, string? search, int page = 1, int pageSize = 10)
     {
-        var user = await LoadScopedUserAsync(id);
+        var user = await userManager.Users
+            .ApplyLockedAccountScope(context, userContext)
+            .FirstOrDefaultAsync(u => u.Id == id);
         if (user == null)
             return NotFound();
 

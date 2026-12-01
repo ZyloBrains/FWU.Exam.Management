@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Exams;
@@ -210,5 +211,28 @@ public static class UserScopeExtensions
                 (u.CollegeId != null && collegeIds.Contains(u.CollegeId.Value)));
         }
         return query.Where(u => u.Id == user.UserId);
+    }
+
+    public static IQueryable<AppUser> ApplyLockedAccountScope(
+        this IQueryable<AppUser> query,
+        AppDbContext context,
+        IUserContext user)
+    {
+        if (user.IsSuperAdmin)
+            return query;
+
+        if (!user.IsFacultyAdmin || !user.FacultyId.HasValue)
+            return query.Where(_ => false);
+
+        var facultyId = user.FacultyId.Value;
+        var studentRoleIds = context.Roles
+            .Where(role => role.Name == Role.Student)
+            .Select(role => role.Id);
+
+        return query.Where(appUser =>
+            appUser.FacultyId == facultyId &&
+            context.UserRoles.Any(userRole =>
+                userRole.UserId == appUser.Id &&
+                studentRoleIds.Contains(userRole.RoleId)));
     }
 }
