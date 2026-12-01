@@ -2,10 +2,12 @@
 @using System.Text.Encodings.Web
 @using Microsoft.AspNetCore.Identity
 @using FWU.Exam.Management.Application.Interfaces
+@using FWU.Exam.Management.Domain.Interfaces
 @using FWU.Exam.Management.Web.Navigation
 @inject SignInManager<AppUser> SignInManager
 @inject UserManager<AppUser> UserManager
 @inject IPermissionService PermissionService
+@inject ITenantContext TenantContext
 
 @{
     // Helper to detect active route (works for both MVC and Razor Pages)
@@ -53,7 +55,16 @@
 
     var sideMenuRoles = sideMenuUser != null ? await UserManager.GetRolesAsync(sideMenuUser) : new List<string>();
 
-    bool ItemVisible(MenuItem item) => item.Permissions.Length == 0 || item.Permissions.Any(HasPerm);
+    bool ItemVisible(MenuItem item)
+    {
+        if (item.Permissions.Length > 0 && !item.Permissions.Any(HasPerm)) return false;
+        if (item.RoleGate == null && item.CentralTenantRoleGate == null) return true;
+
+        return (item.RoleGate != null && sideMenuRoles.Contains(item.RoleGate)) ||
+               (item.CentralTenantRoleGate != null &&
+                TenantContext.IsCentralTenant &&
+                sideMenuRoles.Contains(item.CentralTenantRoleGate));
+    }
     // Active state detection for sections
     var isUserActive = IsActive(controllerName: "User") || IsActive(page: "/Account/ForgotPassword") ||
                        IsActive(controllerName: "Role") || IsActive(controllerName: "RolePermissionManager", areaName: "Admin") ||

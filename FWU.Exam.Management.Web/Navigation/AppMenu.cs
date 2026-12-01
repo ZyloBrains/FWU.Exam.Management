@@ -10,7 +10,9 @@ public sealed record MenuItem(
     string[] Permissions,
     MenuRoute Target,
     string[] Aliases,
-    MenuRoute[]? ActiveOns = null);
+    MenuRoute[]? ActiveOns = null,
+    string? RoleGate = null,
+    string? CentralTenantRoleGate = null);
 
 public sealed record MenuSection(
     string Key,
@@ -34,8 +36,16 @@ public static class AppMenu
 {
     private static MenuRoute R(string? area, string? controller, string? action, string? page = null) => new(area, controller, action, page);
 
-    private static MenuItem M(string label, string icon, string[] perms, MenuRoute target, string[] aliases, MenuRoute[]? active = null)
-        => new(label, icon, perms, target, aliases, active);
+    private static MenuItem M(
+        string label,
+        string icon,
+        string[] perms,
+        MenuRoute target,
+        string[] aliases,
+        MenuRoute[]? active = null,
+        string? roleGate = null,
+        string? centralTenantRoleGate = null)
+        => new(label, icon, perms, target, aliases, active, roleGate, centralTenantRoleGate);
 
     public static MenuSection[] Sections { get; } =
     [
@@ -49,7 +59,8 @@ public static class AppMenu
             "text-blue-600", "bg-blue-100", "group-hover:bg-blue-200",
             [
                 M("All Users", "fa-list", ["users.view"], R(null, "User", "Index"), ["users", "accounts", "user list"]),
-                M("Locked Accounts", "fa-unlock-alt", ["users.view"], R(null, "User", "LockedAccounts"), ["locked accounts", "account lockout", "unlock"]),
+                M("Locked Accounts", "fa-unlock-alt", ["users.view"], R(null, "User", "LockedAccounts"), ["locked accounts", "account lockout", "unlock"],
+                    roleGate: Role.FacultyAdmin, centralTenantRoleGate: Role.SuperAdmin),
                 M("Create New User", "fa-user-plus", ["users.create"], R(null, "User", "Create"), ["new user", "add user"]),
                 M("Reset Password", "fa-key", ["users.edit"], R(null, "User", "ResetPassword"), ["password", "reset"]),
                 M("Roles", "fa-user-shield", ["roles.view"], R(null, "Role", "Index"), ["role"], [R(null, "Role", null)]),
