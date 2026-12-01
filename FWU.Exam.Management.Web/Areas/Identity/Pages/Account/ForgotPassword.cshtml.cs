@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
-[EnableRateLimiting("account-actions")]
+[EnableRateLimiting("account-recovery")]
 public class ForgotPasswordModel(UserManager<AppUser> userManager, INotificationService notificationService, IAuditLogWriter auditLogWriter) : PageModel
 {
 
