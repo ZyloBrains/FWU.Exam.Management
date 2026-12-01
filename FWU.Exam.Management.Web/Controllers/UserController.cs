@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using QuestPDF.Fluent;
@@ -36,7 +37,8 @@ public class UserController(
     IMemoryCache cache,
     IPermissionService permissionService,
     IBulkUserCreationService bulkUserCreationService,
-    IAuditLogWriter auditLogWriter) : Controller
+    IAuditLogWriter auditLogWriter,
+    IOptions<IdentityOptions> identityOptions) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, string? search = null, string? role = null, bool? isActive = null, string sort = "email", string sortDir = "asc", int pageSize = 10)
     {
@@ -715,6 +717,7 @@ public class UserController(
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 5, 50);
         var now = DateTimeOffset.UtcNow;
+        var lockoutThreshold = identityOptions.Value.Lockout.MaxFailedAccessAttempts;
 
         IQueryable<AppUser> usersQuery = userManager.Users
             .AsNoTracking()
@@ -750,7 +753,7 @@ public class UserController(
                 FacultyName = u.Faculty == null ? null : u.Faculty.Name,
                 CollegeName = u.College == null ? null : u.College.Name,
                 LockoutEnd = u.LockoutEnd,
-                AccessFailedCount = u.AccessFailedCount
+                FailedAttemptCount = lockoutThreshold
             })
             .ToListAsync();
 

@@ -19,5 +19,5 @@ public class LockedAccountViewModel
     public string? FacultyName { get; set; }
     public string? CollegeName { get; set; }
     public DateTimeOffset? LockoutEnd { get; set; }
-    public int AccessFailedCount { get; set; }
+    public int FailedAttemptCount { get; set; }
 }
