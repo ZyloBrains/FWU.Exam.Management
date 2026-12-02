@@ -71,7 +71,7 @@ public class EntranceApplicationAccessTests
         });
 
     private static EntranceExamApplicationService CreateService(TestDb db) =>
-        new(db.Context, userManager: null!, new TestUserContext(), emailService: null!, smsService: null!);
+        new(db.Context, new TestUserContext(), emailService: null!, smsService: null!);
 
     // One "browser": requests made through it share the access cookie the server hands out.
     private sealed class Browser(TestDb db)
