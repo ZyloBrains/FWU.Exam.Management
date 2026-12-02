@@ -10,7 +10,8 @@ public interface IRetotalRequestService
     Task<RetotalRequest?> GetRetotalRequestByIdAsync(int id);
     Task CreateRetotalRequestAsync(RetotalRequest retotalRequest);
     Task UpdateRetotalRequestAsync(RetotalRequest retotalRequest);
-    Task DeleteRetotalRequestAsync(int id);
+    /// <summary>False when the request does not exist or is outside the signed-in admin's college or faculty.</summary>
+    Task<bool> DeleteRetotalRequestAsync(int id);
     Task<bool> RetotalRequestExistsAsync(int id);
     Task ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy);
     Task RejectRetotalRequestAsync(int id, string? adminRemarks, string reviewedBy);

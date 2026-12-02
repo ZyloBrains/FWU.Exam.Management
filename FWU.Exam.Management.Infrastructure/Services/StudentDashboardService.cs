@@ -794,6 +794,35 @@ public class StudentDashboardService(
         return registrations;
     }
 
+    public async Task<ExamSubjectResult?> GetOwnPublishedSubjectResultAsync(string userId, int examSubjectResultId)
+    {
+        var ownFormIds = await GetStudentExamRegistrationIdsAsync(userId);
+        if (ownFormIds.Count == 0) return null;
+
+        var result = await context.ExamSubjectResults!
+            .AsNoTracking()
+            .Include(esr => esr.SubjectOffering)
+                .ThenInclude(so => so!.SubjectCatalog)
+            .Include(esr => esr.ExamRegistration)
+            .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId
+                                     && esr.IsActive
+                                     && ownFormIds.Contains(esr.ExamRegistrationId));
+        if (result?.ExamRegistration == null) return null;
+
+        // Marks are the student's to see only once the result is published, which is
+        // what puts it on their marksheet.
+        var registration = await GetStudentRegistrationByUserIdAsync(userId);
+        if (string.IsNullOrEmpty(registration?.RegistrationNumber)) return null;
+
+        var examScheduleId = result.ExamRegistration.ExamScheduleId;
+        var published = await context.ResultRecords!
+            .AsNoTracking()
+            .AnyAsync(rr => rr.RegistrationNumber == registration.RegistrationNumber
+                         && rr.ExamScheduleId == examScheduleId);
+
+        return published ? result : null;
+    }
+
     public async Task<List<ExamSubjectResult>> GetExamSubjectResultsForStudentAsync(string userId, int examScheduleId)
     {
         var studentErIds = await GetStudentExamRegistrationIdsAsync(userId);
