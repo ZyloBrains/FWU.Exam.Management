@@ -682,6 +682,10 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             }
         }
 
+        // Marks are only ever carried forward from this same student's earlier result.
+        var formStudentRegistrationId = matchedLog.StudentRegistrationId
+            ?? await ExamRegistrationBinder.ResolveStudentRegistrationIdAsync(context, er);
+
         HashSet<int>? previousScheduleIds = null;
         if (isReExam)
         {
@@ -720,15 +724,8 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
 
             if (isReExam && previousScheduleIds is { Count: > 0 })
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == offeringId
-                               && previousScheduleIds.Contains(esr.ExamScheduleId ?? 0)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, formStudentRegistrationId, offeringId, previousScheduleIds);
 
                 if (previousResult != null)
                 {

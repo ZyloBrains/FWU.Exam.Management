@@ -177,6 +177,54 @@ public static class ExamRegistrationBinder
     }
 
     /// <summary>
+    /// The student an exam form belongs to: its own student key, or for forms created
+    /// before that key existed, the student on its payment voucher. Null when neither
+    /// is known. It is never worked out from college, program or name.
+    /// </summary>
+    public static async Task<int?> ResolveStudentRegistrationIdAsync(AppDbContext context, ExamRegistration registration)
+    {
+        if (registration.StudentRegistrationId.HasValue)
+            return registration.StudentRegistrationId;
+
+        if (!registration.ApplicationVoucherId.HasValue)
+            return null;
+
+        return await context.ApplicationVouchers
+            .AsNoTracking()
+            .Where(v => v.Id == registration.ApplicationVoucherId.Value)
+            .Select(v => v.StudentRegistrationId)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// The newest active result this same student holds for a subject in the given
+    /// earlier schedules: the row a re-exam form carries marks forward from. Without
+    /// a known student nothing is returned, so a form never starts with a classmate's
+    /// marks.
+    /// </summary>
+    public static async Task<ExamSubjectResult?> FindPreviousResultForStudentAsync(
+        AppDbContext context, int? studentRegistrationId, int subjectOfferingId, IReadOnlyCollection<int>? previousScheduleIds)
+    {
+        if (studentRegistrationId is not int studentId || previousScheduleIds is not { Count: > 0 })
+            return null;
+
+        return await context.ExamSubjectResults
+            .AsNoTracking()
+            .Where(esr => esr.SubjectOfferingId == subjectOfferingId
+                       && esr.ExamScheduleId != null
+                       && previousScheduleIds.Contains(esr.ExamScheduleId.Value)
+                       && esr.IsActive
+                       && esr.ExamRegistration != null
+                       && esr.ExamRegistration.IsActive
+                       && (esr.ExamRegistration.StudentRegistrationId == studentId
+                           || (esr.ExamRegistration.StudentRegistrationId == null
+                               && esr.ExamRegistration.ApplicationVoucher != null
+                               && esr.ExamRegistration.ApplicationVoucher.StudentRegistrationId == studentId)))
+            .OrderByDescending(esr => esr.Id)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
     /// Distinct subject offerings that have an active marks row registered on the
     /// schedule. These may belong to older curriculum versions than the schedule
     /// resolves to, which is exactly why partial schedules need them surfaced.

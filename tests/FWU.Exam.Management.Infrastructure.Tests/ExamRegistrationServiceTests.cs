@@ -958,6 +958,86 @@ public class ExamRegistrationServiceTests
         Assert.False(unregistered.IsTheoryRegistered);
     }
 
+    // ── Audit C10: carried-forward marks must be this student's own ──────────
+
+    // A classmate (student 2) sat the same subject in the same earlier schedule, and
+    // their result row is newer than student 1's.
+    private static void AddClassmateResult(AppDbContext ctx)
+    {
+        ctx.ApplicationVouchers.Add(TestData.Voucher(9, 2, 25));
+        var classmateReg = TestData.ExamRegistration(9, 25, 9);
+        classmateReg.CollegeId = TestData.CollegeId;
+        ctx.ExamRegistrations.Add(classmateReg);
+
+        var classmateResult = TestData.Result(99, 9, 101, TestData.Regular, "A", 25);
+        classmateResult.ObtainedMarksPractical = 99;
+        classmateResult.ObtainedMarksTheoryInternal = 98;
+        classmateResult.ObtainedMarksPracticalInternal = 97;
+        ctx.ExamSubjectResults!.Add(classmateResult);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_CarriesForwardTheStudentsOwnMarks_NotANewerClassmateResult()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var carried = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Equal(50f, carried.ObtainedMarksPractical);
+        Assert.Equal(40f, carried.ObtainedMarksTheoryInternal);
+        Assert.Equal(45f, carried.ObtainedMarksPracticalInternal);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_CarriesNothing_WhenOnlyAClassmateHasAnEarlierResult()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+            // Student 1 never sat subject 101 before.
+            ctx.ExamSubjectResults!.Remove(ctx.ExamSubjectResults.Local.Single(r => r.Id == 10));
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var added = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Null(added.ObtainedMarksPractical);
+        Assert.Null(added.ObtainedMarksTheoryInternal);
+        Assert.Null(added.ObtainedMarksPracticalInternal);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_UsesTheStudentKey_WhenTheEarlierFormHasNoVoucher()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+            // The earlier form is tied to student 1 by the student key alone.
+            var previousReg = ctx.ExamRegistrations.Local.Single(r => r.Id == 7);
+            previousReg.ApplicationVoucherId = null;
+            previousReg.StudentRegistrationId = 1;
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var carried = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Equal(50f, carried.ObtainedMarksPractical);
+        Assert.Equal(40f, carried.ObtainedMarksTheoryInternal);
+    }
+
     private static void SeedFormsWithExistingResult(AppDbContext ctx)
     {
         SeedForms(ctx);

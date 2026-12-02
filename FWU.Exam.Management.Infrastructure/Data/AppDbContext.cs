@@ -385,6 +385,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(er => er.SemesterEnrollmentId)
             .HasFilter("[SemesterEnrollmentId] IS NOT NULL");
 
+        // The student an exam form belongs to. Restrict: a student with exam forms
+        // cannot be deleted out from under their marks.
+        builder.Entity<ExamRegistration>()
+            .HasOne(er => er.StudentRegistration)
+            .WithMany()
+            .HasForeignKey(er => er.StudentRegistrationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ExamRegistration>()
+            .HasIndex(er => new { er.StudentRegistrationId, er.IsActive })
+            .HasFilter("[StudentRegistrationId] IS NOT NULL");
+
 
 
         builder.Entity<StudentRegistration>()
