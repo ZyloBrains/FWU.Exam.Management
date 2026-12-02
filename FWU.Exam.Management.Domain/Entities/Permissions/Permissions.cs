@@ -775,7 +775,8 @@ public static class Permissions
             ReportsSubjectTriplicate,
 
             AuditLogView,
-            BackupRestoreManage,
+            // BackupRestoreManage is deliberately absent: a backup holds every tenant's
+            // data and a restore replaces it, so it stays with SuperAdmin.
         ],
 
         [Role.CollegeAdmin] =
