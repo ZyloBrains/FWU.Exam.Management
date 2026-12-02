@@ -8,6 +8,7 @@
     var currentSearch = ViewBag.Search as string ?? "";
     var fromDate = ViewBag.FromDate as string ?? "";
     var toDate = ViewBag.ToDate as string ?? "";
+    var canConfirmPayments = ViewBag.CanConfirmPayments as bool? ?? false;
 }
 
 @functions {
@@ -119,12 +120,15 @@
                                 <button onclick="reconcile(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-green-600 hover:bg-green-50 rounded-md text-xs font-medium" title="Verify with Gateway">
                                     <i class="fas fa-check-circle"></i> Verify
                                 </button>
-                                <button onclick="confirmPaid(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-amber-600 hover:bg-amber-50 rounded-md text-xs font-medium" title="Manually confirm as paid (student confirmed by phone)">
-                                    <i class="fas fa-hand-holding-usd"></i> Confirm Paid
-                                </button>
-                                <button onclick="markFailed(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-red-600 hover:bg-red-50 rounded-md text-xs font-medium" title="Mark as Failed">
-                                    <i class="fas fa-times-circle"></i> Failed
-                                </button>
+                                @if (canConfirmPayments)
+                                {
+                                    <button onclick="confirmPaid(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-amber-600 hover:bg-amber-50 rounded-md text-xs font-medium" title="Manually confirm as paid (student confirmed by phone)">
+                                        <i class="fas fa-hand-holding-usd"></i> Confirm Paid
+                                    </button>
+                                    <button onclick="markFailed(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-red-600 hover:bg-red-50 rounded-md text-xs font-medium" title="Mark as Failed">
+                                        <i class="fas fa-times-circle"></i> Failed
+                                    </button>
+                                }
                             </div>
                         </td>
                     </tr>
@@ -180,12 +184,15 @@
                     <button onclick="reconcile(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
                         Verify with Gateway
                     </button>
-                    <button onclick="confirmPaid(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
-                        Confirm Paid
-                    </button>
-                    <button onclick="markFailed(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
-                        Mark Failed
-                    </button>
+                    @if (canConfirmPayments)
+                    {
+                        <button onclick="confirmPaid(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                            Confirm Paid
+                        </button>
+                        <button onclick="markFailed(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                            Mark Failed
+                        </button>
+                    }
                 </div>
             </div>
         }
