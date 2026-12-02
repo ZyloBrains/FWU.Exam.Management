@@ -14,7 +14,7 @@ namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
 [Area("Core")]
 [RequirePermission("notices.view")]
-public class NoticesController(INoticeService noticeService) : Controller
+public class NoticesController(INoticeService noticeService, Ganss.Xss.IHtmlSanitizer htmlSanitizer) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "PublishedDate", string sortDir = "desc", int pageSize = 10)
     {
@@ -116,11 +116,27 @@ public class NoticesController(INoticeService noticeService) : Controller
         return View();
     }
 
+    // Notice content is shown as HTML to every reader, so script, event handlers and
+    // form controls are stripped before it is stored. The pages strip again on display.
+    private void KeepOnlySafeHtml(Notice notice)
+    {
+        if (string.IsNullOrWhiteSpace(notice.NoticeContent))
+            return;
+
+        notice.NoticeContent = htmlSanitizer.Sanitize(notice.NoticeContent);
+
+        if (string.IsNullOrWhiteSpace(notice.NoticeContent))
+            ModelState.AddModelError(nameof(Notice.NoticeContent),
+                "Nothing in the notice content can be shown. Scripts, frames and form fields are not allowed.");
+    }
+
     [RequirePermission("notices.create")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,NoticeTitle,NoticePreview,NoticeContent,PublishedDate")] Notice notice)
     {
+        KeepOnlySafeHtml(notice);
+
         if (ModelState.IsValid)
         {
             await noticeService.CreateNoticeAsync(notice);
@@ -147,6 +163,8 @@ public class NoticesController(INoticeService noticeService) : Controller
     public async Task<IActionResult> Edit(int id, [Bind("Id,NoticeTitle,NoticePreview,NoticeContent,PublishedDate")] Notice notice)
     {
         if (id != notice.Id) return NotFound();
+
+        KeepOnlySafeHtml(notice);
 
         if (ModelState.IsValid)
         {
