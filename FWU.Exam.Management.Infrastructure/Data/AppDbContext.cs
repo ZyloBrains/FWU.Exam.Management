@@ -887,6 +887,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasForeignKey(gd => gd.GradingSchemeId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // A grade is the highest band whose floor a percentage reaches, so two bands of
+        // one scheme must never share a floor.
+        builder.Entity<GradeDefinition>()
+            .HasIndex(gd => new { gd.GradingSchemeId, gd.MinPercentage })
+            .IsUnique();
+
         builder.Entity<ApplicationVoucher>(e => e.Property(x => x.Amount).HasPrecision(18, 2));
         builder.Entity<College>(e => e.Property(x => x.AllocatedAmount).HasPrecision(18, 2));
         builder.Entity<ExamFee>(e => e.Property(x => x.Amount).HasPrecision(18, 2));
