@@ -2,6 +2,7 @@ using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Subjects;
 using FWU.Exam.Management.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace FWU.Exam.Management.Infrastructure.Tests;
@@ -504,5 +505,138 @@ public class GradeCalculationServiceTests
         service.AssignGrades(result, offering);
 
         Assert.Equal("Fail", result.Remarks);
+    }
+
+    // ── Audit C9: percentages that fall between two stored bands ─────────────
+
+    // The university's scheme as stored: whole-number ceilings, so 89.33 is above the
+    // "A" ceiling (89) and below the "A+" floor (90).
+    private static TestDb UniversitySchemeDb() => new(TestTenantContext.Standard(), ctx =>
+    {
+        TestData.SeedBase(ctx);
+        ctx.GradingSchemes.Add(Scheme(1, TestData.ProgramId,
+            ("A+", 90, 100, 4.0m, true),
+            ("A", 80, 89, 3.7m, true),
+            ("B+", 70, 79, 3.3m, true),
+            ("B", 60, 69, 3.0m, true),
+            ("B-", 50, 59, 2.7m, true),
+            ("C", 40, 49, 2.4m, true),
+            ("F", 0, 39, 0.0m, false)));
+        ctx.GradingSchemePrograms.Add(SchemeProgram(1, TestData.ProgramId));
+    });
+
+    [Theory]
+    [InlineData(67f, 75, "A", 3.7)]    // 89.33% sat between A (80-89) and A+ (90-100) and was graded C
+    [InlineData(59.5f, 100, "B-", 2.7)] // between B- and B: still B-, the 60 floor is not reached
+    [InlineData(52f, 75, "B", 3.0)]    // 69.33%
+    [InlineData(37f, 75, "C", 2.4)]    // 49.33%
+    [InlineData(29.5f, 75, "F", 0.0)]  // 39.33% is a fail, not the old fallback "F"/"C" guess
+    [InlineData(90f, 100, "A+", 4.0)]
+    [InlineData(89.99f, 100, "A", 3.7)]
+    [InlineData(40f, 100, "C", 2.4)]
+    [InlineData(0f, 100, "F", 0.0)]
+    public void CalculateGrade_PercentageBetweenBands_TakesTheHighestBandReached(float marks, int fullMarks, string expectedGrade, double expectedPoint)
+    {
+        using var db = UniversitySchemeDb();
+        var service = new GradeCalculationService(db.Context);
+        var offering = TheoryOffering(theoryFull: fullMarks, internalFull: 0, theoryPass: 0);
+
+        var result = service.CalculateGrade(marks, offering);
+
+        Assert.Equal(expectedGrade, result.GradeLetter);
+        Assert.Equal((decimal)expectedPoint, result.GradePoint);
+        Assert.Equal(expectedGrade != "F", result.IsPass);
+    }
+
+    [Fact]
+    public void CalculateGrade_RoundsToTwoPlaces_HalfAwayFromZero()
+    {
+        using var db = UniversitySchemeDb();
+        var service = new GradeCalculationService(db.Context);
+
+        // 79.996 of 200 is 39.998%, which rounds to 40.00 and reaches the C floor.
+        Assert.Equal("C", service.CalculateGrade(79.996f, TheoryOffering(theoryFull: 200, internalFull: 0)).GradeLetter);
+        // 79.98 of 200 is 39.99%: still below it.
+        Assert.Equal("F", service.CalculateGrade(79.98f, TheoryOffering(theoryFull: 200, internalFull: 0)).GradeLetter);
+    }
+
+    [Fact]
+    public void AssignGrades_SixtySevenOfSeventyFive_IsGradedA_NotC()
+    {
+        using var db = UniversitySchemeDb();
+        var service = new GradeCalculationService(db.Context);
+        var offering = TheoryOffering(hasInternal: false, theoryFull: 75, internalFull: 0, theoryPass: 30);
+        var result = new ExamSubjectResult { TenantId = TestData.TenantId, GradingSchemeId = 1, ObtainedMarksTheory = 67 };
+
+        service.AssignGrades(result, offering);
+
+        Assert.Equal("A", result.GradeLetterTheory);
+        Assert.Equal("A", result.GradeLetter);
+        Assert.Equal("Pass", result.Remarks);
+    }
+
+    [Fact]
+    public void CalculateGrade_MarksNoBandCovers_Throws_InsteadOfGuessing()
+    {
+        using var db = UniversitySchemeDb();
+        var service = new GradeCalculationService(db.Context);
+        var offering = TheoryOffering(theoryFull: 100, internalFull: 0);
+
+        Assert.Throws<InvalidOperationException>(() => service.CalculateGrade(-5, offering));
+        Assert.Throws<InvalidOperationException>(() => service.CalculateGrade(float.NaN, offering));
+    }
+
+    [Fact]
+    public void GradeDefinitions_CannotShareAMinimumWithinOneScheme()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), ctx => TestData.SeedBase(ctx));
+        var index = db.Context.Model.FindEntityType(typeof(GradeDefinition))!
+            .GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual(
+                [nameof(GradeDefinition.GradingSchemeId), nameof(GradeDefinition.MinPercentage)]));
+
+        Assert.True(index.IsUnique);
+    }
+
+    // The edit form posts every band as a new row, so saving replaces the old rows
+    // with new ones that reuse the same minimums. The unique index must not reject that.
+    [Fact]
+    public async Task UpdateGradingScheme_ReplacingBandsThatKeepTheirMinimums_Succeeds()
+    {
+        using var db = UniversitySchemeDb();
+        var service = new GradingSchemeService(db.Context, new TestUserContext());
+        var before = await db.Context.GradeDefinitions.AsNoTracking()
+            .Where(gd => gd.GradingSchemeId == 1)
+            .OrderBy(gd => gd.MinPercentage)
+            .ToListAsync();
+        db.Context.ChangeTracker.Clear();
+
+        var edited = new GradingScheme
+        {
+            Id = 1,
+            Name = "Scheme 1 (edited)",
+            IsActive = true,
+            GradeDefinitions = before.Select(gd => new GradeDefinition
+            {
+                GradeLetter = gd.GradeLetter,
+                MinPercentage = gd.MinPercentage,
+                MaxPercentage = gd.MaxPercentage,
+                GradePoint = gd.GradePoint,
+                IsPass = gd.IsPass,
+                DisplayOrder = gd.DisplayOrder,
+                Remark = gd.Remark
+            }).ToList()
+        };
+
+        await service.UpdateGradingSchemeAsync(edited, [TestData.ProgramId], new Dictionary<int, int?>());
+
+        db.Context.ChangeTracker.Clear();
+        var after = await db.Context.GradeDefinitions.AsNoTracking()
+            .Where(gd => gd.GradingSchemeId == 1)
+            .OrderBy(gd => gd.MinPercentage)
+            .ToListAsync();
+        Assert.Equal(before.Select(gd => gd.MinPercentage), after.Select(gd => gd.MinPercentage));
+        Assert.Equal(before.Select(gd => gd.GradeLetter), after.Select(gd => gd.GradeLetter));
+        Assert.DoesNotContain(after, gd => before.Any(old => old.Id == gd.Id));
     }
 }
