@@ -517,7 +517,12 @@ public class StudentDashboardController(
         var subjects = await dashboardService.GetSubjectOfferingsForScheduleAsync(examScheduleId);
         var examFee = await dashboardService.GetExamFeeForScheduleAsync(examScheduleId);
         var practicalFee = await dashboardService.GetPracticalSubjectFeeForScheduleAsync(examScheduleId);
-        var paymentTypes = await dashboardService.GetActivePaymentTypesAsync();
+        // Only gateways the POST flow can verify (eSewa / Khalti) are offered. Any other
+        // configured type (cash, bank voucher, ConnectIPS) has no gateway behind it and
+        // used to be recorded as paid on the student's word alone.
+        var paymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
+            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
+            .ToList();
 
         var hasESewa = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase));
         var hasKhalti = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
@@ -764,9 +769,7 @@ public class StudentDashboardController(
         // Reapply supports only gateways the POST flow can actually settle
         // (eSewa / Khalti); anything else configured stays hidden here.
         var supportedPaymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
-            .Where(pt => pt.PaymentTypeName != null &&
-                         (pt.PaymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase) ||
-                          pt.PaymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase)))
+            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
             .Select(pt => new PaymentTypeDetail { Id = pt.Id, Name = pt.PaymentTypeName, LogoUrl = pt.LogoUrl })
             .ToList();
         var isReExamForm = dashboardService.IsReExamType(schedule.ExamType?.Name);
@@ -984,24 +987,11 @@ public class StudentDashboardController(
                     schedule.ExamScheduleName, fullName, registration.Email, registration.ContactNumber);
             }
 
-            // Cash / on-counter style methods confirm immediately; the shared
-            // post-payment handler detects the top-up context and revives the
-            // rejected form instead of creating a duplicate registration.
-            var cashLogId = await dashboardService.CreatePaymentRequestLogWithSubjectsAsync(
-                examScheduleId, registration.Id, delta, paymentMethod, invoiceNumber, selection);
-            await dashboardService.SupersedeOpenApplyAgainPaymentsAsync(examScheduleId, registration.Id, cashLogId);
-
-            await HandlePostPaymentRegistration(cashLogId);
-            await dashboardService.UpdatePaymentRequestLogAsync(cashLogId, invoiceNumber, true,
-                $"{{\"method\":\"{paymentMethod}\",\"amount\":{delta}}}",
-                $"Additional payment recorded via {paymentMethod}.");
-            await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
-                $"Additional payment of Rs {delta:N0} via {paymentMethod} recorded (Invoice {invoiceNumber})",
-                new { invoiceNumber, amount = delta, method = paymentMethod, examScheduleId, registrationId = registration.Id },
-                entityName: "PaymentRequestLog", entityId: cashLogId.ToString());
-
-            await CompleteExamFormSubmissionAsync(cashLogId, invoiceNumber);
-            return RedirectToAction(nameof(PaymentSuccess));
+            // Only a verified gateway payment can settle the difference. A method with
+            // no gateway behind it used to be confirmed immediately on the student's
+            // word, which revived the form without any money changing hands.
+            return await RejectNonGatewayPaymentAsync(examScheduleId, registration.Id, paymentMethod, delta,
+                nameof(ApplyAgain));
         }
 
         var (success, message) = await dashboardService.ReapplyExamRegistrationAsync(
@@ -1044,7 +1034,6 @@ public class StudentDashboardController(
             return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
         }
 
-        var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{registration.Id}";
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
         var selectionValidation = await ValidateSubjectSelectionAsync(examScheduleId, selection, user.Id);
@@ -1067,27 +1056,35 @@ public class StudentDashboardController(
                 fullName, registration.Email, registration.ContactNumber, registration.DateOfBirthAD);
         }
 
-        int logId;
-        if (selection.Count == 0)
-        {
-            logId = await dashboardService.CreatePaymentRequestLogAsync(
-                examScheduleId, registration.Id, amount, paymentMethod, invoiceNumber);
-        }
-        else
-        {
-            logId = await dashboardService.CreatePaymentRequestLogWithSubjectsAsync(
-                examScheduleId, registration.Id, amount, paymentMethod, invoiceNumber, selection);
-        }
+        // A non-zero fee can only be settled by a gateway that verifies the money
+        // arrived (ESewaPayment / KhaltiPayment). This action used to record whatever
+        // method the form posted as a completed payment and register the exam form.
+        return await RejectNonGatewayPaymentAsync(examScheduleId, registration.Id, paymentMethod, amount,
+            nameof(PayExamFee));
+    }
 
-        await HandlePostPaymentRegistration(logId);
-        await dashboardService.UpdatePaymentRequestLogAsync(logId, invoiceNumber, true, $"{{\"method\":\"{paymentMethod}\",\"amount\":{amount}}}", $"Payment recorded via {paymentMethod}.");
-        await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
-            $"Payment of Rs {amount:N0} via {paymentMethod} recorded (Invoice {invoiceNumber})",
-            new { invoiceNumber, amount, method = paymentMethod, examScheduleId, registrationId = registration.Id },
-            entityName: "PaymentRequestLog", entityId: logId.ToString());
+    private static bool IsOnlineGateway(string? paymentTypeName) =>
+        paymentTypeName != null &&
+        (paymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase) ||
+         paymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
 
-        await CompleteExamFormSubmissionAsync(logId, invoiceNumber);
-        return RedirectToAction(nameof(PaymentSuccess));
+    private async Task<IActionResult> RejectNonGatewayPaymentAsync(
+        int examScheduleId, int studentRegistrationId, string? paymentMethod, decimal amount, string returnAction)
+    {
+        // The method is free text from the form: keep it short and on one line in the logs.
+        paymentMethod = new string((paymentMethod ?? string.Empty)
+            .Where(c => !char.IsControl(c)).Take(50).ToArray());
+
+        logger.LogWarning(
+            "Rejected non-gateway payment attempt: method={PaymentMethod}, amount={Amount}, scheduleId={ScheduleId}, registrationId={RegistrationId}",
+            paymentMethod, amount, examScheduleId, studentRegistrationId);
+        await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+            "Rejected a payment request that did not go through a payment gateway",
+            new { examScheduleId, paymentMethod, amount, registrationId = studentRegistrationId },
+            AuditSeverity.Warning);
+
+        TempData["ErrorMessage"] = "This payment method is not available online. Please pay through eSewa or Khalti.";
+        return RedirectToAction(returnAction, new { examScheduleId });
     }
 
     [HttpPost]
