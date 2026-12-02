@@ -823,10 +823,133 @@ public class StudentDashboardService(
             .ToList();
     }
 
+    public async Task<PaymentCompletionOutcome> CompletePaymentOnceAsync(
+        int logId, string reference, string responseData, string? responseMessage, Func<Task> completeRegistrationAsync)
+    {
+        var snapshot = await context.Set<PaymentRequestLog>()
+            .AsNoTracking()
+            .Where(prl => prl.Id == logId)
+            .Select(prl => new { prl.PaymentProvider, prl.PaymentRequestLogStatus, prl.ExamScheduleId, prl.StudentRegistrationId })
+            .FirstOrDefaultAsync();
+        if (snapshot == null)
+            return PaymentCompletionOutcome.NotFound;
+        if (snapshot.PaymentRequestLogStatus == 1)
+            return PaymentCompletionOutcome.AlreadyCompleted;
+
+        // Only real gateway references are deduplicated across logs. Waiver and manual
+        // confirmation references are internal and say nothing about money received.
+        var isGatewayProvider =
+            string.Equals(snapshot.PaymentProvider, PaymentProviders.Khalti, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(snapshot.PaymentProvider, PaymentProviders.Esewa, StringComparison.OrdinalIgnoreCase);
+        var settlementKey = isGatewayProvider && !string.IsNullOrWhiteSpace(reference)
+            ? $"{snapshot.PaymentProvider}:{reference.Trim()}"
+            : null;
+
+        if (settlementKey != null)
+        {
+            // Covers rows completed before GatewaySettlementKey existed; the unique index
+            // covers two logs racing each other with the same reference.
+            var usedByAnotherLog = await context.Set<PaymentRequestLog>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(prl => prl.Id != logId
+                              && prl.PaymentRequestLogStatus == 1
+                              && (prl.GatewaySettlementKey == settlementKey
+                                  || (prl.PaymentProvider == snapshot.PaymentProvider
+                                      && (prl.ProviderTransactionId == reference || prl.TransactionId == reference))));
+            if (usedByAnotherLog)
+            {
+                logger.LogWarning("CompletePaymentOnceAsync: reference {Reference} already settled another log; refusing to complete logId={LogId}",
+                    reference, logId);
+                return PaymentCompletionOutcome.DuplicateGatewayTransaction;
+            }
+        }
+
+        // Join the caller's transaction when there is one; otherwise own it.
+        var transaction = context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+        try
+        {
+            // Two different logs for the same student and schedule (a double click that
+            // created two payment attempts) must not both create an exam registration.
+            // The registration step checks "does one exist?" before inserting, so the
+            // completions are run one at a time per student and schedule. The lock is
+            // released when the transaction ends.
+            if (snapshot.StudentRegistrationId.HasValue && context.Database.IsSqlServer())
+            {
+                var lockResource = $"exam-form:{snapshot.ExamScheduleId}:{snapshot.StudentRegistrationId.Value}";
+                await context.Database.ExecuteSqlInterpolatedAsync($@"
+DECLARE @lockResult int;
+EXEC @lockResult = sp_getapplock @Resource = {lockResource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.', 1;");
+            }
+
+            // The claim: exactly one caller can move the log from "not paid" to "paid".
+            // A concurrent caller blocks on the row lock until this transaction ends,
+            // then matches zero rows (or proceeds, if this one rolled back).
+            int claimed;
+            try
+            {
+                claimed = await context.Set<PaymentRequestLog>()
+                    .Where(prl => prl.Id == logId && prl.PaymentRequestLogStatus != 1)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(prl => prl.PaymentRequestLogStatus, (int?)1)
+                        .SetProperty(prl => prl.PaymentStatus, PaymentStatusValues.Completed)
+                        .SetProperty(prl => prl.GatewaySettlementKey, settlementKey));
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 2601 or 2627)
+            {
+                // Unique index on GatewaySettlementKey: another log completed with the
+                // same gateway reference between the check above and this statement.
+                if (transaction != null) await transaction.RollbackAsync();
+                logger.LogWarning("CompletePaymentOnceAsync: reference {Reference} was settled concurrently by another log; logId={LogId} left untouched",
+                    reference, logId);
+                return PaymentCompletionOutcome.DuplicateGatewayTransaction;
+            }
+
+            if (claimed == 0)
+            {
+                if (transaction != null) await transaction.RollbackAsync();
+                return PaymentCompletionOutcome.AlreadyCompleted;
+            }
+
+            await completeRegistrationAsync();
+            await UpdatePaymentRequestLogAsync(logId, reference, true, responseData, responseMessage);
+
+            if (transaction != null) await transaction.CommitAsync();
+            return PaymentCompletionOutcome.Completed;
+        }
+        catch
+        {
+            if (transaction != null) await transaction.RollbackAsync();
+            // Drop half-saved entities so a later SaveChanges on this context cannot
+            // write the "paid" state that was just rolled back.
+            context.ChangeTracker.Clear();
+            throw;
+        }
+        finally
+        {
+            if (transaction != null) await transaction.DisposeAsync();
+        }
+    }
+
     public async Task UpdatePaymentRequestLogAsync(int logId, string transactionId, bool isSuccess, string responseData, string? responseMessage = null)
     {
         var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(prl => prl.Id == logId);
         if (log == null) return;
+
+        // The claim in CompletePaymentOnceAsync is a set-based UPDATE the change tracker
+        // does not see, so refresh a previously tracked copy before deciding anything.
+        await context.Entry(log).ReloadAsync();
+
+        // A completed payment is final: a late or replayed "failed" callback must not
+        // turn a paid log back into an unpaid one.
+        if (!isSuccess && log.PaymentRequestLogStatus == 1)
+        {
+            logger.LogWarning("UpdatePaymentRequestLogAsync: ignored a failure update for completed logId={LogId}", logId);
+            return;
+        }
 
         log.TransactionId = transactionId;
         log.ProviderTransactionId = string.IsNullOrEmpty(transactionId) ? log.ProviderTransactionId : transactionId;
@@ -2162,6 +2285,16 @@ public class StudentDashboardService(
     {
         var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(prl => prl.Id == logId);
         if (log == null) return null;
+
+        await context.Entry(log).ReloadAsync();
+
+        // A completed payment is final: a repeat callback that can no longer be
+        // verified must not push a paid log back to "pending verification".
+        if (log.PaymentRequestLogStatus == 1)
+        {
+            logger.LogWarning("MarkPaymentLogPendingVerificationAsync: ignored for completed logId={LogId}", logId);
+            return log;
+        }
 
         log.PaymentRequestLogStatus = 3;
         log.PaymentStatus = PaymentStatusValues.Pending;
