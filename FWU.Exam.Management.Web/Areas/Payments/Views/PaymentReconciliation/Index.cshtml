@@ -373,7 +373,7 @@
                     'StillPending': 'bg-gray-100 text-gray-700'
                 };
                 var label = { 'Confirmed': 'Confirmed', 'Expired': 'Expired', 'Failed': 'Failed', 'StillPending': 'Still Pending' };
-                return '<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold ' + (map[outcome] || 'bg-gray-100 text-gray-700') + '">' + (label[outcome] || outcome) + '</span>';
+                return '<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold ' + (map[outcome] || 'bg-gray-100 text-gray-700') + '">' + esc(label[outcome] || outcome) + '</span>';
             };
 
             var totals = {

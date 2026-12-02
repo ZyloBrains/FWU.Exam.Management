@@ -198,7 +198,7 @@
                     programDropdown.empty();
                     programDropdown.append('<option value="">Select Program</option>');
                     $.each(data, function (index, item) {
-                        programDropdown.append('<option value="' + item.id + '">' + item.name + '</option>');
+                        programDropdown.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                     });
                     programDropdown.select2({width:'resolve'});
                 });
