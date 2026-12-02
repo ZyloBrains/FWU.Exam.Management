@@ -388,11 +388,23 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
                 && es.ExamTypeId == entranceTypeId);
     }
 
+    // The shortest voucher code accepted: the last six characters of a voucher number.
+    private const int MinimumVoucherCodeLength = 6;
+
+    /// <summary>
+    /// Finds the voucher a visitor paid with. This is the only proof of identity an
+    /// entrance applicant gives, so all three values are required: a six-character code
+    /// can be guessed, and a guessed code must not open someone's application.
+    /// </summary>
     public async Task<ApplicationVoucher?> VerifyPaymentAsync(string transactionCode, string fullName, string contactNumber)
     {
-        if (string.IsNullOrWhiteSpace(transactionCode)) return null;
+        if (string.IsNullOrWhiteSpace(transactionCode)
+            || string.IsNullOrWhiteSpace(fullName)
+            || string.IsNullOrWhiteSpace(contactNumber))
+            return null;
 
         var code = transactionCode.Trim();
+        if (code.Length < MinimumVoucherCodeLength) return null;
 
         // 1. Try by VoucherNumber exact match
         var voucher = await context.ApplicationVouchers
@@ -407,19 +419,19 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
             return null;
         }
 
-        // 2. Try by last 6 chars of VoucherNumber
-        var last6 = code.Length >= 6 ? code[^6..] : code;
+        // 2. Try by last 6 chars of VoucherNumber. Two vouchers can share an ending,
+        // so take the one whose name and phone also match.
+        var last6 = code[^MinimumVoucherCodeLength..];
         var vouchers = await context.ApplicationVouchers
             .Include(v => v.ExamSchedule)
             .AsNoTracking()
-            .Where(v => v.VoucherNumber != null && v.VoucherNumber.Length >= last6.Length)
+            .Where(v => v.VoucherNumber != null && v.VoucherNumber.EndsWith(last6))
+            .OrderByDescending(v => v.Id)
+            .Take(50)
             .ToListAsync();
 
-        var match = vouchers.FirstOrDefault(v =>
-            v.VoucherNumber != null &&
-            v.VoucherNumber[^last6.Length..] == last6);
-
-        if (match != null && MatchesNameAndPhone(match, fullName, contactNumber))
+        var match = vouchers.FirstOrDefault(v => MatchesNameAndPhone(v, fullName, contactNumber));
+        if (match != null)
             return match;
 
         // 3. Try by eSewa transaction code (stored in PaymentRequestLog.TransactionId)
@@ -446,18 +458,29 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
         return null;
     }
 
+    // A blank or one-letter name, or a single digit of the phone, proves nothing.
+    private const int MinimumNameLength = 3;
+    private const int MinimumPhoneDigits = 7;
+
     private static bool MatchesNameAndPhone(ApplicationVoucher voucher, string fullName, string contactNumber)
     {
-        var nameMatch = string.IsNullOrWhiteSpace(fullName) ||
-            (voucher.StudentName != null &&
-             voucher.StudentName.Contains(fullName.Trim(), StringComparison.OrdinalIgnoreCase));
+        var name = fullName?.Trim() ?? "";
+        var nameMatch = name.Length >= MinimumNameLength
+            && voucher.StudentName != null
+            && voucher.StudentName.Contains(name, StringComparison.OrdinalIgnoreCase);
 
-        var phoneMatch = string.IsNullOrWhiteSpace(contactNumber) ||
-            (voucher.ContactNumber != null &&
-             voucher.ContactNumber.Contains(contactNumber.Trim()));
+        // Compare digits only, so "98-1234 5678" and "+977 9812345678" both match 9812345678.
+        var phone = DigitsOf(contactNumber);
+        var voucherPhone = DigitsOf(voucher.ContactNumber);
+        var phoneMatch = phone.Length >= MinimumPhoneDigits
+            && voucherPhone.Length >= MinimumPhoneDigits
+            && (voucherPhone.EndsWith(phone, StringComparison.Ordinal) || phone.EndsWith(voucherPhone, StringComparison.Ordinal));
 
         return nameMatch && phoneMatch;
     }
+
+    private static string DigitsOf(string? value) =>
+        string.IsNullOrEmpty(value) ? "" : new string(value.Where(c => c is >= '0' and <= '9').ToArray());
 
     public async Task<EntranceExamApplicationSelectListsDto> GetStepFormSelectListsAsync()
     {
