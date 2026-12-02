@@ -371,14 +371,14 @@
             $schedule.select2({ minimumResultsForSearch: -1, width: 'resolve' });
 
             function resetSelect($sel, placeholder) {
-                $sel.select2('destroy').empty().append('<option value="">' + placeholder + '</option>').select2({ minimumResultsForSearch: -1, width: 'resolve' });
+                $sel.select2('destroy').empty().append('<option value="">' + esc(placeholder) + '</option>').select2({ minimumResultsForSearch: -1, width: 'resolve' });
             }
 
             function fillSelect($sel, items, placeholder, selected) {
-                $sel.select2('destroy').empty().append('<option value="">' + placeholder + '</option>');
+                $sel.select2('destroy').empty().append('<option value="">' + esc(placeholder) + '</option>');
                 if (items && items.length) {
                     items.forEach(function (item) {
-                        $sel.append('<option value="' + item.id + '">' + item.name + '</option>');
+                        $sel.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                     });
                 }
                 $sel.val(selected || '').select2({ minimumResultsForSearch: -1, width: 'resolve' });

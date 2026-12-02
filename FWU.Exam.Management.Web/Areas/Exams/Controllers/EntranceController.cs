@@ -352,6 +352,11 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
         var permanentToleStreet = Request.Form["ToleStreet"].ToString();
         var permanentHouseNumber = Request.Form["HouseNumber"].ToString();
 
+        // Applicants are anonymous and this text is shown to staff: accept only a real address.
+        if (!string.IsNullOrWhiteSpace(application.Email)
+            && !FWU.Exam.Management.Domain.Validation.EmailAddressRules.IsValid(application.Email))
+            ModelState.AddModelError(nameof(application.Email), "Please enter a valid email address.");
+
         // Validate file uploads
         var fileErrors = ValidateUploadedFiles(PhotoFile, DocumentsFile, VoucherFile);
         foreach (var error in fileErrors)
