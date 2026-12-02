@@ -70,9 +70,21 @@ public partial class EntryPoint
 
         var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
+        // Database:CommandTimeoutSeconds - how long one command may run (default 120).
+        // Database:RetryOnTransientFaults - retry Azure SQL's transient faults (default on).
+        var commandTimeoutSeconds = builder.Configuration.GetValue<int?>("Database:CommandTimeoutSeconds") is > 0 and var seconds
+            ? seconds
+            : 120;
+        var retryOnTransientFaults = builder.Configuration.GetValue<bool?>("Database:RetryOnTransientFaults") ?? true;
+
         builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         {
-            options.UseSqlServer(defaultConnection, sql => sql.CommandTimeout(120));
+            options.UseSqlServer(defaultConnection, sql =>
+            {
+                sql.CommandTimeout(commandTimeoutSeconds);
+                if (retryOnTransientFaults)
+                    sql.ExecutionStrategy(dependencies => new FWU.Exam.Management.Infrastructure.Data.TransactionAwareRetryStrategy(dependencies));
+            });
             options.AddInterceptors(serviceProvider.GetRequiredService<AuditableSaveChangesInterceptor>());
             options.AddInterceptors(serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>());
             options.AddInterceptors(serviceProvider.GetRequiredService<AuditLogInterceptor>());
