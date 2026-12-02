@@ -76,6 +76,18 @@ public class PaymentRequestLog : ITenantScoped
     [Display(Name = "Provider Transaction ID")]
     public string? ProviderTransactionId { get; set; }
 
+    /// <summary>
+    /// "{PaymentProvider}:{gateway transaction reference}", written once when an eSewa or
+    /// Khalti payment log is completed. A unique index on this column is what guarantees
+    /// that one gateway transaction can settle only one payment log. A manual confirm of
+    /// such a log writes the key from the log's stored transaction id, or "ADMIN-{id}"
+    /// when it has none. Null for logs that are not completed, for waivers and other
+    /// payment types, and for rows completed before the column existed.
+    /// </summary>
+    [MaxLength(260)]
+    [Display(Name = "Gateway Settlement Key")]
+    public string? GatewaySettlementKey { get; set; }
+
     [Display(Name = "Initiated At")]
     public DateTime? InitiatedAt { get; set; }
 

@@ -797,6 +797,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<PaymentRequestLog>()
             .HasIndex(prl => new { prl.ExamScheduleId, prl.StudentRegistrationId, prl.PaymentRequestLogStatus });
 
+        // One gateway transaction settles one payment log. The key is only written when a
+        // gateway payment completes, so historical rows (null) never block the index.
+        builder.Entity<PaymentRequestLog>()
+            .HasIndex(prl => prl.GatewaySettlementKey)
+            .IsUnique()
+            .HasFilter("[GatewaySettlementKey] IS NOT NULL");
+
         builder.Entity<PaymentResponseLog>()
             .HasOne(prl => prl.PaymentRequestLog)
             .WithMany(pr => pr.PaymentResponseLog)
