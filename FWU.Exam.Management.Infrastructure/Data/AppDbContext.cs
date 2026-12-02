@@ -528,6 +528,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .ToTable("ResultRecords")
             .HasKey(rr => rr.Id);
 
+        // A student's published results are looked up by registration number.
+        builder.Entity<ResultRecord>()
+            .HasIndex(rr => rr.RegistrationNumber);
+
         builder.Entity<ExamFee>()
             .HasOne(ef => ef.ExamSchedule)
             .WithMany()
@@ -662,9 +666,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(esr => new { esr.ExamScheduleId, esr.SubjectOfferingId, esr.IsActive })
             .HasFilter("[ExamScheduleId] IS NOT NULL");
 
+        // Marksheets, admit cards and the student dashboard look results up by
+        // registration alone. This index must stay unfiltered: with a filter on
+        // ExamScheduleId SQL Server cannot use it for those lookups and scans the
+        // whole table instead. The included columns cover the subject join and the
+        // tenant filter.
         builder.Entity<ExamSubjectResult>()
             .HasIndex(esr => new { esr.ExamRegistrationId, esr.ExamScheduleId, esr.IsActive })
-            .HasFilter("[ExamScheduleId] IS NOT NULL");
+            .IncludeProperties(esr => new { esr.SubjectOfferingId, esr.TenantId });
 
         builder.Entity<ExamSlot>()
             .HasOne(ess => ess.ExamSchedule)

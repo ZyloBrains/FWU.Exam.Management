@@ -35,6 +35,26 @@ public class CompositeIndexTests
         AssertIndex("ExamSubjectResults", "ExamRegistrationId", "ExamScheduleId", "IsActive");
     }
 
+    // Audit C11: marksheet and admit-card queries filter by registration alone, so a
+    // filter on this index makes SQL Server scan the table instead of using it.
+    [Fact]
+    public void ExamSubjectResults_RegistrationIndex_IsNotFiltered()
+    {
+        using var db = new TestDb(TestTenantContext.Standard());
+        var index = db.Context.Model.FindEntityType(typeof(Domain.Entities.Exams.ExamSubjectResult))!
+            .GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name)
+                .SequenceEqual(["ExamRegistrationId", "ExamScheduleId", "IsActive"]));
+
+        Assert.Null(index.GetFilter());
+    }
+
+    [Fact]
+    public void ResultRecords_HasIndexOnRegistrationNumber()
+    {
+        AssertIndex("ResultRecords", "RegistrationNumber");
+    }
+
     [Fact]
     public void ExamRegistrations_HasCompositeIndexes()
     {
