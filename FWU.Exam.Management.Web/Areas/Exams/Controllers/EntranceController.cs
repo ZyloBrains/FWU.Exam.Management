@@ -527,7 +527,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     {
         if (id == null) return NotFound();
 
-        var application = await service.GetApplicationByIdAsync(id.Value);
+        var application = await service.GetApplicationForReviewAsync(id.Value);
         if (application == null) return NotFound();
 
         return View(application);
@@ -538,7 +538,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Approve(int id)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.Approved, null);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.Approved, null))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceApproved, $"Entrance application {id} approved", new { applicationId = id }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application approved successfully.";
         return RedirectToAction(nameof(AdminList));
@@ -549,7 +550,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int id, string remarks)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.Rejected, remarks);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.Rejected, remarks))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceRejected, $"Entrance application {id} rejected", new { applicationId = id, remarks }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application rejected.";
         return RedirectToAction(nameof(AdminList));
@@ -560,7 +562,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkUnderReview(int id)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.UnderReview, null);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.UnderReview, null))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceUnderReview, $"Entrance application {id} marked as under review", new { applicationId = id }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application marked as under review.";
         return RedirectToAction(nameof(AdminList));

@@ -1,5 +1,7 @@
+using System.Globalization;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using FWU.Exam.Management.Domain.Entities;
@@ -9,13 +11,13 @@ using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
-public class EntranceExamApplicationService(AppDbContext context, UserManager<AppUser> userManager, IUserContext userContext, IEmailService emailService, ISmsService smsService) : IEntranceExamApplicationService
+public class EntranceExamApplicationService(AppDbContext context, IUserContext userContext, IEmailService emailService, ISmsService smsService) : IEntranceExamApplicationService
 {
     private const string EntranceExamTypeCode = "4";
 
@@ -50,7 +52,18 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
 
     public async Task<EntranceExamApplication?> GetApplicationByIdAsync(int id)
     {
-        return await context.EntranceExamApplications
+        return await WithDetails(context.EntranceExamApplications)
+            .FirstOrDefaultAsync(a => a.Id == id);
+    }
+
+    public async Task<EntranceExamApplication?> GetApplicationForReviewAsync(int id)
+    {
+        return await WithDetails(context.EntranceExamApplications.ApplyScope(userContext))
+            .FirstOrDefaultAsync(a => a.Id == id);
+    }
+
+    private static IQueryable<EntranceExamApplication> WithDetails(IQueryable<EntranceExamApplication> query) =>
+        query
             .Include(a => a.AcademicYear)
             .Include(a => a.College)
             .Include(a => a.Program)
@@ -64,9 +77,7 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
             .Include(a => a.PreviousLevel3)
             .Include(a => a.CitizenshipDistrict)
             .Include(a => a.ApplicationVoucher)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == id);
-    }
+            .AsNoTracking();
 
     public async Task<EntranceExamApplication?> GetApplicationByVoucherIdAsync(int voucherId)
     {
@@ -91,18 +102,11 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
     public async Task<(List<EntranceExamApplicationListDto> Data, int TotalCount)> GetPagedApplicationsAsync(string? search, ApplicationStatus? status, int? programId, int? academicYearId, int page, int pageSize)
     {
         var query = context.EntranceExamApplications
+            .ApplyScope(userContext)
             .Include(a => a.AcademicYear)
             .Include(a => a.College)
             .Include(a => a.Program)
             .AsNoTracking();
-
-        if (!userContext.IsSuperAdmin)
-        {
-            if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-                query = query.Where(a => a.CollegeId == userContext.CollegeId.Value);
-            else if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
-                query = query.Where(a => a.Program != null && a.Program.FacultyId == userContext.FacultyId.Value);
-        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -146,21 +150,26 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
         return (data, totalCount);
     }
 
-    public async Task ReviewApplicationAsync(int id, ApplicationStatus status, string? remarks)
+    public async Task<bool> ReviewApplicationAsync(int id, ApplicationStatus status, string? remarks)
     {
-        var application = await context.EntranceExamApplications.FindAsync(id);
-        if (application != null)
-        {
-            application.Status = status;
-            application.ReviewDate = DateTime.UtcNow;
-            application.ReviewRemarks = remarks;
-            await context.SaveChangesAsync();
-        }
+        var application = await context.EntranceExamApplications
+            .ApplyScope(userContext)
+            .FirstOrDefaultAsync(a => a.Id == id);
+        if (application == null)
+            return false;
+
+        application.Status = status;
+        application.ReviewDate = DateTime.UtcNow;
+        application.ReviewRemarks = remarks;
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteApplicationAsync(int id)
     {
-        var application = await context.EntranceExamApplications.FindAsync(id);
+        var application = await context.EntranceExamApplications
+            .ApplyScope(userContext)
+            .FirstOrDefaultAsync(a => a.Id == id);
         if (application != null)
         {
             context.EntranceExamApplications.Remove(application);
@@ -217,6 +226,7 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
     public async Task<List<EntranceExamApplication>> GetAllApplicationsAsync(string? search, ApplicationStatus? status, int? programId, int? academicYearId)
     {
         var query = context.EntranceExamApplications
+            .ApplyScope(userContext)
             .Include(a => a.AcademicYear)
             .Include(a => a.College)
             .Include(a => a.Program)
@@ -242,116 +252,173 @@ public class EntranceExamApplicationService(AppDbContext context, UserManager<Ap
     public async Task<int> ConvertToAdmissionAsync(int applicationId)
     {
         var application = await context.EntranceExamApplications
-            .Include(a => a.PermanentAddress)
-            .Include(a => a.College)
+            .ApplyScope(userContext)
             .Include(a => a.Program)
-                .ThenInclude(p => p!.Level)
             .FirstOrDefaultAsync(a => a.Id == applicationId)
             ?? throw new InvalidOperationException("Application not found.");
 
         if (application.Status != ApplicationStatus.Approved)
             throw new InvalidOperationException("Only approved applications can be converted to admission.");
 
-        using var transaction = await context.Database.BeginTransactionAsync();
-        try
+        if (application.Program == null)
+            throw new InvalidOperationException("The program on this application no longer exists.");
+
+        // The applicant's own student record, if there is one. Converting the same
+        // application twice must lead to the same admission, not a second student.
+        var registration = await FindApplicantRegistrationAsync(application);
+        if (registration?.StudentAdmissionId is int alreadyAdmittedAs)
+            return alreadyAdmittedAs;
+
+        if (registration == null)
         {
-            var existingRegistration = await context.StudentRegistrations
-                .FirstOrDefaultAsync(sr => sr.Email == application.Email);
+            await EnsureEmailIsNotAnotherStudentsAsync(application);
 
-            StudentRegistration? registration = existingRegistration;
-            int studentRegistrationId;
-            if (existingRegistration != null)
+            registration = new StudentRegistration
             {
-                studentRegistrationId = existingRegistration.Id;
-            }
-            else
-            {
-                registration = new StudentRegistration
-                {
-                    AcademicYearId = application.AcademicYearId,
-                    CollegeId = application.CollegeId,
-                    ProgramId = application.ProgramId,
-                    LevelId = application.Program?.LevelId ?? 0,
-                    FirstName = application.FirstName,
-                    MiddleName = application.MiddleName,
-                    LastName = application.LastName!,
-                    NepaliName = application.NepaliName,
-                    DateOfBirthBS = application.DateOfBirthBS,
-                    DateOfBirthAD = application.DateOfBirthAD,
-                    Email = application.Email,
-                    ContactNumber = application.ContactNumber,
-                    Phone = application.Phone,
-                    GenderId = application.GenderId,
-                    PermanentAddressId = application.PermanentAddressId,
-                    StudentCategoryId = 1,
-                    IsActive = true,
-                    EntranceRollNumber = application.Id.ToString()
-                };
-
-                context.StudentRegistrations.Add(registration);
-                await context.SaveChangesAsync();
-                studentRegistrationId = registration.Id;
-            }
-
-            var existingAdmission = await context.StudentAdmissions
-                .FirstOrDefaultAsync(sa => sa.AppUserId != null
-                    && context.StudentRegistrations.Any(sr => sr.Id == studentRegistrationId && sr.Email == application.Email)
-                    && sa.ProgramsId == application.ProgramId
-                    && sa.CollegeId == application.CollegeId);
-
-            if (existingAdmission != null)
-            {
-                if (registration != null && registration.StudentAdmissionId != existingAdmission.Id)
-                {
-                    registration.StudentAdmissionId = existingAdmission.Id;
-                    await context.SaveChangesAsync();
-                }
-
-                await transaction.CommitAsync();
-                return existingAdmission.Id;
-            }
-
-            var appUser = await userManager.FindByEmailAsync(application.Email ?? "");
-            var admission = new StudentAdmission
-            {
-                TenantId = application.TenantId,
-                ProgramsId = application.ProgramId,
+                AcademicYearId = application.AcademicYearId,
                 CollegeId = application.CollegeId,
-                AdmissionDate = DateTime.UtcNow,
-                IsActive = true,
-                IsCompleted = false,
-                AppUserId = appUser?.Id,
-                FirstName = application.FirstName ?? string.Empty,
+                ProgramId = application.ProgramId,
+                LevelId = application.Program.LevelId,
+                FirstName = application.FirstName,
                 MiddleName = application.MiddleName,
-                LastName = application.LastName ?? string.Empty,
+                LastName = application.LastName,
                 NepaliName = application.NepaliName,
                 DateOfBirthBS = application.DateOfBirthBS,
                 DateOfBirthAD = application.DateOfBirthAD,
-                GenderId = application.GenderId,
+                Email = application.Email,
                 ContactNumber = application.ContactNumber,
                 Phone = application.Phone,
-                Email = application.Email,
-                CollegeRollNumber = await GenerateCollegeRollNumberAsync(application.CollegeId, application.ProgramId)
+                GenderId = application.GenderId,
+                PermanentAddressId = application.PermanentAddressId,
+                StudentCategoryId = await DefaultStudentCategoryIdAsync(),
+                IsActive = true,
+                EntranceRollNumber = EntranceRollNumberOf(application)
             };
-
-            context.StudentAdmissions.Add(admission);
-            await context.SaveChangesAsync();
-
-            if (registration != null)
-            {
-                registration.StudentAdmissionId = admission.Id;
-                await context.SaveChangesAsync();
-            }
-
-            await transaction.CommitAsync();
-            return admission.Id;
+            context.StudentRegistrations.Add(registration);
         }
-        catch
+
+        var admission = new StudentAdmission
         {
-            await transaction.RollbackAsync();
-            throw;
-        }
+            TenantId = application.TenantId,
+            ProgramsId = application.ProgramId,
+            CollegeId = application.CollegeId,
+            AcademicYearId = application.AcademicYearId,
+            AdmissionDate = DateTime.UtcNow,
+            IsActive = true,
+            IsCompleted = false,
+            AppUserId = await FindApplicantAccountIdAsync(application),
+            FirstName = application.FirstName,
+            MiddleName = application.MiddleName,
+            LastName = application.LastName,
+            NepaliName = application.NepaliName,
+            DateOfBirthBS = application.DateOfBirthBS,
+            DateOfBirthAD = application.DateOfBirthAD,
+            GenderId = application.GenderId,
+            ContactNumber = application.ContactNumber,
+            Phone = application.Phone,
+            Email = application.Email,
+            CollegeRollNumber = await GenerateCollegeRollNumberAsync(application.CollegeId, application.ProgramId)
+        };
+
+        // One save: the admission and its student record are written together or not at all.
+        context.StudentAdmissions.Add(admission);
+        registration.StudentAdmission = admission;
+        await context.SaveChangesAsync();
+
+        return admission.Id;
     }
+
+    private static string EntranceRollNumberOf(EntranceExamApplication application) =>
+        application.Id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A student record counts as the applicant's own only when the college, program,
+    /// name and date of birth all agree, and it either came from this application or
+    /// carries the applicant's email. An email on its own proves nothing: families share
+    /// one, and most student records have none.
+    /// </summary>
+    private async Task<StudentRegistration?> FindApplicantRegistrationAsync(EntranceExamApplication application)
+    {
+        var entranceRollNumber = EntranceRollNumberOf(application);
+        var email = string.IsNullOrWhiteSpace(application.Email) ? null : application.Email.Trim();
+
+        return await context.StudentRegistrations
+            .Where(sr => sr.CollegeId == application.CollegeId
+                      && sr.ProgramId == application.ProgramId
+                      && sr.FirstName == application.FirstName
+                      && sr.LastName == application.LastName
+                      && sr.DateOfBirthBS == application.DateOfBirthBS
+                      && (sr.EntranceRollNumber == entranceRollNumber || (email != null && sr.Email == email)))
+            .OrderBy(sr => sr.Id)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// A student record's email is unique across the whole system. When the applicant's
+    /// email already sits on a record that is not theirs, a person has to decide which
+    /// one is right; reusing that record would hand one student another's admission.
+    /// </summary>
+    private async Task EnsureEmailIsNotAnotherStudentsAsync(EntranceExamApplication application)
+    {
+        if (string.IsNullOrWhiteSpace(application.Email))
+            return;
+
+        var email = application.Email.Trim();
+        var usedByAnotherStudent = await context.StudentRegistrations
+            .IgnoreQueryFilters()
+            .AnyAsync(sr => sr.Email == email);
+
+        if (usedByAnotherStudent)
+            throw new InvalidOperationException(
+                $"Another student record already uses the email {email}, and its name, date of birth, college or program " +
+                "differ from this application, so it was not reused. Correct the email on that student or admit this applicant " +
+                "from Student Admissions.");
+    }
+
+    /// <summary>
+    /// The sign-in account to attach to the new admission, or null to leave it for the
+    /// usual account creation. An account is attached only when it is plainly the
+    /// applicant's: the only account with that email, a student account and nothing
+    /// else, and not already used by a student with a different name or date of birth.
+    /// </summary>
+    private async Task<string?> FindApplicantAccountIdAsync(EntranceExamApplication application)
+    {
+        if (string.IsNullOrWhiteSpace(application.Email))
+            return null;
+
+        // Same normalisation as ASP.NET Core Identity's default lookup normaliser.
+        var normalizedEmail = application.Email.Trim().Normalize().ToUpperInvariant();
+        var accountIds = await context.Users
+            .Where(u => u.NormalizedEmail == normalizedEmail)
+            .Select(u => u.Id)
+            .Take(2)
+            .ToListAsync();
+        if (accountIds.Count != 1)
+            return null;
+
+        var accountId = accountIds[0];
+        var roles = await context.UserRoles
+            .Where(ur => ur.UserId == accountId)
+            .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+            .ToListAsync();
+        if (roles.Count != 1 || roles[0] != Role.Student)
+            return null;
+
+        var usedByAnotherStudent = await context.StudentAdmissions
+            .IgnoreQueryFilters()
+            .AnyAsync(sa => sa.AppUserId == accountId
+                         && (sa.FirstName != application.FirstName || sa.DateOfBirthBS != application.DateOfBirthBS));
+
+        return usedByAnotherStudent ? null : accountId;
+    }
+
+    private async Task<int> DefaultStudentCategoryIdAsync() =>
+        await context.StudentCategories
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Id)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync()
+        ?? throw new InvalidOperationException("Add an active student category before converting applications to admissions.");
 
     private async Task<string> GenerateCollegeRollNumberAsync(int collegeId, int programId)
     {

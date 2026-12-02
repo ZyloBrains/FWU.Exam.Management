@@ -142,6 +142,20 @@ public static class UserScopeExtensions
         return query.Where(er => false);
     }
 
+    /// <summary>
+    /// Entrance applications an admin may review: a college admin only those made to
+    /// their own college, a faculty admin only those for their faculty's programs.
+    /// </summary>
+    public static IQueryable<EntranceExamApplication> ApplyScope(this IQueryable<EntranceExamApplication> query, IUserContext user)
+    {
+        if (user.IsSuperAdmin) return query;
+        if (user.IsCollegeAdmin && user.CollegeId.HasValue)
+            return query.Where(a => a.CollegeId == user.CollegeId.Value);
+        if (user.IsFacultyAdmin && user.FacultyId.HasValue)
+            return query.Where(a => a.Program != null && a.Program.FacultyId == user.FacultyId.Value);
+        return query.Where(a => false);
+    }
+
     public static IQueryable<ExamSchedule> ApplyScope(this IQueryable<ExamSchedule> query, IUserContext user)
     {
         if (user.IsSuperAdmin) return query;
