@@ -477,7 +477,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
         ViewBag.AcademicYearId = academicYearId;
 
         var selectLists = await service.GetSelectListsAsync();
-        ViewBag.ProgramIdList = new SelectList(selectLists.Programs, "Id", "ProgramName", programId);
+        ViewBag.ProgramIdList = new SelectList(selectLists.Programs, "Id", "Name", programId);
         ViewBag.AcademicYearIdList = new SelectList(selectLists.AcademicYears, "Id", "Name", academicYearId);
 
         return View(items);
@@ -790,7 +790,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
         ViewBag.Districts = new SelectList(selectLists.Districts, "Id", "Name");
         ViewBag.AcademicYearId = new SelectList(selectLists.AcademicYears, "Id", "Name");
         ViewBag.CollegeId = new SelectList(selectLists.Colleges, "Id", "Name");
-        ViewBag.ProgramId = new SelectList(selectLists.Programs, "Id", "ProgramName");
+        ViewBag.ProgramId = new SelectList(selectLists.Programs, "Id", "Name");
         ViewBag.GenderId = new SelectList(selectLists.Genders, "Id", "Name");
         ViewBag.PreviousLevelId = new SelectList(selectLists.PreviousLevels, "Id", "Name");
         ViewBag.CitizenshipDistrictId = new SelectList(selectLists.Districts, "Id", "Name");
