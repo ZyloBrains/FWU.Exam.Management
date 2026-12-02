@@ -108,8 +108,13 @@ public class StudentDashboardController(
 
         await userManager.UpdateAsync(user);
 
-        var registration = await context.StudentRegistrations
-            .FirstOrDefaultAsync(sr => sr.Email == user.Email);
+        // The student's own record, found the same way as everywhere else on the
+        // dashboard. Matching on the account's email alone picked up some other
+        // student's record whenever the account had no email.
+        var ownRegistration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
+        var registration = ownRegistration == null
+            ? null
+            : await context.StudentRegistrations.FirstOrDefaultAsync(sr => sr.Id == ownRegistration.Id);
         if (registration != null)
         {
             registration.ContactNumber = contactNumber;
@@ -117,7 +122,8 @@ public class StudentDashboardController(
             registration.Nationality = nationality;
             registration.Religion = religion;
 
-            if (permanentAddressId.HasValue)
+            // Only the student's own permanent address, whatever id the form posts.
+            if (permanentAddressId.HasValue && permanentAddressId == registration.PermanentAddressId)
             {
                 var existingAddress = await context.Addresses.FindAsync(permanentAddressId.Value);
                 if (existingAddress != null)
@@ -2559,27 +2565,21 @@ public class StudentDashboardController(
 
         if (examSubjectResultId.HasValue)
         {
-            var result = await context.ExamSubjectResults
-                .AsNoTracking()
-                .Include(esr => esr.SubjectOffering)
-                    .ThenInclude(so => so!.SubjectCatalog)
-                .Include(esr => esr.ExamRegistration)
-                .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId.Value);
+            // Only one of the student's own published results; any other id is not found.
+            var result = await dashboardService.GetOwnPublishedSubjectResultAsync(user.Id, examSubjectResultId.Value);
+            if (result == null) return NotFound();
 
-            if (result != null)
+            ViewBag.SubjectName = result.SubjectOffering?.SubjectCatalog?.SubjectName;
+            ViewBag.OriginalGrade = result.GradeLetter;
+            ViewBag.OriginalMarks = result.ObtainedMarks;
+
+            if (result.ExamRegistration != null)
             {
-                ViewBag.SubjectName = result.SubjectOffering?.SubjectCatalog?.SubjectName;
-                ViewBag.OriginalGrade = result.GradeLetter;
-                ViewBag.OriginalMarks = result.ObtainedMarks;
-
-                if (result.ExamRegistration != null)
-                {
-                    var schedule = await dashboardService.GetExamScheduleByIdAsync(result.ExamRegistration.ExamScheduleId);
-                    result.ExamRegistration.ExamSchedule = schedule;
-                }
-
-                ViewBag.ExamScheduleName = result.ExamRegistration?.ExamSchedule?.ExamScheduleName;
+                var schedule = await dashboardService.GetExamScheduleByIdAsync(result.ExamRegistration.ExamScheduleId);
+                result.ExamRegistration.ExamSchedule = schedule;
             }
+
+            ViewBag.ExamScheduleName = result.ExamRegistration?.ExamSchedule?.ExamScheduleName;
         }
 
         ViewBag.ExamSubjectResultId = examSubjectResultId;
@@ -2597,9 +2597,9 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return RedirectToAction(nameof(Profile));
 
-        var result = await context.ExamSubjectResults
-            .AsNoTracking()
-            .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId);
+        // A request can only be raised against the student's own published result. It
+        // copies the grade and marks, so anyone else's result must not be accepted.
+        var result = await dashboardService.GetOwnPublishedSubjectResultAsync(user.Id, examSubjectResultId);
 
         if (result == null) return NotFound();
 

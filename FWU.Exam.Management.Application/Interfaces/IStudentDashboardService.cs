@@ -68,6 +68,11 @@ public interface IStudentDashboardService
     Task CreateExamRegistrationAsync(int examScheduleId, string userId, decimal amount, List<int> subjectOfferingIds, int studentRegistrationId, Dictionary<int, ReExamLegs>? subjectLegs = null);
     Task<List<ExamRegistration>> GetStudentExamRegistrationsAsync(string userId);
     Task<List<ExamSubjectResult>> GetExamSubjectResultsForStudentAsync(string userId, int examScheduleId);
+    /// <summary>
+    /// One subject result, only when it sits on one of this student's own exam forms and
+    /// the result for that exam has been published to them. Null for anyone else's.
+    /// </summary>
+    Task<ExamSubjectResult?> GetOwnPublishedSubjectResultAsync(string userId, int examSubjectResultId);
     Task<int?> GetCurrentSemesterIdForStudentAsync(string userId);
     Task<bool> HasFailedSubjectsInSemesterAsync(string userId, int semesterId, int programId);
     bool IsReExamType(string? examTypeName);
