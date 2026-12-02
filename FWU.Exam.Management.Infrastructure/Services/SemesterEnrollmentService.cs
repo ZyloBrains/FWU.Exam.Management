@@ -5,6 +5,7 @@ using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
+using FWU.Exam.Management.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
@@ -44,9 +45,17 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             .ToListAsync();
     }
 
+    // By-id reads and writes: the enrolment must hang off an admission the caller may
+    // manage (own college for a college admin, own faculty's programs for a faculty admin).
+    private IQueryable<SemesterEnrollment> ScopedEnrollments()
+    {
+        var admissions = context.StudentAdmissions.ApplyScope(userContext);
+        return context.SemesterEnrollments.Where(se => admissions.Any(sa => sa.Id == se.StudentAdmissionId));
+    }
+
     public async Task<SemesterEnrollment?> GetEnrollmentByIdAsync(int id)
     {
-        return await context.SemesterEnrollments
+        return await ScopedEnrollments()
             .Include(se => se.StudentAdmission)
                 .ThenInclude(sa => sa!.College)
             .Include(se => se.StudentAdmission)
@@ -57,15 +66,29 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             .FirstOrDefaultAsync(se => se.Id == id);
     }
 
-    public async Task UpdateEnrollmentAsync(SemesterEnrollment enrollment)
+    public async Task<bool> UpdateEnrollmentAsync(SemesterEnrollment enrollment)
     {
-        context.SemesterEnrollments.Update(enrollment);
+        var existing = await ScopedEnrollments().FirstOrDefaultAsync(se => se.Id == enrollment.Id);
+        if (existing == null)
+            return false;
+
+        // Only the fields on the edit form. The student, semester, tenant and dates are
+        // not editable there, and a form-bound entity carries defaults for them.
+        existing.EnrollmentType = enrollment.EnrollmentType;
+        existing.EnrollmentStatus = enrollment.EnrollmentStatus;
+        existing.PaymentStatus = enrollment.PaymentStatus;
+        existing.ResultStatus = enrollment.ResultStatus;
+        existing.TotalFee = enrollment.TotalFee;
+        existing.PaidAmount = enrollment.PaidAmount;
+        existing.TotalCredits = enrollment.TotalCredits;
+
         await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteEnrollmentAsync(int id)
     {
-        var enrollment = await context.SemesterEnrollments.FindAsync(id);
+        var enrollment = await ScopedEnrollments().FirstOrDefaultAsync(se => se.Id == id);
         if (enrollment != null)
         {
             context.SemesterEnrollments.Remove(enrollment);
@@ -75,7 +98,7 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
 
     public async Task<bool> EnrollmentExistsAsync(int id)
     {
-        return await context.SemesterEnrollments.AnyAsync(se => se.Id == id);
+        return await ScopedEnrollments().AnyAsync(se => se.Id == id);
     }
 
     public async Task<List<StudentAdmission>> GetActiveAdmissionsAsync()
