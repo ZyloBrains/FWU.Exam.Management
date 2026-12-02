@@ -7,6 +7,7 @@ namespace FWU.Exam.Management.Web.Controllers;
 
 public class HomeController : Controller
 {
+    [AllowAnonymous]
     public IActionResult Index()
     {
         if (User.Identity?.IsAuthenticated == true)
@@ -17,6 +18,7 @@ public class HomeController : Controller
         return Redirect("/Identity/Account/Login");
     }
 
+    [AllowAnonymous]
     public IActionResult Privacy()
     {
         return View();

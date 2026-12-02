@@ -253,7 +253,30 @@ public partial class EntryPoint
                     }));
         });
 
-        builder.Services.AddAuthorization();
+        // Private by default: an endpoint with no authorization attribute requires a
+        // signed-in user. Anything public must say so with [AllowAnonymous] or be
+        // listed in the Identity page conventions below.
+        builder.Services.AddAuthorization(options =>
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build());
+        builder.Services.Configure<Microsoft.AspNetCore.Mvc.RazorPages.RazorPagesOptions>(options =>
+        {
+            // Sign-in and account-recovery pages are used before the user has a session.
+            // Listed here so pages served by the Identity UI library are covered as well
+            // as the ones overridden in Areas/Identity.
+            string[] publicIdentityPages =
+            [
+                "/Account/Login", "/Account/LoginWith2fa", "/Account/LoginWithRecoveryCode",
+                "/Account/Lockout", "/Account/AccessDenied", "/Account/ExternalLogin",
+                "/Account/ForgotPassword", "/Account/ForgotPasswordConfirmation",
+                "/Account/ResetPassword", "/Account/ResetPasswordConfirmation",
+                "/Account/ConfirmEmail", "/Account/ConfirmEmailChange",
+                "/Account/ResendEmailConfirmation", "/Error"
+            ];
+            foreach (var page in publicIdentityPages)
+                options.Conventions.AllowAnonymousToAreaPage("Identity", page);
+        });
         builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         builder.Services.AddScoped<ISemesterEnrollmentService, SemesterEnrollmentService>();
@@ -425,7 +448,8 @@ public partial class EntryPoint
 
         app.UseMiddleware<UserContextMiddleware>();
 
-        app.MapStaticAssets();
+        // Fingerprinted CSS/JS are endpoints too; the login page needs them before sign-in.
+        app.MapStaticAssets().AllowAnonymous();
 
         app.MapControllerRoute(
             name: "areas",
