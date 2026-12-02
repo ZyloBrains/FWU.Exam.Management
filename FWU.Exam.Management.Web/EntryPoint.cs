@@ -339,6 +339,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<IEntranceExamApplicationService, EntranceExamApplicationService>();
         builder.Services.AddScoped<IFileUploadHelper, FileUploadHelper>();
         builder.Services.AddSingleton<IEntranceVoucherAccess, EntranceVoucherAccess>();
+        builder.Services.AddSingleton<Ganss.Xss.IHtmlSanitizer>(_ => NoticeHtml.CreateSanitizer());
         builder.Services.AddScoped<IFacultyResolver, FacultyResolver>();
         builder.Services.AddScoped<ISubjectCatalogService, SubjectCatalogService>();
         builder.Services.AddScoped<ISubjectOfferingService, SubjectOfferingService>();
