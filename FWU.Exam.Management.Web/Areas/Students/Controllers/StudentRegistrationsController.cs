@@ -4,6 +4,7 @@ using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Students;
+using FWU.Exam.Management.Domain.Exceptions;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Infrastructure;
@@ -86,6 +87,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return View(studentRegistration);
     }
 
+    [RequirePermission("students.create")]
     public async Task<IActionResult> Create()
     {
         var selectLists = await studentRegistrationService.GetSelectListDataAsync();
@@ -95,6 +97,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("students.create")]
     public async Task<IActionResult> Create([Bind("LevelId,CollegeId,ProgramId,RegistrationNumber,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId")] StudentRegistration studentRegistration)
     {
         var permanentLocalLevelId = Request.Form["LocalLevelId"].ToString();
@@ -110,11 +113,22 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                 studentRegistration.FacultyId = program?.FacultyId;
             }
 
-            var registrationId = await studentRegistrationService.CreateStudentRegistrationAsync(studentRegistration, permanentLocalLevelId, permanentWardNumber, permanentToleStreet, permanentHouseNumber);
-            await SaveQualificationsFromFormAsync(registrationId);
-            await SaveGuardiansFromFormAsync(registrationId);
-            TempData["SuccessMessage"] = "Student registration created successfully!";
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                var registrationId = await studentRegistrationService.CreateStudentRegistrationAsync(studentRegistration, permanentLocalLevelId, permanentWardNumber, permanentToleStreet, permanentHouseNumber);
+                await SaveQualificationsFromFormAsync(registrationId);
+                await SaveGuardiansFromFormAsync(registrationId);
+                TempData["SuccessMessage"] = "Student registration created successfully!";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (StudentAccountConflictException ex)
+            {
+                // The service rolled the registration back; reset the keys EF assigned
+                // so the form can be corrected and posted again.
+                studentRegistration.Id = 0;
+                studentRegistration.PermanentAddressId = null;
+                ModelState.AddModelError(nameof(StudentRegistration.Email), ex.Message);
+            }
         }
 
         var selectLists = await studentRegistrationService.GetSelectListDataAsync();
@@ -122,6 +136,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return View(studentRegistration);
     }
 
+    [RequirePermission("students.edit")]
     public async Task<IActionResult> Edit(int? id)
     {
         if (id == null) return NotFound();
@@ -160,6 +175,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("students.edit")]
     public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,CollegeId,ProgramId,RegistrationNumber,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,IsActive,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId,PermanentAddressId,StudentAdmissionId")] StudentRegistration studentRegistration, IFormFile? photo = null, IFormFile? signature = null)
     {
         if (id != studentRegistration.Id) return NotFound();
@@ -216,13 +232,24 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
                 TempData["SuccessMessage"] = "Student registration updated successfully!";
             }
+            catch (KeyNotFoundException)
+            {
+                // Missing, or outside the caller's college/faculty scope.
+                return NotFound();
+            }
+            catch (StudentAccountConflictException ex)
+            {
+                ModelState.AddModelError(nameof(StudentRegistration.Email), ex.Message);
+            }
             catch (DbUpdateConcurrencyException)
             {
                 if (!await studentRegistrationService.StudentRegistrationExistsAsync(studentRegistration.Id))
                     return NotFound();
                 throw;
             }
-            return RedirectToAction(nameof(Index));
+
+            if (ModelState.IsValid)
+                return RedirectToAction(nameof(Index));
         }
 
         ViewBag.Qualifications = await studentRegistrationService.GetQualificationsByRegistrationAsync(id);
@@ -231,6 +258,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return View(studentRegistration);
     }
 
+    [RequirePermission("students.delete")]
     public async Task<IActionResult> Delete(int? id)
     {
         if (id == null) return NotFound();
@@ -243,6 +271,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [RequirePermission("students.delete")]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         try
@@ -278,6 +307,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     }
 
     [HttpPost]
+    [RequirePermission("students.edit")]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
         await studentRegistrationService.UpdateStatusAsync(id, status == "Approved");
@@ -285,6 +315,8 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission("students.create")]
     public async Task<IActionResult> ImportExcel(IFormFile file)
     {
         if (file == null || file.Length == 0)
@@ -991,6 +1023,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     }
 
     [HttpPost]
+    [RequirePermission("students.delete")]
     public async Task<IActionResult> DeleteAjax(int id)
     {
         try
@@ -1009,6 +1042,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     }
 
     [HttpPost]
+    [RequirePermission("students.edit")]
     public async Task<IActionResult> GenerateRegistrationNumber(int id)
     {
         try
@@ -1027,6 +1061,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("students.edit")]
     public async Task<IActionResult> SendNotifications(int id)
     {
         var result = await studentRegistrationService.SendRegistrationNotificationsAsync(id);
