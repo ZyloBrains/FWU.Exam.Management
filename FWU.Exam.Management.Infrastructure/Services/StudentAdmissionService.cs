@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Students;
@@ -45,28 +46,47 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
             .ToListAsync();
     }
 
+    // Every by-id read and write goes through the caller's scope: a college admin only
+    // reaches their own college's admissions, a faculty admin only their faculty's programs.
+    private IQueryable<StudentAdmission> ScopedAdmissions() =>
+        context.StudentAdmissions.ApplyScope(userContext);
+
+    private Task<bool> IsCollegeInScopeAsync(int collegeId) =>
+        context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId);
+
     public async Task<StudentAdmission?> GetAdmissionByIdAsync(int id)
     {
-        return await context.StudentAdmissions
+        return await ScopedAdmissions()
             .Include(sa => sa.College)
             .Include(sa => sa.Program)
             .AsNoTracking()
             .FirstOrDefaultAsync(sa => sa.Id == id);
     }
 
-    public async Task<int> CreateAdmissionAsync(StudentAdmission admission)
+    public async Task<int?> CreateAdmissionAsync(StudentAdmission admission)
     {
+        if (!await IsCollegeInScopeAsync(admission.CollegeId))
+            return null;
+
+        // The entity is bound straight from the form, so the key and tenant are never
+        // taken from it: the database assigns the id and the interceptor the tenant.
+        admission.Id = 0;
+        admission.TenantId = 0;
+
         context.StudentAdmissions.Add(admission);
         await context.SaveChangesAsync();
         return admission.Id;
     }
 
-    public async Task UpdateAdmissionAsync(StudentAdmission admission)
+    public async Task<bool> UpdateAdmissionAsync(StudentAdmission admission)
     {
-        var existing = await context.StudentAdmissions
+        var existing = await ScopedAdmissions()
             .AsTracking()
             .FirstOrDefaultAsync(sa => sa.Id == admission.Id);
-        if (existing == null) return;
+        if (existing == null) return false;
+
+        if (admission.CollegeId != existing.CollegeId && !await IsCollegeInScopeAsync(admission.CollegeId))
+            return false;
 
         existing.ProgramsId = admission.ProgramsId;
         existing.CollegeId = admission.CollegeId;
@@ -87,14 +107,19 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
         existing.Phone = admission.Phone;
         existing.Email = admission.Email;
         existing.HasFeeExemption = admission.HasFeeExemption;
-        existing.AppUserId = admission.AppUserId;
+
+        // Which login an admission belongs to decides whose marks and payments the student
+        // sees. Re-linking it is a SuperAdmin repair, not something an edit form can do.
+        if (userContext.IsSuperAdmin)
+            existing.AppUserId = string.IsNullOrWhiteSpace(admission.AppUserId) ? null : admission.AppUserId.Trim();
 
         await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteAdmissionAsync(int id)
     {
-        var admission = await context.StudentAdmissions.FindAsync(id);
+        var admission = await ScopedAdmissions().FirstOrDefaultAsync(sa => sa.Id == id);
         if (admission != null)
         {
             context.StudentAdmissions.Remove(admission);
@@ -104,22 +129,23 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
 
     public async Task<bool> AdmissionExistsAsync(int id)
     {
-        return await context.StudentAdmissions.AnyAsync(sa => sa.Id == id);
+        return await ScopedAdmissions().AnyAsync(sa => sa.Id == id);
     }
 
-    public async Task CompleteAdmissionAsync(int id, string userId)
+    public async Task<bool> CompleteAdmissionAsync(int id, string userId)
     {
-        var admission = await context.StudentAdmissions
+        var admission = await ScopedAdmissions()
             .FirstOrDefaultAsync(sa => sa.Id == id);
-        if (admission != null)
-        {
-            admission.IsCompleted = true;
-            admission.CheckedBy = int.TryParse(userId, out var parsed) ? parsed : null;
+        if (admission == null)
+            return false;
 
-            await semesterEnrollmentService.EnrollInFirstSemesterAsync(admission.Id);
+        admission.IsCompleted = true;
+        admission.CheckedBy = int.TryParse(userId, out var parsed) ? parsed : null;
 
-            await context.SaveChangesAsync();
-        }
+        await semesterEnrollmentService.EnrollInFirstSemesterAsync(admission.Id);
+
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task<List<Program>> GetCollegeProgramsAsync(int collegeId)
@@ -172,24 +198,32 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
             .ToListAsync();
     }
 
-    public async Task<string?> GetAppUserIdByEmailAsync(string email)
+    public async Task<string?> ResolveStudentUserIdAsync(StudentRegistration registration)
     {
-        var user = await userManager.FindByEmailAsync(email);
-        return user?.Id;
+        // Student logins are named after the registration number. Accounts created before a
+        // number was issued use the email as the login name. The email address alone is never
+        // used to pick an account: any admin can type any address into a registration.
+        AppUser? user = null;
+        if (!string.IsNullOrWhiteSpace(registration.RegistrationNumber))
+            user = await userManager.FindByNameAsync(registration.RegistrationNumber);
+        else if (!string.IsNullOrWhiteSpace(registration.Email))
+            user = await userManager.FindByNameAsync(registration.Email);
+
+        if (user == null)
+            return null;
+
+        var roles = await userManager.GetRolesAsync(user);
+        return roles.Any(r => !string.Equals(r, Role.Student, StringComparison.OrdinalIgnoreCase))
+            ? null
+            : user.Id;
     }
 
     private IQueryable<StudentAdmission> BuildQuery(string? search, int? collegeId = null, int? programId = null, DateTime? fromDate = null, DateTime? toDate = null, string? status = null)
     {
-        var query = context.StudentAdmissions
+        var query = ScopedAdmissions()
             .Include(sa => sa.College)
             .Include(sa => sa.Program)
             .AsNoTracking();
-
-        if (!userContext.IsSuperAdmin)
-        {
-            if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-                query = query.Where(sa => sa.CollegeId == userContext.CollegeId.Value);
-        }
 
         if (collegeId.HasValue)
             query = query.Where(sa => sa.CollegeId == collegeId.Value);

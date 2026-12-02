@@ -7,6 +7,7 @@ using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Infrastructure;
+using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
@@ -112,6 +113,7 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
         {
             var reg = await context.StudentRegistrations
                 .AsNoTracking()
+                .ApplyScope(userContext)
                 .Include(r => r.Program)
                 .Include(r => r.College)
                 .Include(r => r.AcademicYear)
@@ -146,20 +148,24 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
     [RequirePermission("studentadmissions.create")]
     public async Task<IActionResult> Create(StudentAdmission admission, int? studentRegistrationId)
     {
+        // The login an admission belongs to is worked out on the server from the selected
+        // registration. A value posted with the form is never used.
+        admission.AppUserId = null;
+
         if (studentRegistrationId.HasValue)
         {
             var reg = await context.StudentRegistrations
                 .AsNoTracking()
+                .ApplyScope(userContext)
                 .FirstOrDefaultAsync(r => r.Id == studentRegistrationId.Value);
 
-            if (reg != null && !string.IsNullOrEmpty(reg.Email))
-            {
-                var appUserId = await admissionService.GetAppUserIdByEmailAsync(reg.Email);
-                if (!string.IsNullOrEmpty(appUserId))
-                {
-                    admission.AppUserId = appUserId;
-                }
+            if (reg == null)
+                return NotFound();
 
+            admission.AppUserId = await admissionService.ResolveStudentUserIdAsync(reg);
+
+            if (!string.IsNullOrEmpty(reg.Email))
+            {
                 if (string.IsNullOrEmpty(admission.FirstName))
                     admission.FirstName = reg.FirstName;
                 admission.MiddleName ??= reg.MiddleName;
@@ -198,20 +204,27 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
         if (ModelState.IsValid)
         {
             var admissionId = await admissionService.CreateAdmissionAsync(admission);
-
-            if (studentRegistrationId.HasValue)
+            if (admissionId == null)
             {
-                var registrationToLink = await context.StudentRegistrations
-                    .FirstOrDefaultAsync(r => r.Id == studentRegistrationId.Value);
-                if (registrationToLink != null)
-                {
-                    registrationToLink.StudentAdmissionId = admissionId;
-                    await context.SaveChangesAsync();
-                }
+                ModelState.AddModelError(nameof(StudentAdmission.CollegeId), "You can only create admissions for a college you manage.");
             }
+            else
+            {
+                if (studentRegistrationId.HasValue)
+                {
+                    var registrationToLink = await context.StudentRegistrations
+                        .ApplyScope(userContext)
+                        .FirstOrDefaultAsync(r => r.Id == studentRegistrationId.Value);
+                    if (registrationToLink != null)
+                    {
+                        registrationToLink.StudentAdmissionId = admissionId;
+                        await context.SaveChangesAsync();
+                    }
+                }
 
-            TempData["SuccessMessage"] = "Student admission created successfully!";
-            return RedirectToAction(nameof(Index));
+                TempData["SuccessMessage"] = "Student admission created successfully!";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         if (!userContext.IsSuperAdmin && userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
@@ -258,7 +271,8 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
         {
             try
             {
-                await admissionService.UpdateAdmissionAsync(admission);
+                if (!await admissionService.UpdateAdmissionAsync(admission))
+                    return NotFound();
                 TempData["SuccessMessage"] = "Student admission updated successfully!";
             }
             catch (DbUpdateConcurrencyException)
@@ -406,16 +420,13 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
 
         var query = context.StudentRegistrations
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Include(s => s.Program)
             .Include(s => s.College)
             .Where(s => s.IsActive)
             .Where(s => s.StudentAdmissionId == null);
 
-        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-        {
-            query = query.Where(s => s.CollegeId == userContext.CollegeId.Value);
-        }
-        else if (collegeId.HasValue)
+        if (collegeId.HasValue && !(userContext.IsCollegeAdmin && userContext.CollegeId.HasValue))
         {
             query = query.Where(s => s.CollegeId == collegeId.Value);
         }
@@ -461,10 +472,12 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("studentadmissions.edit")]
     public async Task<IActionResult> CompleteAdmission(int id)
     {
         var user = await userManager.GetUserAsync(User);
-        await admissionService.CompleteAdmissionAsync(id, user?.Id ?? "");
+        if (!await admissionService.CompleteAdmissionAsync(id, user?.Id ?? ""))
+            return NotFound();
         TempData["SuccessMessage"] = "Admission completed successfully!";
         return RedirectToAction(nameof(Index));
     }

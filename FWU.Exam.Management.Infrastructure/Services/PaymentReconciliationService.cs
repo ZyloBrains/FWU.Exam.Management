@@ -7,6 +7,7 @@ using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public class PaymentReconciliationService(
     INotificationService notificationService,
     UserManager<AppUser> userManager,
     IAuditLogWriter auditLogWriter,
+    IUserContext userContext,
     ILogger<PaymentReconciliationService> logger) : IPaymentReconciliationService
 {
     // Prevents two concurrent "Check All Pending" runs (e.g. two admins clicking
@@ -29,10 +31,18 @@ public class PaymentReconciliationService(
     // processing the same payments. Static because the service is scoped.
     private static readonly SemaphoreSlim _batchLock = new(1, 1);
 
+    // Every admin-facing read and write goes through this, so a college admin can only
+    // list, verify, confirm or fail payments of their own college's students. The
+    // background poller has no signed-in user and uses AllTenantLogs() instead.
+    private IQueryable<PaymentRequestLog> ScopedLogs() =>
+        context.Set<PaymentRequestLog>().ApplyScope(userContext);
+
+    private IQueryable<PaymentRequestLog> AllTenantLogs() => context.Set<PaymentRequestLog>();
+
     public async Task<(List<PaymentReconciliationListDto> Items, int TotalCount)> GetPendingPaymentsAsync(
         string? search, DateTime? fromDate, DateTime? toDate, int page, int pageSize)
     {
-        var query = context.Set<PaymentRequestLog>()
+        var query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)
@@ -80,9 +90,12 @@ public class PaymentReconciliationService(
         return (items, totalCount);
     }
 
-    public async Task<PaymentReconciliationResult> ReconcilePaymentAsync(int logId)
+    public Task<PaymentReconciliationResult> ReconcilePaymentAsync(int logId) =>
+        ReconcilePaymentCoreAsync(logId, ScopedLogs());
+
+    private async Task<PaymentReconciliationResult> ReconcilePaymentCoreAsync(int logId, IQueryable<PaymentRequestLog> logs)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await logs
             .Include(l => l.PaymentType)
             .FirstOrDefaultAsync(l => l.Id == logId);
 
@@ -518,7 +531,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentReconciliationResult> MarkPaymentFailedAsync(int logId, string reason)
     {
-        var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(l => l.Id == logId);
+        var log = await ScopedLogs().FirstOrDefaultAsync(l => l.Id == logId);
         if (log == null)
             return new PaymentReconciliationResult { Success = false, Message = "Payment log not found." };
 
@@ -553,7 +566,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentReconciliationResult> ConfirmPaymentManuallyAsync(int logId, string? remark)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await ScopedLogs()
             .Include(l => l.PaymentType)
             .FirstOrDefaultAsync(l => l.Id == logId);
         if (log == null)
@@ -595,7 +608,9 @@ public class PaymentReconciliationService(
     public async Task<int> ReconcilePendingBatchAsync()
     {
         var cutoff = DateTime.UtcNow.AddMinutes(-5);
-        var pendingIds = await context.Set<PaymentRequestLog>()
+        // Runs from the background poller with no signed-in user: works on every
+        // pending payment of the tenant, never through the per-admin scope.
+        var pendingIds = await AllTenantLogs()
             .AsNoTracking()
             .Where(l => (l.PaymentRequestLogStatus == null || l.PaymentRequestLogStatus == 0 || l.PaymentRequestLogStatus == 3)
                      && l.StudentRegistrationId != null
@@ -607,7 +622,7 @@ public class PaymentReconciliationService(
         var reconciled = 0;
         foreach (var id in pendingIds)
         {
-            var result = await ReconcilePaymentAsync(id);
+            var result = await ReconcilePaymentCoreAsync(id, AllTenantLogs());
             if (result.Success) reconciled++;
         }
 
@@ -619,7 +634,7 @@ public class PaymentReconciliationService(
     {
         // Declared as the non-ordered base interface so .Take(...) (which returns
         // IQueryable, not IOrderedQueryable) can be assigned back to it.
-        IQueryable<PaymentRequestLog> query = context.Set<PaymentRequestLog>()
+        IQueryable<PaymentRequestLog> query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Where(l => (l.PaymentRequestLogStatus == null || l.PaymentRequestLogStatus == 0 || l.PaymentRequestLogStatus == 3)
@@ -656,7 +671,7 @@ public class PaymentReconciliationService(
     public async Task<(List<PaymentHistoryListDto> Items, int TotalCount)> GetPaymentHistoryAsync(
         string? search, string? status, string? gateway, DateTime? fromDate, DateTime? toDate, int page, int pageSize)
     {
-        var query = context.Set<PaymentRequestLog>()
+        var query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)
@@ -729,7 +744,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentHistoryDetailDto?> GetPaymentHistoryDetailAsync(int logId)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)

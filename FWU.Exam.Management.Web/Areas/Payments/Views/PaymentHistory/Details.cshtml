@@ -178,12 +178,15 @@
                 <button onclick="reconcile(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
                     <i class="fas fa-check-circle"></i> Verify with Gateway & Complete
                 </button>
-                <button onclick="confirmPaid(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors" title="Manually confirm as paid (student confirmed by phone), without checking the gateway">
-                    <i class="fas fa-hand-holding-usd"></i> Confirm as Paid
-                </button>
-                <button onclick="markFailed(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors">
-                    <i class="fas fa-times-circle"></i> Mark as Failed
-                </button>
+                @if (ViewBag.CanConfirmPayments as bool? ?? false)
+                {
+                    <button onclick="confirmPaid(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors" title="Manually confirm as paid (student confirmed by phone), without checking the gateway">
+                        <i class="fas fa-hand-holding-usd"></i> Confirm as Paid
+                    </button>
+                    <button onclick="markFailed(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors">
+                        <i class="fas fa-times-circle"></i> Mark as Failed
+                    </button>
+                }
             }
             else
             {

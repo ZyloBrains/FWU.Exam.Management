@@ -55,6 +55,7 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
     {
         return await context.ExamRegistrations
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Include(e => e.ExamSchedule)
             .Include(e => e.College)
             .Include(e => e.ExamCenter)
@@ -67,26 +68,73 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
-    public async Task CreateExamRegistrationAsync(ExamRegistration examRegistration)
+    // Every by-id read and write below goes through the caller's scope, so a college
+    // admin can only touch their own college's registrations.
+    private IQueryable<ExamRegistration> ScopedRegistrations() =>
+        context.ExamRegistrations.ApplyScope(userContext);
+
+    private Task<bool> IsCollegeInScopeAsync(int collegeId) =>
+        context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId);
+
+    public async Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
+        if (!await IsCollegeInScopeAsync(examRegistration.CollegeId))
+            return false;
+
+        // Only the exam office picks a status or SGPA. Everyone else starts a registration
+        // as Pending and moves it through Verify / Approve.
+        if (!canSetStatus)
+        {
+            examRegistration.Status = RegistrationStatus.Pending;
+            examRegistration.Sgpa = null;
+        }
+        else if (!Enum.IsDefined(examRegistration.Status))
+        {
+            examRegistration.Status = RegistrationStatus.Pending;
+        }
+
         context.ExamRegistrations.Add(examRegistration);
         await context.SaveChangesAsync();
+        return true;
     }
 
-    public async Task UpdateExamRegistrationAsync(ExamRegistration examRegistration)
+    public async Task<bool> UpdateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
-        var existing = await context.ExamRegistrations.FindAsync(examRegistration.Id);
-        if (existing != null)
+        var existing = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == examRegistration.Id);
+        if (existing == null)
+            return false;
+
+        if (examRegistration.CollegeId != existing.CollegeId && !await IsCollegeInScopeAsync(examRegistration.CollegeId))
+            return false;
+
+        // Copy only what the edit form posts. Tenant, voucher, symbol number, roll-number
+        // coding and the verification trail are not on the form and must stay as stored.
+        existing.ExamScheduleId = examRegistration.ExamScheduleId;
+        existing.CollegeId = examRegistration.CollegeId;
+        existing.AcademicYearId = examRegistration.AcademicYearId;
+        existing.ExamCenterId = examRegistration.ExamCenterId;
+        existing.ProgramsId = examRegistration.ProgramsId;
+        existing.ExamRollNumber = examRegistration.ExamRollNumber;
+        existing.FeeEnclosed = examRegistration.FeeEnclosed;
+        existing.AttendancePercentage = examRegistration.AttendancePercentage;
+        existing.RegistrationDate = examRegistration.RegistrationDate;
+        existing.Remarks = examRegistration.Remarks;
+        existing.IsActive = examRegistration.IsActive;
+
+        if (canSetStatus)
         {
-            examRegistration.TenantId = existing.TenantId;
-            context.Entry(existing).CurrentValues.SetValues(examRegistration);
-            await context.SaveChangesAsync();
+            if (Enum.IsDefined(examRegistration.Status))
+                existing.Status = examRegistration.Status;
+            existing.Sgpa = examRegistration.Sgpa;
         }
+
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteExamRegistrationAsync(int id)
     {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
+        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
         if (examRegistration != null)
         {
             examRegistration.IsActive = false;
@@ -96,31 +144,33 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
 
     public async Task<bool> ExamRegistrationExistsAsync(int id)
     {
-        return await context.ExamRegistrations.AnyAsync(e => e.Id == id);
+        return await ScopedRegistrations().AnyAsync(e => e.Id == id);
     }
 
-    public async Task VerifyExamRegistrationAsync(int id)
+    public async Task<bool> VerifyExamRegistrationAsync(int id)
     {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
-        if (examRegistration != null && examRegistration.Status == RegistrationStatus.Pending)
-        {
-            examRegistration.Status = RegistrationStatus.CollegeVerified;
-            examRegistration.VerifiedByUsername = await ResolveUsernameAsync();
-            examRegistration.VerifiedDate = DateTime.UtcNow;
-            await context.SaveChangesAsync();
-        }
+        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
+        if (examRegistration == null || examRegistration.Status != RegistrationStatus.Pending)
+            return false;
+
+        examRegistration.Status = RegistrationStatus.CollegeVerified;
+        examRegistration.VerifiedByUsername = await ResolveUsernameAsync();
+        examRegistration.VerifiedDate = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return true;
     }
 
-    public async Task ApproveExamRegistrationAsync(int id)
+    public async Task<bool> ApproveExamRegistrationAsync(int id)
     {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
-        if (examRegistration != null && examRegistration.Status == RegistrationStatus.CollegeVerified)
-        {
-            examRegistration.Status = RegistrationStatus.AdminVerified;
-            examRegistration.AdminVerifiedByUsername = await ResolveUsernameAsync();
-            examRegistration.AdminVerifiedDate = DateTime.UtcNow;
-            await context.SaveChangesAsync();
-        }
+        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
+        if (examRegistration == null || examRegistration.Status != RegistrationStatus.CollegeVerified)
+            return false;
+
+        examRegistration.Status = RegistrationStatus.AdminVerified;
+        examRegistration.AdminVerifiedByUsername = await ResolveUsernameAsync();
+        examRegistration.AdminVerifiedDate = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task<(bool Success, string Message)> RejectExamRegistrationAsync(int id, string? reason)
