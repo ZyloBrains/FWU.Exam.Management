@@ -230,6 +230,19 @@ public partial class EntryPoint
                         AutoReplenishment = true
                     }));
 
+            // Entrance applicants prove a payment with a short code plus name and phone.
+            // Limit guesses per client; several applicants can share one address.
+            options.AddPolicy("entrance-verify", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    $"entrance-verify:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
             options.AddPolicy("account-recovery", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
@@ -313,6 +326,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<ILocalLevelService, LocalLevelService>();
         builder.Services.AddScoped<IEntranceExamApplicationService, EntranceExamApplicationService>();
         builder.Services.AddScoped<IFileUploadHelper, FileUploadHelper>();
+        builder.Services.AddSingleton<IEntranceVoucherAccess, EntranceVoucherAccess>();
         builder.Services.AddScoped<IFacultyResolver, FacultyResolver>();
         builder.Services.AddScoped<ISubjectCatalogService, SubjectCatalogService>();
         builder.Services.AddScoped<ISubjectOfferingService, SubjectOfferingService>();
