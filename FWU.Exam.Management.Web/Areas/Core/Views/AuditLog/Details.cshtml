@@ -167,6 +167,12 @@
                             var field = change.ContainsKey("field") ? change["field"]?.ToString() : "";
                             var oldValue = change.ContainsKey("old") ? change["old"]?.ToString() : null;
                             var newValue = change.ContainsKey("new") ? change["new"]?.ToString() : null;
+                            // Rows written before secrets were kept out of the log may still hold them.
+                            if (FWU.Exam.Management.Domain.Validation.AuditRedaction.IsSecretField(field))
+                            {
+                                if (oldValue != null) { oldValue = FWU.Exam.Management.Domain.Validation.AuditRedaction.Mask; }
+                                if (newValue != null) { newValue = FWU.Exam.Management.Domain.Validation.AuditRedaction.Mask; }
+                            }
                             <tr class="hover:bg-gray-50 transition-colors">
                                 <td class="px-6 py-3 font-medium text-gray-800">@field</td>
                                 <td class="px-6 py-3">
