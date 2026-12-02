@@ -120,60 +120,9 @@ public partial class EntryPoint
             });
         }
 
-        builder.Services.ConfigureApplicationCookie(options =>
-        {
-            // Explicit path is required: tenant routes set Request.PathBase, and
-            // without this SignOut deletes the cookie at /tenant/{code} while
-            // login sets it at /, leaving the session authenticated after logout.
-            options.Cookie.Path = "/";
-            options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = isDevelopment ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.ExpireTimeSpan = TimeSpan.FromDays(14);
-            options.SlidingExpiration = true;
-
-            options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
-            {
-                OnRedirectToLogin = async ctx =>
-                {
-                    if (IsAjaxRequest(ctx.HttpContext.Request))
-                    {
-                        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        ctx.Response.ContentType = "application/json";
-                        await ctx.Response.WriteAsJsonAsync(new { error = "Authentication required." });
-                        return;
-                    }
-
-                    var currentPath = ctx.Request.Path.Value ?? "";
-                    if (currentPath.StartsWith("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-
-                    var returnUrl = ctx.HttpContext.Items["OriginalPath"] as string ?? ctx.Request.Path;
-                    ctx.Response.Redirect($"/Identity/Account/Login?ReturnUrl={Uri.EscapeDataString(returnUrl!)}");
-                },
-                OnRedirectToAccessDenied = async ctx =>
-                {
-                    if (IsAjaxRequest(ctx.HttpContext.Request))
-                    {
-                        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        ctx.Response.ContentType = "application/json";
-                        await ctx.Response.WriteAsJsonAsync(new { error = "Access denied. You do not have permission to perform this action." });
-                        return;
-                    }
-
-                    var currentPath = ctx.Request.Path.Value ?? "";
-                    if (currentPath.StartsWith("/Identity/Account/AccessDenied", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-
-                    var returnUrl = ctx.HttpContext.Items["OriginalPath"] as string ?? ctx.Request.Path;
-                    ctx.Response.Redirect($"/Identity/Account/AccessDenied?ReturnUrl={Uri.EscapeDataString(returnUrl!)}");
-                }
-            };
-        });
+        // The sign-in cookie, and the checks that end or refresh a session when its
+        // account is disabled, deleted, demoted or has its password reset.
+        builder.Services.AddSignInSessionChecks(builder.Configuration, isDevelopment);
 
         builder.Services.AddControllersWithViews();
 
@@ -502,13 +451,6 @@ public partial class EntryPoint
         tenantContext.SetTenant(1, "OCE", TenantType.Central);
 
         await seeder(serviceProvider);
-    }
-
-    private static bool IsAjaxRequest(HttpRequest request)
-    {
-        return string.Equals(request.Headers["X-Requested-With"], "XMLHttpRequest",
-            StringComparison.OrdinalIgnoreCase)
-            || string.Equals(request.ContentType, "application/json", StringComparison.OrdinalIgnoreCase);
     }
 
 }

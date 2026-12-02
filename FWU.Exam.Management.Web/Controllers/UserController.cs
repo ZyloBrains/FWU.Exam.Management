@@ -35,7 +35,8 @@ public class UserController(
     IMemoryCache cache,
     IPermissionService permissionService,
     IBulkUserCreationService bulkUserCreationService,
-    IAuditLogWriter auditLogWriter) : Controller
+    IAuditLogWriter auditLogWriter,
+    IUserAccessChangeTracker accessChanges) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, string? search = null, string? role = null, bool? isActive = null, string sort = "email", string sortDir = "asc", int pageSize = 10)
     {
@@ -537,6 +538,8 @@ public class UserController(
             var result = await userManager.UpdateAsync(user);
             if (result.Succeeded)
             {
+                // The college and faculty decide what the user may see: apply them now.
+                await accessChanges.RecordChangeAsync(user.Id);
                 await auditLogWriter.LogAsync(ActivityTypes.UserUpdated,
                     $"Updated user {(user.FullName ?? user.Email)}",
                     new { userId = user.Id, email = user.Email },
@@ -575,7 +578,19 @@ public class UserController(
             return Forbid();
 
         user.IsActive = !user.IsActive;
-        await userManager.UpdateAsync(user);
+
+        // Disabling also changes the security stamp, so the sign-ins the account had
+        // stay ended even if it is enabled again later.
+        var result = user.IsActive
+            ? await userManager.UpdateAsync(user)
+            : await userManager.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+        {
+            TempData["ErrorMessage"] = "The user's status could not be changed. Please try again.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        await accessChanges.RecordChangeAsync(user.Id);
         await auditLogWriter.LogAsync(ActivityTypes.UserStatusChanged,
             $"{(user.IsActive ? "Enabled" : "Disabled")} user {(user.FullName ?? user.Email)}",
             new { userId = user.Id, email = user.Email, isActive = user.IsActive },
@@ -616,6 +631,7 @@ public class UserController(
                     await context.SaveChangesAsync();
 
                 await userManager.DeleteAsync(user);
+                await accessChanges.RecordChangeAsync(user.Id);
                 await auditLogWriter.LogAsync(ActivityTypes.UserDeleted,
                     $"Deleted user {(user.FullName ?? user.Email)}",
                     new { userId = user.Id, email = user.Email },
@@ -698,6 +714,8 @@ public class UserController(
         if (toAdd.Count > 0 || toRemove.Count > 0)
         {
             InvalidateRolesInScopeCache();
+            // The user keeps their sign-in; its roles are rebuilt on their next request.
+            await accessChanges.RecordChangeAsync(user.Id);
             await auditLogWriter.LogAsync(ActivityTypes.UserRolesChanged,
                 $"Updated roles for {(user.FullName ?? user.Email)}: added [{string.Join(", ", toAdd)}], removed [{string.Join(", ", toRemove)}]",
                 new { userId = user.Id, added = toAdd, removed = toRemove },
@@ -775,6 +793,8 @@ public class UserController(
 
         if (result.Succeeded)
         {
+            // The reset changed the security stamp: end the user's sign-ins now.
+            await accessChanges.RecordChangeAsync(user.Id);
             await auditLogWriter.LogAsync(ActivityTypes.UserPasswordResetByAdmin,
                 $"Admin reset password for {(user.FullName ?? user.Email)}",
                 new { userId = user.Id, email = user.Email, byAdmin = true },
@@ -1016,6 +1036,11 @@ public class UserController(
                     await context.SaveChangesAsync();
 
                 await userManager.DeleteAsync(user);
+                await accessChanges.RecordChangeAsync(user.Id);
+                await auditLogWriter.LogAsync(ActivityTypes.UserDeleted,
+                    $"Deleted user {(user.FullName ?? user.Email)}",
+                    new { userId = user.Id, email = user.Email },
+                    entityName: "AppUser", entityId: user.Id);
             }
             return Json(new { success = true, message = "User deleted successfully!" });
         }
