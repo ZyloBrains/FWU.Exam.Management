@@ -630,15 +630,9 @@ public class StudentDashboardService(
 
             if (target.IsSupplementary && previousScheduleIds is { Count: > 0 })
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == offeringId
-                               && previousScheduleIds.Contains(esr.ExamScheduleId ?? 0)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                // Only this student's own earlier result is carried forward.
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, studentRegistrationId, offeringId, previousScheduleIds);
 
                 if (previousResult != null)
                 {
@@ -1144,22 +1138,14 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
         var admission = await FindAdmissionByAppUserIdAsync(userId);
 
-        if (admission == null && studentReg != null)
+        // A student's admission is the one their own registration points at. It is never
+        // picked by college and program: that hands a classmate's admission, semester
+        // enrolment and fee exemption to whichever student applies first, for good.
+        if (admission == null && studentReg?.StudentAdmissionId != null)
         {
             admission = await context.StudentAdmissions!
                 .AsNoTracking()
-                .FirstOrDefaultAsync(sa => sa.CollegeId == studentReg.CollegeId
-                                        && sa.ProgramsId == studentReg.ProgramId
-                                        && sa.IsActive);
-
-            if (admission == null && schedule.CollegeId > 0)
-            {
-                admission = await context.StudentAdmissions!
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(sa => sa.CollegeId == schedule.CollegeId
-                                            && sa.ProgramsId == schedule.ProgramId
-                                            && sa.IsActive);
-            }
+                .FirstOrDefaultAsync(sa => sa.Id == studentReg.StudentAdmissionId.Value);
         }
 
         if (admission != null && string.IsNullOrEmpty(admission.AppUserId))
@@ -1242,6 +1228,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             IsActive = true,
             IsAppliedByStudent = true,
             ApplicationVoucherId = voucher.Id,
+            StudentRegistrationId = studentReg?.Id,
             IsSupplementary = IsReExamType(schedule.ExamType?.Name)
         };
 
@@ -1298,16 +1285,9 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
             if (registration.IsSupplementary && previousScheduleIds != null && previousScheduleIds.Count > 0)
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == subjectOfferingId
-                               && esr.ExamScheduleId.HasValue
-                               && previousScheduleIds.Contains(esr.ExamScheduleId.Value)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                // Only this student's own earlier result is carried forward.
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, studentReg?.Id, subjectOfferingId, previousScheduleIds);
 
                 if (previousResult != null)
                 {
@@ -1646,24 +1626,15 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
                     .AsNoTracking()
                     .FirstOrDefaultAsync(s => s.RegistrationNumber == user.UserName);
 
-                if (sr != null)
+                // Only the admission the student's own registration points at. A student
+                // whose registration has none yet has no admission here; the old fallback
+                // (newest active admission in the same college and program) showed them a
+                // classmate's semester and, worse, a classmate's fee exemption.
+                if (sr?.StudentAdmissionId != null)
                 {
-                    if (sr.StudentAdmissionId.HasValue)
-                    {
-                        resolved = await context.StudentAdmissions!
-                            .AsNoTracking()
-                            .FirstOrDefaultAsync(sa => sa.Id == sr.StudentAdmissionId.Value);
-                    }
-                    else if (sr.ProgramId.HasValue)
-                    {
-                        resolved = await context.StudentAdmissions!
-                            .AsNoTracking()
-                            .OrderByDescending(sa => sa.IsActive)
-                            .ThenByDescending(sa => sa.Id)
-                            .FirstOrDefaultAsync(sa => sa.CollegeId == sr.CollegeId
-                                                    && sa.ProgramsId == sr.ProgramId
-                                                    && sa.IsActive);
-                    }
+                    resolved = await context.StudentAdmissions!
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(sa => sa.Id == sr.StudentAdmissionId.Value);
                 }
             }
         }

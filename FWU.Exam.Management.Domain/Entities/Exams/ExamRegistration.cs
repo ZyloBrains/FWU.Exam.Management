@@ -1,5 +1,6 @@
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Semesters;
+using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using System.ComponentModel;
@@ -95,10 +96,20 @@ public class ExamRegistration : ITenantScoped
     [Display(Name = "Semester Enrollment")]
     public int? SemesterEnrollmentId { get; set; }
 
+    /// <summary>
+    /// The student this exam form belongs to. Set when the form is created and never
+    /// inferred afterwards: marks carried into a re-exam form are looked up by this key.
+    /// Null only on rows created before the column existed that could not be backfilled.
+    /// </summary>
+    [Display(Name = "Student Registration")]
+    public int? StudentRegistrationId { get; set; }
+
     [Display(Name = "Is Supplementary")]
     public bool IsSupplementary { get; set; }
 
     public virtual SemesterEnrollment? SemesterEnrollment { get; set; }
+
+    public virtual StudentRegistration? StudentRegistration { get; set; }
 
     public virtual AcademicYear? AcademicYear { get; set; }
 
