@@ -72,13 +72,28 @@ public class PublishResultsService(
             .Distinct()
             .ToList();
 
-        var regNumberMap = admissionIds.Count > 0
+        var regNumberByAdmission = admissionIds.Count > 0
             ? await context.StudentRegistrations
                 .AsNoTracking()
                 .Where(sr => sr.StudentAdmissionId != null && admissionIds.Contains(sr.StudentAdmissionId.Value))
                 .Select(sr => new { sr.StudentAdmissionId, sr.RegistrationNumber })
                 .GroupBy(x => x.StudentAdmissionId!.Value)
                 .ToDictionaryAsync(g => g.Key, g => g.First().RegistrationNumber ?? "")
+            : new Dictionary<int, string>();
+
+        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
+        var studentRegistrationIds = registrations
+            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        var regNumberByStudentRegistration = studentRegistrationIds.Count > 0
+            ? await context.StudentRegistrations
+                .AsNoTracking()
+                .Where(sr => studentRegistrationIds.Contains(sr.Id))
+                .Select(sr => new { sr.Id, sr.RegistrationNumber })
+                .ToDictionaryAsync(x => x.Id, x => x.RegistrationNumber ?? "")
             : new Dictionary<int, string>();
 
         var fallbackUserIds = registrations
@@ -174,7 +189,7 @@ public class PublishResultsService(
                 ExamRegistrationId = reg.Id,
                 StudentName = studentName,
                 SymbolNumber = reg.SymbolNumber,
-                RegistrationNumber = GetRegistrationNumber(reg, regNumberMap),
+                RegistrationNumber = GetRegistrationNumber(reg, regNumberByStudentRegistration, regNumberByAdmission),
                 DateOfBirthBs = dob,
                 Sex = sex,
                 Subjects = subjectDtos,
@@ -353,10 +368,29 @@ public class PublishResultsService(
         return null;
     }
 
-    private static string? GetRegistrationNumber(Domain.Entities.Exams.ExamRegistration reg, IReadOnlyDictionary<int, string> regNumberMap)
+    /// <summary>
+    /// The registration number a result is stored under. The Marksheet and re-total requests
+    /// find a student's results by the number of the student's own registration, so it comes
+    /// from the registration the form names, else the one its voucher names; a form the
+    /// student applied for online names both. Only a form that names neither falls back to
+    /// the registration reached through its semester enrolment, which an online form has
+    /// only when the student has an admission and an active enrolment for that semester.
+    /// </summary>
+    private static string? GetRegistrationNumber(
+        Domain.Entities.Exams.ExamRegistration reg,
+        IReadOnlyDictionary<int, string> regNumberByStudentRegistration,
+        IReadOnlyDictionary<int, string> regNumberByAdmission)
     {
+        foreach (var studentRegistrationId in new[] { reg.StudentRegistrationId, reg.ApplicationVoucher?.StudentRegistrationId })
+        {
+            if (studentRegistrationId.HasValue
+                && regNumberByStudentRegistration.TryGetValue(studentRegistrationId.Value, out var own)
+                && !string.IsNullOrEmpty(own))
+                return own;
+        }
+
         var admissionId = reg.SemesterEnrollment?.StudentAdmissionId;
-        if (admissionId.HasValue && regNumberMap.TryGetValue(admissionId.Value, out var regNum)
+        if (admissionId.HasValue && regNumberByAdmission.TryGetValue(admissionId.Value, out var regNum)
             && !string.IsNullOrEmpty(regNum))
             return regNum;
 
