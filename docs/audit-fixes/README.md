@@ -52,6 +52,7 @@ These come from the end-to-end test of a new Standard tenant (an exam office) on
 | # | Item | Document |
 | --- | --- | --- |
 | 1 | T1 | [A new exam office's own admin can set it up: payments, curriculum and student categories](T1-tenant-admin-office-setup.md) |
+| 2 | T2 | [A new exam office is created with its faculty in one step](T2-tenant-with-faculty-in-one-step.md) |
 
 ## Deploying the branch
 

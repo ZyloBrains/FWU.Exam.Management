@@ -72,6 +72,14 @@
                         <label asp-for="Tenant.IsActive" class="text-xs sm:text-sm font-medium text-gray-700">Active</label>
                     </div>
                 </div>
+                <div class="md:col-span-2" id="facultyField">
+                    <label asp-for="FacultyId" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Faculty this office runs <span class="text-red-500">*</span></label>
+                    <select asp-for="FacultyId" asp-items="ViewBag.Faculties" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" id="FacultySelect">
+                        <option value="">-- Select Faculty --</option>
+                    </select>
+                    <span asp-validation-for="FacultyId" class="text-xs text-red-500 mt-1 block"></span>
+                    <p class="text-xs text-gray-400 mt-1">The faculty moves to this office with its college links, and the admin user below is given it, so there is nothing to link afterwards. Only faculties no other office runs are listed.</p>
+                </div>
             </div>
 
             <div class="border-t border-gray-200 pt-6 mt-6">
@@ -155,6 +163,13 @@
     <script>
         $(function () {
             $('.select2').select2({ width: 'resolve' });
+
+            // Only a Standard office runs a faculty; a Central office (OCE) sees every faculty.
+            function toggleFaculty() {
+                $('#facultyField').toggle($('#TenantTypeSelect').val() === '@((int)FWU.Exam.Management.Domain.Enums.TenantType.Standard)');
+            }
+            $('#TenantTypeSelect').on('change', toggleFaculty);
+            toggleFaculty();
 
             // Send the form once: a second click would post the same tenant again.
             $('#tenantCreateForm').on('submit', function () {

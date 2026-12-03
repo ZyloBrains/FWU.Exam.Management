@@ -3,6 +3,7 @@ using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Students;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using FWU.Exam.Management.Infrastructure.Services;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using FWU.Exam.Management.Web.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Web.Controllers;
@@ -52,9 +54,9 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     }
 
     [RequirePermission("tenants.create")]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
-        return View(new TenantCreateViewModel());
+        return await CreateFormAsync(new TenantCreateViewModel());
     }
 
     [RequirePermission("tenants.create")]
@@ -63,7 +65,7 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     public async Task<IActionResult> Create(TenantCreateViewModel viewModel, IFormFile? bannerImage, IFormFile? logoImage)
     {
         if (!ModelState.IsValid)
-            return View(viewModel);
+            return await CreateFormAsync(viewModel);
 
         var tenant = viewModel.Tenant;
 
@@ -71,7 +73,19 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
         if (await OfficeCodeInUseAsync(tenant.OfficeCode))
         {
             ModelState.AddModelError("Tenant.OfficeCode", OfficeCodeInUseMessage(tenant.OfficeCode));
-            return View(viewModel);
+            return await CreateFormAsync(viewModel);
+        }
+
+        // A Standard office runs a faculty; a Central office (OCE) sees every faculty and takes none.
+        var facultyId = tenant.TenantType == TenantType.Standard ? viewModel.FacultyId : null;
+        if (tenant.TenantType == TenantType.Standard)
+        {
+            var facultyProblem = await FacultyProblemAsync(facultyId);
+            if (facultyProblem != null)
+            {
+                ModelState.AddModelError(nameof(viewModel.FacultyId), facultyProblem);
+                return await CreateFormAsync(viewModel);
+            }
         }
 
         try
@@ -87,7 +101,7 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
         catch (InvalidOperationException ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
-            return View(viewModel);
+            return await CreateFormAsync(viewModel);
         }
 
         var adminUser = new AppUser
@@ -102,7 +116,7 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
         IdentityResult result;
         try
         {
-            result = await CreateTenantWithAdminAsync(tenant, adminUser, viewModel.AdminPassword);
+            result = await CreateTenantWithAdminAsync(tenant, adminUser, viewModel.AdminPassword, facultyId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -121,10 +135,15 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
             _context.ChangeTracker.Clear();
             foreach (var error in result.Errors)
                 ModelState.AddModelError(string.Empty, error.Description);
-            return View(viewModel);
+            return await CreateFormAsync(viewModel);
         }
 
-        TempData["SuccessMessage"] = $"Tenant '{tenant.Name}' created successfully with admin user '{viewModel.AdminEmail}'.";
+        var facultyName = facultyId is int linkedId
+            ? await _context.Faculties.IgnoreQueryFilters().Where(f => f.Id == linkedId).Select(f => f.Name).FirstOrDefaultAsync()
+            : null;
+        TempData["SuccessMessage"] = facultyName == null
+            ? $"Tenant '{tenant.Name}' created successfully with admin user '{viewModel.AdminEmail}'."
+            : $"Tenant '{tenant.Name}' created successfully. It runs the faculty '{facultyName}', and its admin user '{viewModel.AdminEmail}' can sign in to it now.";
 
         try
         {
@@ -142,17 +161,36 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     }
 
     /// <summary>
-    /// Saves the tenant and its admin user, with the admin role, as one unit: either all
-    /// of it is saved or none of it is. Returns the failed result of a user the identity
-    /// rules refuse (a taken email, a weak password), and throws on any other failure.
+    /// Saves the tenant, the faculty it runs and its admin user, with the admin role, as one
+    /// unit: either all of it is saved or none of it is. Returns the failed result of a user
+    /// the identity rules refuse (a taken email, a weak password), and throws on any other failure.
     /// </summary>
-    private async Task<IdentityResult> CreateTenantWithAdminAsync(Tenant tenant, AppUser adminUser, string password)
+    private async Task<IdentityResult> CreateTenantWithAdminAsync(Tenant tenant, AppUser adminUser, string password, int? facultyId)
     {
         // The user manager saves through this same context, so its writes join this transaction.
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         _context.Tenants.Add(tenant);
         await _context.SaveChangesAsync();
+
+        // The office runs this faculty: the faculty, its college links and the admin all point at
+        // the new office. This replaces editing the faculty and then the user by hand.
+        if (facultyId is int id)
+        {
+            var faculty = await _context.Faculties.IgnoreQueryFilters().FirstAsync(f => f.Id == id);
+            faculty.TenantId = tenant.Id;
+            // The faculty form requires these; a seeded faculty has none, so use the office's.
+            if (string.IsNullOrWhiteSpace(faculty.Email)) faculty.Email = tenant.Email;
+            if (string.IsNullOrWhiteSpace(faculty.ContactNumber)) faculty.ContactNumber = tenant.ContactNumber;
+            if (string.IsNullOrWhiteSpace(faculty.Address)) faculty.Address = tenant.Address;
+            await _context.SaveChangesAsync();
+
+            var moved = await FacultyOwnership.MoveCollegeLinksAsync(_context, id, tenant.Id);
+            if (moved > 0)
+                logger.LogInformation("Tenant {OfficeCode} took over faculty {FacultyId} and its {Links} college link(s).", tenant.OfficeCode, id, moved);
+
+            adminUser.FacultyId = id;
+        }
 
         var result = await _userManager.CreateAsync(adminUser, password);
         if (result.Succeeded)
@@ -163,6 +201,44 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
             await transaction.CommitAsync();
 
         return result;
+    }
+
+    /// <summary>
+    /// The create form, with the faculties a new office can take: those no Standard office runs
+    /// yet (unassigned, or still with a Central office such as OCE).
+    /// </summary>
+    private async Task<IActionResult> CreateFormAsync(TenantCreateViewModel viewModel)
+    {
+        var faculties = await _context.Faculties
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(f => f.TenantId == null || f.Tenant!.TenantType != TenantType.Standard)
+            .OrderBy(f => f.Name)
+            .Select(f => new { f.Id, Text = f.Name + " (" + f.OfficeCode + ")" })
+            .ToListAsync();
+        ViewBag.Faculties = new SelectList(faculties, "Id", "Text", viewModel.FacultyId);
+        return View(nameof(Create), viewModel);
+    }
+
+    /// <summary>Why a new Standard office may not take this faculty, or null when it may.</summary>
+    private async Task<string?> FacultyProblemAsync(int? facultyId)
+    {
+        if (facultyId is not int id)
+            return "Choose the faculty this office runs.";
+
+        var faculty = await _context.Faculties
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(f => f.Tenant)
+            .FirstOrDefaultAsync(f => f.Id == id);
+        if (faculty == null)
+            return "The selected faculty was not found.";
+
+        // Taking a faculty from another office is a move, not a set-up: keep it a deliberate edit.
+        if (faculty.Tenant is { TenantType: TenantType.Standard } owner)
+            return $"{faculty.Name} already belongs to {owner.Name} ({owner.OfficeCode}). To move it, edit the faculty instead.";
+
+        return null;
     }
 
     private Task<bool> OfficeCodeInUseAsync(string officeCode) =>

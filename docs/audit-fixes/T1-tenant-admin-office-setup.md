@@ -130,7 +130,7 @@ ORDER BY t.OfficeCode;
 
 ## Left open
 
-- **Tenant creation still needs two super-admin edits.** Creating a tenant links neither a faculty nor its admin user to it. A super admin has to set the faculty's tenant and the admin's faculty, or the admin lands in the Central office.
+- **Tenant creation still needs two super-admin edits.** Creating a tenant links neither a faculty nor its admin user to it. A super admin has to set the faculty's tenant and the admin's faculty, or the admin lands in the Central office. *Done in [T2](T2-tenant-with-faculty-in-one-step.md).*
 - **A faculty admin whose faculty has no tenant reaches no office at all** after signing in: the seeded `facultyadmin@fwu.edu.np` goes back to the login page.
 - **The student payment actions do not check that the exam form is already submitted**, so a second payment can be started for a registered form.
 - **Controller signatures:** a tenant admin cannot upload the office's controller signature, and editing the tenant erases it.

@@ -7,6 +7,14 @@ public class TenantCreateViewModel
 {
     public Tenant Tenant { get; set; } = new();
 
+    /// <summary>
+    /// The faculty a Standard office runs. On create it moves to the new office, with its
+    /// college links, and the admin user below gets it: one step instead of editing the
+    /// faculty and the user afterwards.
+    /// </summary>
+    [Display(Name = "Faculty")]
+    public int? FacultyId { get; set; }
+
     [Required(ErrorMessage = "Admin full name is required.")]
     [Display(Name = "Admin Full Name")]
     public string AdminFullName { get; set; } = string.Empty;

@@ -330,4 +330,34 @@ public class TenantAdminSetupTests
         Assert.Equal(TestData.TenantId, (await db.Context.AcademicYears.AsNoTracking().SingleAsync(a => a.Id == undatedYearId)).TenantId);
     }
 
+    // ---- A faculty moving to a new office takes its college links along ---------------
+
+    [Fact]
+    public async Task MovingAFaculty_MovesItsCollegeLinks_AndAddsTheNewOfficesSemesters()
+    {
+        const int newOfficeId = 2;
+        const int newOfficeYearId = 5;
+        using var db = new TestDb(TestTenantContext.Standard(), ctx =>
+        {
+            TestData.SeedBase(ctx);
+            ctx.Tenants.Add(new Tenant { Id = newOfficeId, Name = "Agriculture Exam Office", OfficeCode = "AEO", ContactNumber = "0", Address = "x", Email = "a@a.com", IsActive = true });
+            // The faculty and its college link still sit with the first office.
+            ctx.Faculties.Add(new Faculty { Id = AgricultureFacultyId, Name = "Agriculture Science", OfficeCode = "L103", TenantId = TestData.TenantId });
+            ctx.Programs.Local.First(p => p.Id == TestData.ProgramId).FacultyId = AgricultureFacultyId;
+            ctx.CollegeFaculties.Add(new CollegeFaculty { CollegeId = TestData.CollegeId, FacultyId = AgricultureFacultyId, TenantId = TestData.TenantId });
+            var year = TestData.AcademicYear(newOfficeYearId, "2083");
+            year.TenantId = newOfficeId;
+            year.StartDate = new DateTime(2026, 1, 1);
+            year.EndDate = new DateTime(2026, 12, 31);
+            ctx.AcademicYears.Add(year);
+        });
+
+        Assert.Equal(1, await FacultyOwnership.MoveCollegeLinksAsync(db.Context, AgricultureFacultyId, newOfficeId));
+        Assert.Equal(0, await FacultyOwnership.MoveCollegeLinksAsync(db.Context, AgricultureFacultyId, newOfficeId));
+
+        db.Context.ChangeTracker.Clear();
+        var link = await db.Context.CollegeFaculties.IgnoreQueryFilters().SingleAsync(cf => cf.FacultyId == AgricultureFacultyId);
+        Assert.Equal(newOfficeId, link.TenantId);
+        Assert.Equal(6, await db.Context.SemesterInstances.IgnoreQueryFilters().CountAsync(si => si.AcademicYearId == newOfficeYearId && si.TenantId == newOfficeId));
+    }
 }

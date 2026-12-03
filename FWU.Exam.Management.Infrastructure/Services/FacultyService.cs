@@ -126,8 +126,23 @@ public class FacultyService(
 
     public async Task UpdateFacultyAsync(Faculty faculty)
     {
+        var storedTenantId = await context.Faculties
+            .IgnoreQueryFilters()
+            .Where(f => f.Id == faculty.Id)
+            .Select(f => f.TenantId)
+            .FirstOrDefaultAsync();
+
         context.Faculties.Update(faculty);
         await context.SaveChangesAsync();
+
+        // A faculty that moves to another office takes its college links along; otherwise the
+        // new office cannot see the faculty's colleges (see FacultyOwnership).
+        if (faculty.TenantId is int newTenantId && newTenantId != storedTenantId)
+        {
+            var moved = await FacultyOwnership.MoveCollegeLinksAsync(context, faculty.Id, newTenantId);
+            logger.LogInformation("Faculty {FacultyId} moved from tenant {OldTenantId} to tenant {NewTenantId} with {Links} college link(s).",
+                faculty.Id, storedTenantId, newTenantId, moved);
+        }
     }
 
     public async Task DeleteFacultyAsync(int id)
