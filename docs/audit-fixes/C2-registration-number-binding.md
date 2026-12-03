@@ -48,6 +48,7 @@ Each refusal throws `StudentAccountConflictException`, rolls the registration ba
 - **A strict format for supplied numbers.** Identity matches login names after Unicode normalisation and upper-casing, the database compares them by its collation, and the two can disagree on look-alike characters. Keeping numbers to plain ASCII removes the difference. Identity's default login-name characters do not include `/` or spaces, so numbers with them could never name an account anyway.
 - **Skip, do not fail, in the generator.** Staff never type the number, so a collision must not reach them as an error they cannot fix.
 - **A guard in the migration.** The new index cannot be built while a number is shared. The script stops with a message that says what to fix instead of a bare duplicate-key error, as the earlier migration does for grade bands.
+- **Old indexes only if present.** Production has no `IX_StudentRegistrations_TenantId_RegistrationNumber` (checked on 3 December 2026; its registration numbers were never unique even within a tenant). The script drops that index only if it exists, and creates `IX_StudentRegistrations_TenantId` only if it does not.
 
 ## How it was checked
 
@@ -74,6 +75,7 @@ Not covered: the message as the form and the import page show it (no test sends 
 ## Deploying it
 
 - **Run the new script before this code is deployed, after the 20261202122204 script:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261203022724_MakeRegistrationNumberUniqueAcrossTenants.sql`. It is quick (one index on `StudentRegistrations`) and safe to run twice.
+- **Duplicates are more likely in production than the old index suggests:** production never had that index, so even one tenant can hold the same number twice.
 - **If it stops with error 51001**, a registration number is used by more than one registration. Nothing was changed. List them, decide which registration each number belongs to, correct the others, and run the script again:
 
   ```sql
