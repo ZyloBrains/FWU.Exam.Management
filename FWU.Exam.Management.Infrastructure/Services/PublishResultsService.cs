@@ -15,6 +15,13 @@ public class PublishResultsService(
     AppDbContext context,
     IGradeCalculationService gradeCalculationService) : IPublishResultsService
 {
+    /// <summary>
+    /// Every result this service publishes carries this master id. Results that reached the
+    /// database another way, such as an import from the old system, carry their master's id
+    /// or none.
+    /// </summary>
+    private const int PublishedHereMasterId = 0;
+
     public async Task<PublishResultsPreviewDto?> GetPreviewAsync(int examScheduleId, int collegeId)
     {
         var schedule = await context.ExamSchedules
@@ -37,6 +44,13 @@ public class PublishResultsService(
             .AsNoTracking()
             .CountAsync(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId && r.IsActive)
             - registrations.Count;
+
+        // Publishing deletes every result of the schedule and college before it writes new
+        // ones, so it must not run over results this service did not write.
+        var notPublishedHereCount = await context.ResultRecords
+            .AsNoTracking()
+            .CountAsync(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId
+                          && (r.ResultRecordMasterId == null || r.ResultRecordMasterId != PublishedHereMasterId));
 
         var gradingScheme = gradeCalculationService.ResolveSchemeForProgram(
             schedule.ProgramId,
@@ -212,6 +226,7 @@ public class PublishResultsService(
             Students = students,
             TotalStudents = students.Count,
             NotClearedCount = notClearedCount,
+            NotPublishedHereCount = notPublishedHereCount,
             SubjectsCount = subjectOfferings.Count
         };
     }
@@ -221,6 +236,15 @@ public class PublishResultsService(
         var preview = await GetPreviewAsync(examScheduleId, collegeId);
         if (preview == null)
             return new PublishResultsResultDto { Success = false, Message = "Exam schedule or college not found." };
+
+        if (preview.NotPublishedHereCount > 0)
+            return new PublishResultsResultDto
+            {
+                Success = false,
+                Message = $"Not published: {preview.ExamScheduleName} - {preview.CollegeName} already has " +
+                          $"{preview.NotPublishedHereCount} result(s) that were not published in this system, " +
+                          "such as results imported from the old system. Publishing would delete them, so nothing was changed."
+            };
 
         if (preview.Students.Count == 0)
             return new PublishResultsResultDto { Success = false, Message = "No students found for this schedule and college." };
@@ -295,7 +319,7 @@ public class PublishResultsService(
                 TotalGradePoints = totalGradePoints?.ToString("F2"),
                 Gpa = student.GPA?.ToString("F2"),
                 Result = student.Result,
-                ResultRecordMasterId = 0,
+                ResultRecordMasterId = PublishedHereMasterId,
                 ExamScheduleId = examScheduleId,
                 CreatedDate = DateTime.UtcNow
             };

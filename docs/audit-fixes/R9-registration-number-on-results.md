@@ -62,7 +62,7 @@ ORDER BY r.ExamScheduleId, r.CollegeId;
 ```
 
 - Publishing again computes each result from the current marks and leaves out forms that are not cleared (R2). If marks changed after the first publication, the result changes with them (R4).
-- **Don't publish an exam that already has results from outside the app.** Publishing deletes every result of the schedule and college before it writes new ones, so it would replace them with results computed from the app's marks. Nothing stops it yet: R10.
+- **Don't publish an exam that already has results from outside the app.** Publishing deletes every result of the schedule and college before it writes new ones, so it would replace them with results computed from the app's marks. R10 makes publishing refuse there.
 
 - **Production, checked 3 December 2026:** all 151,100 results came from outside the app, created between 2 August and 11 November 2026; none has `ResultRecordMasterId = 0`. Every one carries a registration number and 151,092 of them belong to a student, so students can find them. That is why the results the Marksheet finds for 5,945 of the 6,808 forms students can reach match no form by symbol number and college, which publishing always writes. 150,515 of the results sit in a schedule and college with a cleared form, where a publish would replace them. This query splits the results into app-published and the rest:
 
@@ -93,5 +93,5 @@ GROUP BY x.Source;
 
 ## Left open
 
-- Publishing can replace results that came from outside the app, and nothing warns before it does: R10.
+- Publishing could replace results that came from outside the app, with no warning. R10 now refuses it.
 - Name, date of birth and sex on a published result still come only from the student's admission (the name falls back to the voucher, then the user account). A result for a student without an admission has no date of birth or sex, although their registration holds both.
