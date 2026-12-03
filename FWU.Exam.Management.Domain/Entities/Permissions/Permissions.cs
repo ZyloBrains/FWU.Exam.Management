@@ -635,7 +635,7 @@ public static class Permissions
         (ExamRegistrationEdit, "Edit Exam Registrations", GroupExamRegistration, "Edit existing exam registrations"),
         (ExamRegistrationDelete, "Delete Exam Registrations", GroupExamRegistration, "Delete exam registrations"),
         (ExamRegistrationVerify, "Verify Exam Registrations", GroupExamRegistration, "Verify exam registrations at college level"),
-        (ExamRegistrationApprove, "Approve Exam Registrations", GroupExamRegistration, "Approve exam registrations at admin level"),
+        (ExamRegistrationApprove, "Set Exam Registration Status", GroupExamRegistration, "Set an exam form's status directly on the create and edit pages (exam office)"),
 
         (ExamSubjectResultsView, "View Subject Results", GroupExamSubjectResults, "View subject-wise results"),
         (ExamSubjectResultsCreate, "Create Subject Results", GroupExamSubjectResults, "Enter subject-wise marks"),

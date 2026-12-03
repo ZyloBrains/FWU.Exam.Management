@@ -43,6 +43,7 @@ These come from the product review of 3 December 2026, not from the audit, and u
 | --- | --- | --- |
 | 1 | R1 | [Students see marks only for published results](R1-published-results-only.md) |
 | 2 | R2 | [Only cleared exam forms get symbol numbers, admit cards, marks and published results](R2-cleared-forms-only.md) |
+| 3 | R8 | [The admin approval step on exam forms is removed, and the college's step is called "Approved" everywhere](R8-remove-admin-approval.md) |
 
 ## Deploying the branch
 

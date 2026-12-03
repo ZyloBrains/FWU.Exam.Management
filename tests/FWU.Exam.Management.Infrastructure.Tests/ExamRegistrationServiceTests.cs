@@ -175,12 +175,10 @@ public class ExamRegistrationServiceTests
 
         var pending = Assert.Single(result.Forms, f => f.ExamRegistrationId == 1);
         Assert.True(pending.CanApprove);
-        Assert.False(pending.CanAdminApprove);
         Assert.Equal(RegistrationStatus.Pending, pending.Status);
 
         var approved = Assert.Single(result.Forms, f => f.ExamRegistrationId == 3);
         Assert.False(approved.CanApprove);
-        Assert.True(approved.CanAdminApprove);
         Assert.Equal(RegistrationStatus.CollegeVerified, approved.Status);
 
         Assert.Equal(1, result.PendingApprovalCount);
@@ -253,20 +251,6 @@ public class ExamRegistrationServiceTests
         Assert.Equal(RegistrationStatus.CollegeVerified, reg.Status);
         Assert.Null(reg.VerifiedByUsername);
         Assert.Null(reg.VerifiedDate);
-    }
-
-    [Fact]
-    public async Task ApproveExamRegistrationAsync_SetsAdminVerifiedAndApprovalTrail()
-    {
-        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
-        var service = CreateService(db);
-
-        await service.ApproveExamRegistrationAsync(3);
-
-        var reg = db.Context.ExamRegistrations!.Single(r => r.Id == 3);
-        Assert.Equal(RegistrationStatus.AdminVerified, reg.Status);
-        Assert.Equal(AdminEmail, reg.AdminVerifiedByUsername);
-        Assert.NotNull(reg.AdminVerifiedDate);
     }
 
     [Fact]

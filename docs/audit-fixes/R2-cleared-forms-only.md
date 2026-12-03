@@ -24,7 +24,7 @@ So a rejected student could get a symbol number, an exam centre and an admit car
 - **New `RegistrationStatusRules`** (`FWU.Exam.Management.Domain/Constants/RegistrationStatusRules.cs`). A form is *cleared* when it is CollegeVerified, AdminVerified or Registered. The rule has three forms that agree with each other: `IsCleared(status)` for code, `Cleared` as an expression for database queries, and `ClearedStatuses` as a list.
 - **Every step in the table** now uses `Cleared` or `IsCleared` instead of comparing statuses. The admit card error now says the form "has not been approved by the college, or it is withheld or rejected".
 - **Publishing** publishes cleared forms only. Publishing already deletes every result record for the schedule and college and writes them again, so publishing again also removes a result that was published earlier for a form that is not cleared.
-- **The publish preview** says how many forms are left out and why: "N exam forms are not included because they are pending verification, withheld or rejected. Their results are not published, and publishing removes any result published for them before." (`PublishResultsPreviewDto.NotClearedCount`.)
+- **The publish preview** says how many forms are left out and why: "N exam forms are not included because they are awaiting college approval, withheld or rejected. Their results are not published, and publishing removes any result published for them before." (`PublishResultsPreviewDto.NotClearedCount`.)
 
 Not changed: the marks-entry *grids*. They still list Pending forms (see below).
 

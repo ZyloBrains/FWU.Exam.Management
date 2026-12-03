@@ -15,7 +15,7 @@
         <tbody>
             @{ var c = 1; }
             @foreach (var item in Model) {
-                <tr><td>@c</td><td>@(item.ApplicationVoucher?.StudentName ?? "-")</td><td>@(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "-")</td><td>@item.ExamSchedule?.ExamScheduleName</td><td>@item.College?.Name</td><td>@item.Status</td><td>@item.FeeEnclosed?.ToString("N2")</td><td>@item.RegistrationDate?.ToString("yyyy-MM-dd")</td></tr>
+                <tr><td>@c</td><td>@(item.ApplicationVoucher?.StudentName ?? "-")</td><td>@(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "-")</td><td>@item.ExamSchedule?.ExamScheduleName</td><td>@item.College?.Name</td><td>@FWU.Exam.Management.Web.Helpers.RegistrationStatusOptions.Label(item.Status)</td><td>@item.FeeEnclosed?.ToString("N2")</td><td>@item.RegistrationDate?.ToString("yyyy-MM-dd")</td></tr>
                 c++;
             }
         </tbody>
