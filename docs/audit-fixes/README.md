@@ -54,6 +54,14 @@ These come from the end-to-end test of a new Standard tenant (an exam office) on
 | 1 | T1 | [A new exam office's own admin can set it up: payments, curriculum and student categories](T1-tenant-admin-office-setup.md) |
 | 2 | T2 | [A new exam office is created with its faculty in one step](T2-tenant-with-faculty-in-one-step.md) |
 
+## Interface fixes
+
+These come from interface problems reported on 3 December 2026, and use ids starting with U. They are on the branch `feat/tenant-admin-setup`, one commit each.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
+
 ## Deploying the branch
 
 **Before the deploy**

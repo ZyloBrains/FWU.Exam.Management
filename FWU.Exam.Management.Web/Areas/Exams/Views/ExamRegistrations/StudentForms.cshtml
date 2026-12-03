@@ -465,13 +465,9 @@
                 }
             });
 
+            // The app's top-right toast (_ToastMessages), so every message looks the same.
             function showToast(message, isSuccess) {
-                var $toast = $('<div class="fixed top-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2"></div>')
-                    .addClass(isSuccess ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')
-                    .html('<i class="fas ' + (isSuccess ? 'fa-check-circle' : 'fa-exclamation-circle') + '"></i><span></span>');
-                $toast.find('span').text(message);
-                $('body').append($toast);
-                setTimeout(function () { $toast.fadeOut(300, function () { $toast.remove(); }); }, 4000);
+                window.appToast.show(message, isSuccess ? 'success' : 'error');
             }
 
             $(document).on('submit', '.edit-subjects-form', function (e) {

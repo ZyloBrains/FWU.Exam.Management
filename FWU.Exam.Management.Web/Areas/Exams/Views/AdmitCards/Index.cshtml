@@ -514,13 +514,13 @@
                     });
                     const result = await response.json();
                     if (result.success) {
-                        alert(result.message);
+                        appToast.success(result.message);
                         loadData();
                     } else {
-                        alert('Error: ' + result.message);
+                        appToast.error(result.message);
                     }
                 } catch (error) {
-                    alert('An error occurred while deleting.');
+                    appToast.error('An error occurred while deleting.');
                 }
             };
 

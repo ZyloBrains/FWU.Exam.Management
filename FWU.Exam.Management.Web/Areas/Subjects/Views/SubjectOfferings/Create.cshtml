@@ -359,14 +359,14 @@
 
                 submitForm() {
                     if (this.totalSelected === 0 && this.loadedExistingCount === 0) {
-                        alert('Add at least one subject or remove an existing subject to save changes.');
+                        appToast.error('Add at least one subject or remove an existing subject to save changes.');
                         return;
                     }
                     // x-data sits on the wrapper div, so $el is the div and has no
                     // submit() method. Reference the form directly instead.
                     const form = this.$refs.soForm;
                     if (!form) {
-                        alert('Could not locate the form. Please reload the page and try again.');
+                        appToast.error('Could not locate the form. Please reload the page and try again.');
                         return;
                     }
                     form.submit();

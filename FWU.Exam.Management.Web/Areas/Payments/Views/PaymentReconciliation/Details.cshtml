@@ -108,10 +108,10 @@
                 type: 'POST',
                 data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })';
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while reconciling.'); }
+                error: function () { appToast.error('An error occurred while reconciling.'); }
             });
         }
 
@@ -123,10 +123,10 @@
                 type: 'POST',
                 data: { id: id, reason: reason, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })';
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while marking as failed.'); }
+                error: function () { appToast.error('An error occurred while marking as failed.'); }
             });
         }
 
@@ -143,10 +143,10 @@
                 type: 'POST',
                 data: { id: id, remark: remark, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })';
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while confirming the payment.'); }
+                error: function () { appToast.error('An error occurred while confirming the payment.'); }
             });
         }
     </script>
