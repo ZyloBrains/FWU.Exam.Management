@@ -148,16 +148,21 @@ public class CurriculumVersionsController : Controller
     [RequirePermission("curriculumversions.create")]
     public async Task<IActionResult> Copy(int id, int effectiveAcademicYearId, string name)
     {
-        if (id <= 0 || effectiveAcademicYearId <= 0 || string.IsNullOrWhiteSpace(name))
+        // The source must be a version the user may see; the copy goes to the same program.
+        var source = await _curriculumVersionService.GetCurriculumVersionByIdAsync(id);
+        if (source == null) return NotFound();
+
+        string? error = effectiveAcademicYearId <= 0 || string.IsNullOrWhiteSpace(name)
+            ? "Please provide a version name and target academic year."
+            : await _curriculumVersionService.ValidateProgramAndYearAsync(source.ProgramId, effectiveAcademicYearId);
+        if (error != null)
         {
-            ModelState.AddModelError("", "Please provide a version name and target academic year.");
-            var curriculumVersion = await _curriculumVersionService.GetCurriculumVersionByIdAsync(id);
-            if (curriculumVersion == null) return NotFound();
-            var (programs, academicYears) = await _curriculumVersionService.GetSelectListsAsync();
+            ModelState.AddModelError("", error);
+            var (_, academicYears) = await _curriculumVersionService.GetSelectListsAsync();
             ViewData["EffectiveAcademicYearId"] = new SelectList(academicYears, "Id", "AcademicYearName", effectiveAcademicYearId);
-            ViewData["SourceName"] = curriculumVersion.Name;
-            ViewData["SourceProgram"] = curriculumVersion.Program?.ProgramName ?? "-";
-            return View(curriculumVersion);
+            ViewData["SourceName"] = source.Name;
+            ViewData["SourceProgram"] = source.Program?.ProgramName ?? "-";
+            return View(source);
         }
 
         var newVersion = await _curriculumVersionService.CopyCurriculumVersionAsync(id, effectiveAcademicYearId, name.Trim());
@@ -185,6 +190,9 @@ public class CurriculumVersionsController : Controller
     [RequirePermission("curriculumversions.create")]
     public async Task<IActionResult> Create([Bind("Id,Name,ProgramId,EffectiveAcademicYearId,Description,IsActive")] CurriculumVersion curriculumVersion)
     {
+        if (ModelState.IsValid)
+            await AddScopeErrorAsync(curriculumVersion);
+
         if (ModelState.IsValid)
         {
             await _curriculumVersionService.CreateCurriculumVersionAsync(curriculumVersion);
@@ -218,6 +226,12 @@ public class CurriculumVersionsController : Controller
     {
         if (id != curriculumVersion.Id) return NotFound();
 
+        // The version being changed must itself be one the user may see.
+        if (await _curriculumVersionService.GetCurriculumVersionByIdAsync(id) == null) return NotFound();
+
+        if (ModelState.IsValid)
+            await AddScopeErrorAsync(curriculumVersion);
+
         if (ModelState.IsValid)
         {
             try
@@ -237,6 +251,16 @@ public class CurriculumVersionsController : Controller
         ViewData["ProgramId"] = new SelectList(programs, "Id", "ProgramName", curriculumVersion.ProgramId);
         ViewData["EffectiveAcademicYearId"] = new SelectList(academicYears, "Id", "AcademicYearName", curriculumVersion.EffectiveAcademicYearId);
         return View(curriculumVersion);
+    }
+
+    // A faculty admin may only file a version under one of their faculty's programs, and only
+    // for one of this tenant's academic years; a posted id is never trusted for either.
+    private async Task AddScopeErrorAsync(CurriculumVersion curriculumVersion)
+    {
+        var error = await _curriculumVersionService.ValidateProgramAndYearAsync(
+            curriculumVersion.ProgramId, curriculumVersion.EffectiveAcademicYearId);
+        if (error != null)
+            ModelState.AddModelError(nameof(CurriculumVersion.ProgramId), error);
     }
 
     [RequirePermission("curriculumversions.delete")]

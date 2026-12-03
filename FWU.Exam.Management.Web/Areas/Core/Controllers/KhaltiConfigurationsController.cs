@@ -8,19 +8,52 @@ using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Payments;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Filters;
 using FWU.Exam.Management.Web.Authorization;
 using FWU.Exam.Management.Domain.Entities.Permissions;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Infrastructure.Services;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
 [Area("Core")]
 [RequirePermission(Permissions.KhaltiView)]
-public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter) : Controller
+public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter, IUserContext userContext, ITenantContext tenantContext) : Controller
 {
+    public override async Task OnActionExecutionAsync(ActionExecutingContext actionContext, ActionExecutionDelegate next)
+    {
+        if (!PaymentGatewayAccess.CanManage(userContext, tenantContext))
+        {
+            actionContext.Result = Forbid();
+            return;
+        }
+        await next();
+    }
+
+    // The tenant filter already limits a Standard tenant to its own rows; spelled out so a
+    // tenant admin can never reach another office's merchant secret, whatever the filter does.
+    private IQueryable<KhaltiConfiguration> Configurations() =>
+        userContext.IsSuperAdmin
+            ? context.KhaltiConfigurations
+            : context.KhaltiConfigurations.Where(c => c.TenantId == tenantContext.TenantId);
+
+    private Task<KhaltiConfiguration?> CurrentTenantConfigurationAsync() =>
+        context.KhaltiConfigurations.AsNoTracking().FirstOrDefaultAsync(c => c.TenantId == tenantContext.TenantId);
+
+    // A configured gateway is offered to students through its payment type: add the type
+    // when the office has none, so configuring Khalti is all an office has to do.
+    private async Task<string> OfferKhaltiAsync(KhaltiConfiguration configuration)
+    {
+        var tenantId = configuration.TenantId ?? tenantContext.TenantId;
+        if (tenantId <= 0) return string.Empty;
+        var (paymentType, added) = await PaymentTypeProvisioning.EnsureAsync(context, tenantId, PaymentProviders.Khalti, activeWhenAdded: true);
+        return PaymentGatewayAccess.OfferNote(PaymentProviders.Khalti, paymentType, added);
+    }
+
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "ProductName", string sortDir = "asc", int pageSize = 10)
     {
-        var query = context.KhaltiConfigurations.AsNoTracking();
+        var query = Configurations().AsNoTracking();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -70,7 +103,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
 
     private async Task<(List<KhaltiConfiguration> Items, int TotalCount)> GetFilteredItemsForExport(int page, int pageSize, string? search, string sort, string sortDir)
     {
-        var query = context.KhaltiConfigurations.AsNoTracking();
+        var query = Configurations().AsNoTracking();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -176,7 +209,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     {
         if (id == null) return NotFound();
 
-        var khaltiConfiguration = await context.KhaltiConfigurations
+        var khaltiConfiguration = await Configurations()
             .FirstOrDefaultAsync(m => m.Id == id);
         if (khaltiConfiguration == null) return NotFound();
 
@@ -184,8 +217,15 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     }
 
     [RequirePermission(Permissions.KhaltiCreate)]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        // An office has one Khalti merchant account: open the one it already has.
+        var existing = await CurrentTenantConfigurationAsync();
+        if (existing != null)
+        {
+            TempData["InfoMessage"] = "This exam office already has a Khalti configuration. Change it here.";
+            return RedirectToAction(nameof(Edit), new { id = existing.Id });
+        }
         return View();
     }
 
@@ -194,6 +234,9 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,ReturnUrl,WebsiteUrl,Amount,ProductName,AuthorizationKey,ServiceCharge,PostUrl,VerifyUrl")] KhaltiConfiguration khaltiConfiguration)
     {
+        if (await CurrentTenantConfigurationAsync() != null)
+            ModelState.AddModelError(string.Empty, "This exam office already has a Khalti configuration. Edit it instead of adding another.");
+
         if (ModelState.IsValid)
         {
             khaltiConfiguration.AuthorizationKey = FWU.Exam.Management.Domain.Constants.KhaltiAuthorizationKey.Normalize(khaltiConfiguration.AuthorizationKey) ?? string.Empty;
@@ -206,7 +249,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
                 context.Add(khaltiConfiguration);
                 await context.SaveChangesAsync();
                 await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"Khalti payment gateway configuration created (id {khaltiConfiguration.Id})", new { gateway = "khalti", id = khaltiConfiguration.Id, productName = khaltiConfiguration.ProductName }, entityName: "KhaltiConfiguration", entityId: khaltiConfiguration.Id.ToString());
-                TempData["SuccessMessage"] = "Khalti configuration created successfully!";
+                TempData["SuccessMessage"] = "Khalti configuration created successfully!" + await OfferKhaltiAsync(khaltiConfiguration);
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -218,7 +261,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     {
         if (id == null) return NotFound();
 
-        var khaltiConfiguration = await context.KhaltiConfigurations.FindAsync(id);
+        var khaltiConfiguration = await Configurations().FirstOrDefaultAsync(c => c.Id == id);
         if (khaltiConfiguration == null) return NotFound();
         return View(khaltiConfiguration);
     }
@@ -241,7 +284,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
             {
                 try
                 {
-                    var existing = await context.KhaltiConfigurations.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+                    var existing = await Configurations().AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
                     if (existing is null) return NotFound();
                     khaltiConfiguration.TenantId = existing.TenantId;
                     context.Update(khaltiConfiguration);
@@ -254,7 +297,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
                     throw;
                 }
                 await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"Khalti payment gateway configuration {khaltiConfiguration.Id} updated", new { gateway = "khalti", id = khaltiConfiguration.Id, productName = khaltiConfiguration.ProductName }, entityName: "KhaltiConfiguration", entityId: khaltiConfiguration.Id.ToString());
-                TempData["SuccessMessage"] = "Khalti configuration updated successfully!";
+                TempData["SuccessMessage"] = "Khalti configuration updated successfully!" + await OfferKhaltiAsync(khaltiConfiguration);
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -266,7 +309,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     {
         if (id == null) return NotFound();
 
-        var khaltiConfiguration = await context.KhaltiConfigurations
+        var khaltiConfiguration = await Configurations()
             .FirstOrDefaultAsync(m => m.Id == id);
         if (khaltiConfiguration == null) return NotFound();
 
@@ -280,7 +323,7 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
     {
         try
         {
-            var khaltiConfiguration = await context.KhaltiConfigurations.FindAsync(id);
+            var khaltiConfiguration = await Configurations().FirstOrDefaultAsync(c => c.Id == id);
             if (khaltiConfiguration != null)
             {
                 context.KhaltiConfigurations.Remove(khaltiConfiguration);
@@ -305,14 +348,14 @@ public class KhaltiConfigurationsController(AppDbContext context, IAuditLogWrite
 
     private bool KhaltiConfigurationExists(int id)
     {
-        return context.KhaltiConfigurations.Any(e => e.Id == id);
+        return Configurations().Any(e => e.Id == id);
     }
         [RequirePermission(Permissions.KhaltiDelete)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteAjax(int id)
     {
-        try { var entity = await context.KhaltiConfigurations.FindAsync(id); if (entity != null) { context.KhaltiConfigurations.Remove(entity); await context.SaveChangesAsync(); await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"Khalti payment gateway configuration {id} deleted", new { gateway = "khalti", id }, entityName: "KhaltiConfiguration", entityId: id.ToString()); } return Json(new { success = true, message = "Khalti configuration deleted successfully!" }); } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        try { var entity = await Configurations().FirstOrDefaultAsync(c => c.Id == id); if (entity != null) { context.KhaltiConfigurations.Remove(entity); await context.SaveChangesAsync(); await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"Khalti payment gateway configuration {id} deleted", new { gateway = "khalti", id }, entityName: "KhaltiConfiguration", entityId: id.ToString()); } return Json(new { success = true, message = "Khalti configuration deleted successfully!" }); } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
     }
 
 }

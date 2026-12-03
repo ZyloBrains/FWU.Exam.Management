@@ -725,7 +725,11 @@ public static class Permissions
             SubjectsView, SubjectsCreate, SubjectsEdit, SubjectsDelete,
             SubjectTypesView, SubjectTypesCreate, SubjectTypesEdit,
             SubjectOfferingsView, SubjectOfferingsCreate, SubjectOfferingsEdit, SubjectOfferingsDelete,
-            CurriculumVersionsView,
+            // A tenant admin sets up their own office: the curriculum of their faculty's
+            // programs (the screens limit it to those programs), and the student categories
+            // their registrations need. Deleting either stays with SuperAdmin.
+            CurriculumVersionsView, CurriculumVersionsCreate, CurriculumVersionsEdit,
+            StudentCategoriesView, StudentCategoriesCreate, StudentCategoriesEdit,
 
             ExamSchedulesView, ExamSchedulesCreate, ExamSchedulesEdit,
             ExamTypesView, ExamTypesCreate, ExamTypesEdit,
@@ -761,6 +765,12 @@ public static class Permissions
             BanksView, BanksCreate, BanksEdit, BanksDelete,
             PaymentTypesView, PaymentTypesCreate, PaymentTypesEdit, PaymentTypesDelete,
             BillTitlesView, BillTitlesCreate, BillTitlesEdit, BillTitlesDelete,
+            // The office's own online payment gateways. The screens only ever show the
+            // configuration of the Standard tenant the admin works in and refuse a
+            // Central office (PaymentGatewayAccess). Deleting a configuration stays with
+            // SuperAdmin: payments still in flight are verified against it.
+            ESewaView, ESewaCreate, ESewaEdit,
+            KhaltiView, KhaltiCreate, KhaltiEdit,
 
             NoticesView, NoticesCreate, NoticesEdit, NoticesDelete,
             BoardsView, BoardsCreate, BoardsEdit, BoardsDelete,

@@ -717,6 +717,71 @@ public class StudentDashboardService(
             .ToListAsync();
     }
 
+    /// <summary>
+    /// The online gateways a student can pay an exam fee through: eSewa or Khalti, with an
+    /// active payment type and a configuration behind it. A payment type alone is not enough:
+    /// starting a payment with no configuration fails after the payment record is written.
+    /// </summary>
+    public async Task<List<PaymentType>> GetAvailableOnlineGatewaysAsync()
+    {
+        var gatewayTypes = (await GetActivePaymentTypesAsync())
+            .Where(pt => PaymentProviders.Normalize(pt.PaymentTypeName) is PaymentProviders.Esewa or PaymentProviders.Khalti)
+            .ToList();
+        if (gatewayTypes.Count == 0)
+            return gatewayTypes;
+
+        var configured = await GetConfiguredGatewaysAsync();
+        return gatewayTypes
+            .Where(pt => configured.Contains(PaymentProviders.Normalize(pt.PaymentTypeName)!))
+            .ToList();
+    }
+
+    public async Task<bool> IsOnlineGatewayAvailableAsync(string provider) =>
+        (await GetAvailableOnlineGatewaysAsync())
+            .Any(pt => PaymentProviders.Normalize(pt.PaymentTypeName) == provider);
+
+    private async Task<HashSet<string>> GetConfiguredGatewaysAsync()
+    {
+        // The same rows the gateway services read when a payment starts.
+        var configured = new HashSet<string>();
+        if (await context.ESewaConfigurations.AnyAsync())
+            configured.Add(PaymentProviders.Esewa);
+        if (await context.KhaltiConfigurations.AnyAsync())
+            configured.Add(PaymentProviders.Khalti);
+        return configured;
+    }
+
+    /// <summary>
+    /// The payment type a new payment record is filed under. An active type whose name the
+    /// method contains wins, as before. A known method the tenant has no type for (a fee
+    /// waiver in a new office, say) gets one added, inactive, so the record can always be
+    /// written; it used to borrow the first active type, or fail with no type at all.
+    /// </summary>
+    private async Task<int> ResolvePaymentTypeIdAsync(string paymentMethod)
+    {
+        var activeTypes = await context.Set<PaymentType>()
+            .AsNoTracking()
+            .Where(pt => pt.IsActive && pt.PaymentTypeName != null)
+            .ToListAsync();
+        var match = activeTypes.FirstOrDefault(pt =>
+            paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase));
+        if (match != null)
+            return match.Id;
+
+        var provider = PaymentProviders.Normalize(paymentMethod);
+        var tenantId = AppDbContext.GetCurrentTenantId();
+        if (provider != null && tenantId > 0)
+        {
+            var (type, added) = await PaymentTypeProvisioning.EnsureAsync(context, tenantId, provider, activeWhenAdded: false);
+            if (added)
+                logger.LogInformation("Added payment type {PaymentType} for tenant {TenantId} to record a {Provider} payment.",
+                    type.PaymentTypeName, tenantId, provider);
+            return type.Id;
+        }
+
+        return activeTypes.FirstOrDefault()?.Id ?? 0;
+    }
+
     public async Task<List<ResultRecord>> GetResultRecordsAsync(string registrationNumber)
     {
         var resultRecords = await context.ResultRecords!
@@ -1752,12 +1817,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
     public async Task<int> CreatePaymentRequestLogWithSubjectsAsync(int examScheduleId, int studentRegistrationId, decimal amount, string paymentMethod, string invoiceNumber, Dictionary<int, ReExamLegs> subjectSelection, string? fullName = null, string? email = null, string? mobileNumber = null, string? dateOfBirthAd = null, string? transactionUuid = null)
     {
-        var paymentTypes = await context.Set<PaymentType>()
-            .AsNoTracking()
-            .Where(pt => pt.IsActive && pt.PaymentTypeName != null)
-            .ToListAsync();
-        var paymentType = paymentTypes.FirstOrDefault(pt =>
-            paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase));
+        var paymentTypeId = await ResolvePaymentTypeIdAsync(paymentMethod);
 
         DateTime? dob = null;
         if (!string.IsNullOrEmpty(dateOfBirthAd) && DateTime.TryParse(dateOfBirthAd, out var parsedDob))
@@ -1782,7 +1842,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             CollegeId = userContext.CollegeId,
             DateOfBirthAd = dob,
             FullRequestContent = requestContent,
-            PaymentTypeId = paymentType?.Id ?? paymentTypes.FirstOrDefault()?.Id ?? 0,
+            PaymentTypeId = paymentTypeId,
             PaymentProvider = PaymentProviders.Normalize(paymentMethod),
             PaymentStatus = PaymentStatusValues.Created,
             ForwardedTimestamp = DateTime.UtcNow,
@@ -1811,12 +1871,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
     public async Task<int> CreatePaymentRequestLogAsync(int examScheduleId, int studentRegistrationId, decimal amount, string paymentMethod, string invoiceNumber, string? fullName = null, string? email = null, string? mobileNumber = null, string? dateOfBirthAd = null, string? transactionUuid = null)
     {
-        var paymentTypes = await context.Set<PaymentType>()
-            .AsNoTracking()
-            .Where(pt => pt.IsActive && pt.PaymentTypeName != null)
-            .ToListAsync();
-        var paymentType = paymentTypes.FirstOrDefault(pt =>
-            paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase));
+        var paymentTypeId = await ResolvePaymentTypeIdAsync(paymentMethod);
 
         DateTime? dob = null;
         if (!string.IsNullOrEmpty(dateOfBirthAd) && DateTime.TryParse(dateOfBirthAd, out var parsedDob))
@@ -1838,7 +1893,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             CollegeId = userContext.CollegeId,
             DateOfBirthAd = dob,
             FullRequestContent = requestContent,
-            PaymentTypeId = paymentType?.Id ?? paymentTypes.FirstOrDefault()?.Id ?? 0,
+            PaymentTypeId = paymentTypeId,
             PaymentProvider = PaymentProviders.Normalize(paymentMethod),
             PaymentStatus = PaymentStatusValues.Created,
             ForwardedTimestamp = DateTime.UtcNow,
@@ -2195,10 +2250,9 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             if (pending != null) resolvedScheduleId = pending.ExamScheduleId;
         }
 
-        var paymentType = await context.Set<PaymentType>()
-            .AsNoTracking()
-            .Where(pt => pt.IsActive && pt.PaymentTypeName != null)
-            .FirstOrDefaultAsync(pt => paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase));
+        // Money has arrived: the record must be written even if the office never added
+        // (or has since switched off) the gateway's payment type.
+        var paymentTypeId = await ResolvePaymentTypeIdAsync(paymentMethod);
 
         var log = new PaymentRequestLog
         {
@@ -2216,7 +2270,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             CollegeId = registration?.CollegeId,
             DateOfBirthAd = DateTime.TryParse(registration?.DateOfBirthAD, out var dob) ? dob : null,
             FullRequestContent = responseData,
-            PaymentTypeId = paymentType?.Id ?? 0,
+            PaymentTypeId = paymentTypeId,
             PaymentProvider = PaymentProviders.Normalize(paymentMethod),
             PaymentStatus = PaymentStatusValues.Pending,
             ForwardedTimestamp = DateTime.UtcNow,

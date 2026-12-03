@@ -80,7 +80,11 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
         context.Colleges.Add(college);
         await context.SaveChangesAsync();
 
-        await SyncCollegeFacultiesAsync(college.Id, facultyIds);
+        // The faculty links were only added to the context and never saved, so a college
+        // made inside a Standard tenant had no link to it and the tenant could not see it.
+        var linkedTenants = await SyncCollegeFacultiesAsync(college.Id, facultyIds);
+        await context.SaveChangesAsync();
+        await AddMissingSemesterInstancesAsync(linkedTenants);
 
         return college.Id;
     }
@@ -139,14 +143,28 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
             }
         }
 
-        await SyncCollegeFacultiesAsync(college.Id, facultyIds);
+        var linkedTenants = await SyncCollegeFacultiesAsync(college.Id, facultyIds);
 
         await context.SaveChangesAsync();
+        await AddMissingSemesterInstancesAsync(linkedTenants);
         return existingCollege.Id;
     }
 
-    private async Task SyncCollegeFacultiesAsync(int collegeId, List<int>? facultyIds)
+    // A faculty newly linked to a tenant brings its programs' semesters into the tenant's
+    // academic years, including years created before the link.
+    private async Task AddMissingSemesterInstancesAsync(IEnumerable<int> tenantIds)
     {
+        foreach (var tenantId in tenantIds)
+            await SemesterInstanceGenerator.AddMissingAsync(context, tenantId);
+    }
+
+    /// <summary>
+    /// Brings the college's faculty links in line with <paramref name="facultyIds"/>, without
+    /// saving. Returns the tenants that gained a link.
+    /// </summary>
+    private async Task<List<int>> SyncCollegeFacultiesAsync(int collegeId, List<int>? facultyIds)
+    {
+        var linkedTenants = new List<int>();
         var existing = await context.CollegeFaculties
             .Where(cf => cf.CollegeId == collegeId)
             .ToListAsync();
@@ -175,6 +193,8 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
                     FacultyId = facultyId,
                     TenantId = tenantId.Value
                 });
+                if (!linkedTenants.Contains(tenantId.Value))
+                    linkedTenants.Add(tenantId.Value);
             }
         }
 
@@ -184,6 +204,8 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
 
         if (toRemove.Count > 0)
             context.CollegeFaculties.RemoveRange(toRemove);
+
+        return linkedTenants;
     }
 
     public async Task DeleteCollegeAsync(int id)

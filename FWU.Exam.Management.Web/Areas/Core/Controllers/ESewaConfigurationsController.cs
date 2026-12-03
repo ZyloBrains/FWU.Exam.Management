@@ -7,19 +7,42 @@ using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Infrastructure.Services;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Filters;
 using FWU.Exam.Management.Web.Authorization;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
 [Area("Core")]
 [RequirePermission("esewa.view")]
-public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter) : Controller
+public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter, IUserContext userContext, ITenantContext tenantContext) : Controller
 {
+    public override async Task OnActionExecutionAsync(ActionExecutingContext actionContext, ActionExecutionDelegate next)
+    {
+        if (!PaymentGatewayAccess.CanManage(userContext, tenantContext))
+        {
+            actionContext.Result = Forbid();
+            return;
+        }
+        await next();
+    }
+
+    // The tenant filter already limits a Standard tenant to its own rows; spelled out so a
+    // tenant admin can never reach another office's merchant secret, whatever the filter does.
+    private IQueryable<ESewaConfiguration> Configurations() =>
+        userContext.IsSuperAdmin
+            ? context.ESewaConfigurations
+            : context.ESewaConfigurations.Where(c => c.TenantId == tenantContext.TenantId);
+
+    private Task<ESewaConfiguration?> CurrentTenantConfigurationAsync() =>
+        context.ESewaConfigurations.AsNoTracking().FirstOrDefaultAsync(c => c.TenantId == tenantContext.TenantId);
+
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "ProductCode", string sortDir = "asc", int pageSize = 10)
     {
-        var query = context.ESewaConfigurations.AsNoTracking();
+        var query = Configurations().AsNoTracking();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -67,7 +90,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
 
     private async Task<(List<ESewaConfiguration> Items, int TotalCount)> GetFilteredItemsForExport(int page, int pageSize, string? search, string sort, string sortDir)
     {
-        var query = context.ESewaConfigurations.AsNoTracking();
+        var query = Configurations().AsNoTracking();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -167,8 +190,15 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
     }
 
     [RequirePermission("esewa.create")]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        // An office has one eSewa merchant account: open the one it already has.
+        var existing = await CurrentTenantConfigurationAsync();
+        if (existing != null)
+        {
+            TempData["InfoMessage"] = "This exam office already has an eSewa configuration. Change it here.";
+            return RedirectToAction(nameof(Edit), new { id = existing.Id });
+        }
         return View();
     }
 
@@ -177,15 +207,28 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,PostUrl,ProductCode,SecretKey,SuccessUrl,ServiceChargeAmount,VerifyUrl")] ESewaConfiguration eSewaConfiguration)
     {
+        if (await CurrentTenantConfigurationAsync() != null)
+            ModelState.AddModelError(string.Empty, "This exam office already has an eSewa configuration. Edit it instead of adding another.");
+
         if (ModelState.IsValid)
         {
             context.Add(eSewaConfiguration);
             await context.SaveChangesAsync();
             await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"eSewa payment gateway configuration created (id {eSewaConfiguration.Id})", new { gateway = "esewa", id = eSewaConfiguration.Id, productCode = eSewaConfiguration.ProductCode }, entityName: "ESewaConfiguration", entityId: eSewaConfiguration.Id.ToString());
-            TempData["SuccessMessage"] = "eSewa configuration created successfully!";
+            TempData["SuccessMessage"] = "eSewa configuration created successfully!" + await OfferESewaAsync(eSewaConfiguration);
             return RedirectToAction(nameof(Index));
         }
         return View(eSewaConfiguration);
+    }
+
+    // A configured gateway is offered to students through its payment type: add the type
+    // when the office has none, so configuring eSewa is all an office has to do.
+    private async Task<string> OfferESewaAsync(ESewaConfiguration configuration)
+    {
+        var tenantId = configuration.TenantId ?? tenantContext.TenantId;
+        if (tenantId <= 0) return string.Empty;
+        var (paymentType, added) = await PaymentTypeProvisioning.EnsureAsync(context, tenantId, PaymentProviders.Esewa, activeWhenAdded: true);
+        return PaymentGatewayAccess.OfferNote(PaymentProviders.Esewa, paymentType, added);
     }
 
     [RequirePermission("esewa.edit")]
@@ -193,7 +236,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
     {
         if (id == null) return NotFound();
 
-        var eSewaConfiguration = await context.ESewaConfigurations.FindAsync(id);
+        var eSewaConfiguration = await Configurations().FirstOrDefaultAsync(c => c.Id == id);
         if (eSewaConfiguration == null) return NotFound();
         return View(eSewaConfiguration);
     }
@@ -209,7 +252,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
         {
             try
             {
-                var existing = await context.ESewaConfigurations.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+                var existing = await Configurations().AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
                 if (existing is null) return NotFound();
                 eSewaConfiguration.TenantId = existing.TenantId;
                 context.Update(eSewaConfiguration);
@@ -222,7 +265,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
                 throw;
             }
             await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"eSewa payment gateway configuration {eSewaConfiguration.Id} updated", new { gateway = "esewa", id = eSewaConfiguration.Id, productCode = eSewaConfiguration.ProductCode }, entityName: "ESewaConfiguration", entityId: eSewaConfiguration.Id.ToString());
-            TempData["SuccessMessage"] = "eSewa configuration updated successfully!";
+            TempData["SuccessMessage"] = "eSewa configuration updated successfully!" + await OfferESewaAsync(eSewaConfiguration);
             return RedirectToAction(nameof(Index));
         }
         return View(eSewaConfiguration);
@@ -233,7 +276,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
     {
         if (id == null) return NotFound();
 
-        var eSewaConfiguration = await context.ESewaConfigurations
+        var eSewaConfiguration = await Configurations()
             .FirstOrDefaultAsync(m => m.Id == id);
         if (eSewaConfiguration == null) return NotFound();
 
@@ -247,7 +290,7 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
     {
         try
         {
-            var eSewaConfiguration = await context.ESewaConfigurations.FindAsync(id);
+            var eSewaConfiguration = await Configurations().FirstOrDefaultAsync(c => c.Id == id);
             if (eSewaConfiguration != null)
             {
                 context.ESewaConfigurations.Remove(eSewaConfiguration);
@@ -272,14 +315,14 @@ public class ESewaConfigurationsController(AppDbContext context, IAuditLogWriter
 
     private bool ESewaConfigurationExists(int id)
     {
-        return context.ESewaConfigurations.Any(e => e.Id == id);
+        return Configurations().Any(e => e.Id == id);
     }
         [RequirePermission("esewa.delete")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteAjax(int id)
     {
-        try { var entity = await context.ESewaConfigurations.FindAsync(id); if (entity != null) { context.ESewaConfigurations.Remove(entity); await context.SaveChangesAsync(); await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"eSewa payment gateway configuration {id} deleted", new { gateway = "esewa", id }, entityName: "ESewaConfiguration", entityId: id.ToString()); } return Json(new { success = true, message = "eSewa configuration deleted successfully!" }); } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        try { var entity = await Configurations().FirstOrDefaultAsync(c => c.Id == id); if (entity != null) { context.ESewaConfigurations.Remove(entity); await context.SaveChangesAsync(); await auditLogWriter.LogAsync(ActivityTypes.PaymentGatewayConfigured, $"eSewa payment gateway configuration {id} deleted", new { gateway = "esewa", id }, entityName: "ESewaConfiguration", entityId: id.ToString()); } return Json(new { success = true, message = "eSewa configuration deleted successfully!" }); } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
     }
 
 }

@@ -10,6 +10,8 @@ public interface ICurriculumVersionService
     Task<(List<CurriculumVersion> Items, int TotalCount)> GetCurriculumVersionsAsync(int page, int pageSize, string? search, string sort, string sortDir);
     Task<List<CurriculumVersion>> GetFilteredItemsAsync(int page, int pageSize, string? search, string sort, string sortDir);
     Task<CurriculumVersion?> GetCurriculumVersionByIdAsync(int id);
+    /// <summary>Why the signed-in user may not save a version for this program and year, or null.</summary>
+    Task<string?> ValidateProgramAndYearAsync(int programId, int effectiveAcademicYearId);
     Task CreateCurriculumVersionAsync(CurriculumVersion curriculumVersion);
     Task UpdateCurriculumVersionAsync(CurriculumVersion curriculumVersion);
     Task<(bool Deleted, int SkippedOfferings)> DeleteCurriculumVersionAsync(int id);

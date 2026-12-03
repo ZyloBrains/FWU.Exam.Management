@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.CollegeAdmins;
 using FWU.Exam.Management.Domain.Entities.Semesters;
@@ -13,7 +14,14 @@ public class CurriculumVersionServiceTests
     private const int SourceVersionId = 1;
     private const int TargetAcademicYearId = 2;
 
-    private static CurriculumVersionService CreateService(TestDb db) => new(db.Context);
+    private static CurriculumVersionService CreateService(TestDb db) => new(db.Context, SuperAdmin());
+
+    private static TestUserContext SuperAdmin()
+    {
+        var user = new TestUserContext();
+        user.SetUser("super-admin", null, null, [], [Role.SuperAdmin]);
+        return user;
+    }
 
     private static void SeedCopyScenario(AppDbContext ctx)
     {
@@ -217,5 +225,69 @@ public class CurriculumVersionServiceTests
         db.Context.SubjectOfferings.Add(duplicate);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => db.Context.SaveChangesAsync());
+    }
+
+    // A faculty admin may create and edit curriculum versions, but only for their own
+    // faculty's programs: TestData.ProgramId belongs to OwnFacultyId, ProgramIdOther to another.
+    private const int OwnFacultyId = 50;
+    private const int OtherFacultyId = 51;
+
+    private static void SeedTwoFaculties(AppDbContext ctx)
+    {
+        SeedCopyScenario(ctx);
+        ctx.Faculties.Add(new Faculty { Id = OwnFacultyId, Name = "Agriculture", OfficeCode = "AG", TenantId = TestData.TenantId });
+        ctx.Faculties.Add(new Faculty { Id = OtherFacultyId, Name = "Science", OfficeCode = "SC" });
+        ctx.Programs.Local.First(p => p.Id == TestData.ProgramId).FacultyId = OwnFacultyId;
+        ctx.Programs.Local.First(p => p.Id == TestData.ProgramIdOther).FacultyId = OtherFacultyId;
+        ctx.CurriculumVersions.Add(new CurriculumVersion
+        {
+            Id = 7,
+            TenantId = TestData.TenantId,
+            Name = "Other faculty's version",
+            ProgramId = TestData.ProgramIdOther,
+            EffectiveAcademicYearId = TestData.AcademicYearId,
+            IsActive = true
+        });
+    }
+
+    private static CurriculumVersionService FacultyAdminService(TestDb db)
+    {
+        var user = new TestUserContext();
+        user.SetUser("faculty-admin", OwnFacultyId, null, [], [Role.FacultyAdmin]);
+        return new CurriculumVersionService(db.Context, user);
+    }
+
+    [Fact]
+    public async Task GetSelectListsAsync_ForFacultyAdmin_OffersOnlyTheirFacultysPrograms()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTwoFaculties);
+
+        var (programs, _) = await FacultyAdminService(db).GetSelectListsAsync();
+
+        Assert.Equal([TestData.ProgramId], programs.Select(p => p.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task ValidateProgramAndYearAsync_ForFacultyAdmin_RefusesAnotherFacultysProgram()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTwoFaculties);
+        var service = FacultyAdminService(db);
+
+        Assert.Null(await service.ValidateProgramAndYearAsync(TestData.ProgramId, TestData.AcademicYearId));
+        Assert.NotNull(await service.ValidateProgramAndYearAsync(TestData.ProgramIdOther, TestData.AcademicYearId));
+        Assert.NotNull(await service.ValidateProgramAndYearAsync(TestData.ProgramId, 999));
+    }
+
+    [Fact]
+    public async Task GetCurriculumVersionByIdAsync_ForFacultyAdmin_HidesAnotherFacultysVersion()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTwoFaculties);
+        var service = FacultyAdminService(db);
+
+        Assert.NotNull(await service.GetCurriculumVersionByIdAsync(SourceVersionId));
+        Assert.Null(await service.GetCurriculumVersionByIdAsync(7));
+
+        var (items, _) = await service.GetCurriculumVersionsAsync(1, 50, null, "id", "asc");
+        Assert.Equal([SourceVersionId], items.Select(v => v.Id).ToArray());
     }
 }

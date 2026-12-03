@@ -531,19 +531,13 @@ public class StudentDashboardController(
         var practicalFee = await dashboardService.GetPracticalSubjectFeeForScheduleAsync(examScheduleId);
         // Only gateways the POST flow can verify (eSewa / Khalti) are offered. Any other
         // configured type (cash, bank voucher, ConnectIPS) has no gateway behind it and
-        // used to be recorded as paid on the student's word alone.
-        var paymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
-            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
-            .ToList();
+        // used to be recorded as paid on the student's word alone. A gateway the office
+        // has not configured yet is not offered either: starting it would fail.
+        var paymentTypes = await dashboardService.GetAvailableOnlineGatewaysAsync();
 
-        var hasESewa = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase));
-        var hasKhalti = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
-        var hasConnectIPS = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("connect", StringComparison.OrdinalIgnoreCase));
-
-        if (paymentTypes.Count == 0)
-        {
-            hasESewa = await context.ESewaConfigurations.AnyAsync();
-        }
+        var hasESewa = paymentTypes.Any(pt => PaymentProviders.Normalize(pt.PaymentTypeName) == PaymentProviders.Esewa);
+        var hasKhalti = paymentTypes.Any(pt => PaymentProviders.Normalize(pt.PaymentTypeName) == PaymentProviders.Khalti);
+        var hasConnectIPS = false;
 
         var isReExam = dashboardService.IsReExamType(schedule.ExamType?.Name);
         var isRegular = !isReExam;
@@ -779,9 +773,8 @@ public class StudentDashboardController(
         var practicalFee = await dashboardService.GetPracticalSubjectFeeForScheduleAsync(examScheduleId);
 
         // Reapply supports only gateways the POST flow can actually settle
-        // (eSewa / Khalti); anything else configured stays hidden here.
-        var supportedPaymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
-            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
+        // (eSewa / Khalti) and the office has configured; anything else stays hidden here.
+        var supportedPaymentTypes = (await dashboardService.GetAvailableOnlineGatewaysAsync())
             .Select(pt => new PaymentTypeDetail { Id = pt.Id, Name = pt.PaymentTypeName, LogoUrl = pt.LogoUrl })
             .ToList();
         var isReExamForm = dashboardService.IsReExamType(schedule.ExamType?.Name);
@@ -975,6 +968,15 @@ public class StudentDashboardController(
             var invoiceNumber = NewInvoiceNumber(registration.Id);
             var fullName = registration.FirstName.GetFullName(registration.MiddleName, registration.LastName);
 
+            // Refuse a gateway the office has not set up before any payment record exists.
+            var gateway = PaymentProviders.Normalize(paymentMethod);
+            if (gateway is PaymentProviders.Esewa or PaymentProviders.Khalti
+                && !await dashboardService.IsOnlineGatewayAvailableAsync(gateway))
+            {
+                TempData["ErrorMessage"] = GatewayNotSetUpMessage(gateway);
+                return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
+            }
+
             if (paymentMethod.Contains("esewa", StringComparison.OrdinalIgnoreCase))
             {
                 var transactionUuid = esewaService.GenerateTransactionUuid();
@@ -1075,10 +1077,9 @@ public class StudentDashboardController(
             nameof(PayExamFee));
     }
 
-    private static bool IsOnlineGateway(string? paymentTypeName) =>
-        paymentTypeName != null &&
-        (paymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase) ||
-         paymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
+    private static string GatewayNotSetUpMessage(string provider) =>
+        $"Paying by {PaymentTypeProvisioning.DisplayName(provider)} is not set up for this exam office yet. " +
+        "Please choose another payment method, or contact the exam office.";
 
     private async Task<IActionResult> RejectNonGatewayPaymentAsync(
         int examScheduleId, int studentRegistrationId, string? paymentMethod, decimal amount, string returnAction)
@@ -1137,6 +1138,14 @@ public class StudentDashboardController(
         {
             return await CompleteWaivedRegistrationAsync(examScheduleId, registration.Id, selection,
                 fullName, registration.Email, registration.ContactNumber, registration.DateOfBirthAD);
+        }
+
+        // Checked before the payment record is written: with no configuration the
+        // gateway call used to fail after it, leaving a record for a payment never started.
+        if (!await dashboardService.IsOnlineGatewayAvailableAsync(PaymentProviders.Esewa))
+        {
+            TempData["ErrorMessage"] = GatewayNotSetUpMessage(PaymentProviders.Esewa);
+            return RedirectToAction(nameof(PayExamFee), new { examScheduleId });
         }
 
         var transactionUuid = esewaService.GenerateTransactionUuid();
@@ -1654,6 +1663,16 @@ public class StudentDashboardController(
         {
             return await CompleteWaivedRegistrationAsync(examScheduleId, registration.Id, selection,
                 fullName, registration.Email, registration.ContactNumber, registration.DateOfBirthAD);
+        }
+
+        // Checked before the payment record is written (see ESewaPayment). The page calls
+        // this with fetch and reloads when no payment URL comes back, so the message is
+        // left in TempData for that reload instead of being returned through a redirect.
+        if (!await dashboardService.IsOnlineGatewayAvailableAsync(PaymentProviders.Khalti))
+        {
+            var message = GatewayNotSetUpMessage(PaymentProviders.Khalti);
+            TempData["ErrorMessage"] = message;
+            return Json(new { success = false, message });
         }
 
         // Step 1: create the payment record with PaymentProvider=Khalti, PaymentStatus=Created.

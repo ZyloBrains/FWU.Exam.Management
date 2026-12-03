@@ -1673,8 +1673,11 @@ public class StudentDashboardServiceTests
         Assert.Equal(1, practicalCount);
     }
 
+    // A waiver is filed under the office's own "Fee Waiver" type, added (inactive) the first
+    // time one is needed; it used to borrow the office's first active type, here "Online".
+    // See docs/audit-fixes/T1-tenant-admin-office-setup.md.
     [Fact]
-    public async Task CreatePaymentRequestLogWithSubjectsAsync_UnknownMethod_FallsBackToActivePaymentTypeAndPersistsSubjects()
+    public async Task CreatePaymentRequestLogWithSubjectsAsync_Waiver_UsesFeeWaiverTypeAndPersistsSubjects()
     {
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
@@ -1694,15 +1697,16 @@ public class StudentDashboardServiceTests
                 [302] = ReExamLegs.Theory | ReExamLegs.Practical
             });
 
-        var log = await db.Context.PaymentRequestLogs!.SingleAsync(l => l.Id == logId);
-        Assert.Equal(1, log.PaymentTypeId);
+        var log = await db.Context.PaymentRequestLogs!.Include(l => l.PaymentType).SingleAsync(l => l.Id == logId);
+        Assert.Equal("Fee Waiver", log.PaymentType!.PaymentTypeName);
+        Assert.False(log.PaymentType.IsActive);
         Assert.Equal("Waiver", log.PaymentProvider);
         Assert.Equal(0m, log.Amount);
         Assert.Equal("301:T,302:TP", log.SelectedSubjectIds);
     }
 
     [Fact]
-    public async Task CreatePaymentRequestLogAsync_UnknownMethod_FallsBackToActivePaymentType()
+    public async Task CreatePaymentRequestLogAsync_Waiver_UsesFeeWaiverType()
     {
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
@@ -1716,10 +1720,32 @@ public class StudentDashboardServiceTests
 
         var logId = await service.CreatePaymentRequestLogAsync(21, 1, 0m, "waiver", "INV-WVR2");
 
-        var log = await db.Context.PaymentRequestLogs!.SingleAsync(l => l.Id == logId);
-        Assert.Equal(1, log.PaymentTypeId);
+        var log = await db.Context.PaymentRequestLogs!.Include(l => l.PaymentType).SingleAsync(l => l.Id == logId);
+        Assert.Equal("Fee Waiver", log.PaymentType!.PaymentTypeName);
         Assert.Equal("Waiver", log.PaymentProvider);
         Assert.Equal(0m, log.Amount);
+    }
+
+    // A method the system does not recognise still falls back to the office's first active type.
+    [Fact]
+    public async Task CreatePaymentRequestLogAsync_UnknownMethod_FallsBackToActivePaymentType()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), ctx =>
+        {
+            TestData.SeedBase(ctx);
+            ctx.Users.Add(TestData.User(UserId, Email));
+            ctx.StudentRegistrations.Add(TestData.StudentRegistration(1, Email));
+            ctx.ExamSchedules.Add(TestData.Schedule(21, 1, TestData.Regular, Future, null));
+            ctx.Set<PaymentType>().Add(new PaymentType { Id = 1, PaymentTypeName = "Online", IsActive = true });
+        });
+        var service = CreateService(db);
+
+        var logId = await service.CreatePaymentRequestLogAsync(21, 1, 500m, "bank deposit", "INV-BANK");
+
+        var log = await db.Context.PaymentRequestLogs!.SingleAsync(l => l.Id == logId);
+        Assert.Equal(1, log.PaymentTypeId);
+        Assert.Null(log.PaymentProvider);
+        Assert.Equal(1, await db.Context.Set<PaymentType>().CountAsync());
     }
 
     [Fact]

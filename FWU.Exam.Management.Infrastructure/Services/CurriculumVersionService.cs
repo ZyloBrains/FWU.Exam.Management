@@ -4,18 +4,26 @@ using System.Threading.Tasks;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
+using FWU.Exam.Management.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
+/// <summary>
+/// Curriculum versions, as the signed-in user may see and change them: a super admin all of
+/// the tenant's, a faculty admin those of their own faculty's programs (ApplyScope).
+/// </summary>
 public class CurriculumVersionService : ICurriculumVersionService
 {
     private readonly AppDbContext _context;
+    private readonly IUserContext _userContext;
 
-    public CurriculumVersionService(AppDbContext context)
+    public CurriculumVersionService(AppDbContext context, IUserContext userContext)
     {
         _context = context;
+        _userContext = userContext;
     }
 
     public async Task<(List<CurriculumVersion> Items, int TotalCount)> GetCurriculumVersionsAsync(int page, int pageSize, string? search, string sort, string sortDir)
@@ -23,7 +31,8 @@ public class CurriculumVersionService : ICurriculumVersionService
         var query = _context.CurriculumVersions
             .Include(c => c.Program)
             .Include(c => c.EffectiveAcademicYear)
-            .AsNoTracking();
+            .AsNoTracking()
+            .ApplyScope(_userContext);
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -50,7 +59,8 @@ public class CurriculumVersionService : ICurriculumVersionService
         var query = _context.CurriculumVersions
             .Include(c => c.Program)
             .Include(c => c.EffectiveAcademicYear)
-            .AsNoTracking();
+            .AsNoTracking()
+            .ApplyScope(_userContext);
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -72,7 +82,31 @@ public class CurriculumVersionService : ICurriculumVersionService
             .Include(c => c.Program)
             .Include(c => c.EffectiveAcademicYear)
             .AsNoTracking()
+            .ApplyScope(_userContext)
             .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    /// <summary>
+    /// Why a curriculum version for this program and effective year may not be saved by the
+    /// signed-in user, or null when it may: the program must be one they can see (a faculty
+    /// admin: their faculty's) and the year one of this tenant's.
+    /// </summary>
+    public async Task<string?> ValidateProgramAndYearAsync(int programId, int effectiveAcademicYearId)
+    {
+        var programInScope = await _context.Programs
+            .AsNoTracking()
+            .ApplyScope(_userContext)
+            .AnyAsync(p => p.Id == programId);
+        if (!programInScope)
+            return "The selected program is not within your access.";
+
+        var yearVisible = await _context.AcademicYears
+            .AsNoTracking()
+            .AnyAsync(a => a.Id == effectiveAcademicYearId);
+        if (!yearVisible)
+            return "The selected academic year was not found.";
+
+        return null;
     }
 
     public async Task CreateCurriculumVersionAsync(CurriculumVersion curriculumVersion)
@@ -151,6 +185,7 @@ public class CurriculumVersionService : ICurriculumVersionService
     {
         var programs = await _context.Programs
             .Where(p => p.IsActive)
+            .ApplyScope(_userContext)
             .OrderBy(p => p.ProgramName)
             .AsNoTracking()
             .ToListAsync();

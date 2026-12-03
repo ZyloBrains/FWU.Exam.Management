@@ -24,6 +24,10 @@ public interface IStudentDashboardService
     Task<(bool Success, string Message)> ReapplyExamRegistrationAsync(int examScheduleId, string userId, int studentRegistrationId, List<int> subjectOfferingIds, Dictionary<int, ReExamLegs>? subjectLegs = null);
     Task<bool> HasExistingExamRegistrationAsync(int examScheduleId, string userId);
     Task<List<PaymentType>> GetActivePaymentTypesAsync();
+    /// <summary>eSewa / Khalti payment types a student may pay through: active and configured.</summary>
+    Task<List<PaymentType>> GetAvailableOnlineGatewaysAsync();
+    /// <summary>True when <paramref name="provider"/> (a <c>PaymentProviders</c> value) is offered to students.</summary>
+    Task<bool> IsOnlineGatewayAvailableAsync(string provider);
     Task<List<ResultRecord>> GetResultRecordsAsync(string registrationNumber);
     Task<List<ExamSubjectResult>> GetExamSubjectResultsAsync(int examRegistrationId);
     Task<ExamSchedule?> GetExamScheduleByIdAsync(int examScheduleId);

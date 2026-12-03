@@ -45,6 +45,14 @@ These come from the product review of 3 December 2026, not from the audit, and u
 | 2 | R2 | [Only cleared exam forms get symbol numbers, admit cards, marks and published results](R2-cleared-forms-only.md) |
 | 3 | R8 | [The admin approval step on exam forms is removed, and the college's step is called "Approved" everywhere](R8-remove-admin-approval.md) |
 
+## New exam office fixes
+
+These come from the end-to-end test of a new Standard tenant (an exam office) on 3 December 2026, and use ids starting with T. They are on the branch `feat/tenant-admin-setup`, one commit each. T1 needs a production script after the deploy: see its "Deploying it" section.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | T1 | [A new exam office's own admin can set it up: payments, curriculum and student categories](T1-tenant-admin-office-setup.md) |
+
 ## Deploying the branch
 
 **Before the deploy**
