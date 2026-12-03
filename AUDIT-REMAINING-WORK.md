@@ -45,10 +45,10 @@ Run them in this order. Production has no automatic migration step (H18), so eac
 
 - [ ] **Checks first.** No grading scheme may have two bands with the same minimum (query in `docs/audit-fixes/MIG-database-migration.md`). Every grading scheme needs a band starting at 0% (query in `C9-grade-bands.md`). Every active SMS and GumpNow email setting must point at `https://message.gumpnow.com` (query in `H7-messaging-gateway.md`). Check the production grants of `students.create/edit/delete` (C2) and `retotaling.reject` (H9), the payment type names students see (C3), that one student category is active (CONV), and that no registration number is used twice (query in `C2-registration-number-binding.md`).
 
-- [ ] **Before the deploy:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261202122204_AddSettlementKeyStudentLinkAndResultIndexes.sql`. The new code needs its columns. It is safe to run twice.
+- [x] **Applied to production on 3 December 2026** (6,783 of 394,790 exam forms linked to their student by the back-fill). **Before the deploy:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261202122204_AddSettlementKeyStudentLinkAndResultIndexes.sql`. The new code needs its columns. It is safe to run twice.
   - It stops with a clear message if two grade bands in one grading scheme start at the same percentage. Correct the bands under Exams > Grading Schemes, then run it again.
   - It rebuilds an index on `ExamSubjectResults` (about 1 million rows). Run it in a quiet window.
-- [ ] **Before the deploy, after the one above:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261203022724_MakeRegistrationNumberUniqueAcrossTenants.sql` (C2 follow-up). Registration numbers become unique across the system. It stops with error 51001 if a number is used by two registrations; correct them and run it again. Safe to run twice.
+- [x] **Applied to production on 3 December 2026.** **Before the deploy, after the one above:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261203022724_MakeRegistrationNumberUniqueAcrossTenants.sql` (C2 follow-up). Registration numbers become unique across the system. It stops with error 51001 if a number is used by two registrations; correct them and run it again. Safe to run twice.
 - [ ] **With the deploy:** `Migrations/Prod_AddPaymentReconciliationConfirmPermission.sql`. Until it runs, only a SuperAdmin can use "Confirm Paid" and "Mark Failed".
 - [ ] **After the deploy:** `Migrations/Prod_RedactSecretsInAuditLog.sql`. It masks the password hashes, gateway keys and SMTP passwords that older audit rows hold. Run it in a quiet window, after the new code is live, so that no new secrets are written behind it.
 - [ ] **Any time (optional):** `Migrations/Prod_RevokeBackupRestoreFromFacultyAdmin.sql`. It only hides a menu tile; the application already refuses everyone except SuperAdmin.
@@ -90,7 +90,7 @@ Small gaps that were left on purpose or found on the way. Each is a short task.
 
 **Grades and results (C9, C10, C11)**
 - [ ] C9: the fallback used when a result has no grading scheme is unchanged. Decide what should happen in that case.
-- [ ] C10: the migration fills `ExamRegistrations.StudentRegistrationId` only where it can match a row. Most legacy rows stay empty and are not protected by the new link.
+- [ ] C10: the migration fills `ExamRegistrations.StudentRegistrationId` only where a voucher names the student. In production that linked 6,783 of 394,790 exam forms; the other 388,007 have no link, so a re-exam set up from one of them starts without carried-forward marks. Look for a wider back-fill (for example through the form's semester enrolment and admission), checked against the data, before the next re-exam period.
 - [ ] C10: `StudentDashboardService.CreateExamRegistrationAsync` never loads `schedule.ExamType`, so `IsSupplementary` is always false on forms a student creates.
 - [ ] C10: several lookups still find a student by the account's email instead of the account link: `AdmitCardService.GetStudentExamRegistrationIdsAsync`, `StudentDashboardService.LoadStudentExamRegistrationIdsAsync`, and three places in `StudentDashboardController` and `StudentDashboardService`. Most are guarded against an empty email.
 - [ ] C11: the index is in place. "Download All" admit cards still builds everything in memory; make it work in batches (**M**).
