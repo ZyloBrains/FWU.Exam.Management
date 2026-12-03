@@ -206,7 +206,7 @@
 
             $.get(tenantUrl("/Subjects/SubjectOfferings/GetCurriculumVersionsByProgram"), { programId: programId }, function (data) {
                 $.each(data, function (index, item) {
-                    versionDropdown.append('<option value="' + item.id + '">' + item.name + '</option>');
+                    versionDropdown.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                 });
                 if (selectedId) versionDropdown.val(selectedId);
                 $('#CurriculumVersionId').select2({ width: 'resolve' });
@@ -226,7 +226,7 @@
 
             $.get(tenantUrl("/Subjects/SubjectOfferings/GetSemestersByProgram"), { programId: programId, curriculumVersionId: curriculumVersionId }, function (data) {
                 $.each(data, function (index, item) {
-                    semesterDropdown.append('<option value="' + item.semesterId + '">' + item.semesterName + '</option>');
+                    semesterDropdown.append('<option value="' + item.semesterId + '">' + esc(item.semesterName) + '</option>');
                 });
                 var initialSemesterId = '@Model.SemesterId';
                 if (initialSemesterId) semesterDropdown.val(initialSemesterId);

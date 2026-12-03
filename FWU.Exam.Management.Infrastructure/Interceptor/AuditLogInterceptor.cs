@@ -2,6 +2,7 @@ using System.Text.Json;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -51,6 +52,10 @@ public class AuditLogInterceptor(
         foreach (var group in entries.GroupBy(e => new { Name = e.Metadata.ShortName(), e.State }))
         {
             var entityName = group.Key.Name;
+
+            // Sign-in tokens and message logs hold nothing but secrets and message text.
+            if (AuditRedaction.IsSkippedEntity(entityName))
+                continue;
             var action = group.Key.State switch
             {
                 EntityState.Added => "Created",
@@ -134,7 +139,7 @@ public class AuditLogInterceptor(
                     {
                         ["field"] = prop.Metadata.Name,
                         ["old"] = null,
-                        ["new"] = FormatValue(prop.CurrentValue)
+                        ["new"] = Recorded(prop.Metadata.Name, prop.CurrentValue)
                     });
                 }
                 break;
@@ -146,8 +151,8 @@ public class AuditLogInterceptor(
                     changes.Add(new Dictionary<string, object?>
                     {
                         ["field"] = prop.Metadata.Name,
-                        ["old"] = FormatValue(prop.OriginalValue),
-                        ["new"] = FormatValue(prop.CurrentValue)
+                        ["old"] = Recorded(prop.Metadata.Name, prop.OriginalValue),
+                        ["new"] = Recorded(prop.Metadata.Name, prop.CurrentValue)
                     });
                 }
                 break;
@@ -159,7 +164,7 @@ public class AuditLogInterceptor(
                     changes.Add(new Dictionary<string, object?>
                     {
                         ["field"] = prop.Metadata.Name,
-                        ["old"] = FormatValue(prop.OriginalValue),
+                        ["old"] = Recorded(prop.Metadata.Name, prop.OriginalValue),
                         ["new"] = null
                     });
                 }
@@ -179,6 +184,10 @@ public class AuditLogInterceptor(
     {
         return string.IsNullOrEmpty(property.GetFieldName());
     }
+
+    // A password hash, security stamp or gateway key is recorded as changed, never as a value.
+    private static object? Recorded(string fieldName, object? value) =>
+        AuditRedaction.Redact(fieldName, FormatValue(value));
 
     private static object? FormatValue(object? value)
     {

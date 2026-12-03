@@ -1,5 +1,6 @@
 using System.Text;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FWU.Exam.Management.Infrastructure;
@@ -7,11 +8,15 @@ using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Validation;
 using FWU.Exam.Management.Web.Authorization;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
+// These settings are shared by every tenant and hold the gateway key, so they belong
+// to the system administrator only, whatever permissions a tenant's roles have.
 [Area("Core")]
+[Authorize(Roles = Role.SuperAdmin)]
 [RequirePermission("gumpnowemail.view")]
 public class GumpNowEmailConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter) : Controller
 {
@@ -173,6 +178,9 @@ public class GumpNowEmailConfigurationsController(AppDbContext context, IAuditLo
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,ApiUrl,ApiKey,FromAddr,Mode,OverrideUnsubscription,IsActive")] GumpNowEmailConfiguration config)
     {
+        if (!MessagingGatewayRules.IsAllowedUrl(config.ApiUrl))
+            ModelState.AddModelError(nameof(GumpNowEmailConfiguration.ApiUrl), MessagingGatewayRules.NotAllowedMessage);
+
         if (ModelState.IsValid)
         {
             context.Add(config);
@@ -201,6 +209,9 @@ public class GumpNowEmailConfigurationsController(AppDbContext context, IAuditLo
     public async Task<IActionResult> Edit(int id, [Bind("Id,ApiUrl,ApiKey,FromAddr,Mode,OverrideUnsubscription,IsActive")] GumpNowEmailConfiguration config)
     {
         if (id != config.Id) return NotFound();
+
+        if (!MessagingGatewayRules.IsAllowedUrl(config.ApiUrl))
+            ModelState.AddModelError(nameof(GumpNowEmailConfiguration.ApiUrl), MessagingGatewayRules.NotAllowedMessage);
 
         if (ModelState.IsValid)
         {

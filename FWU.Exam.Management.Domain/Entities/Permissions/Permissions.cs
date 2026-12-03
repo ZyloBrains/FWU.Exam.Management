@@ -205,6 +205,8 @@ public static class Permissions
 
     // Payment Reconciliation
     public const string PaymentReconciliationView = "paymentreconciliation.view";
+    // Settles or closes a payment on an admin's word, without the gateway: exam office only.
+    public const string PaymentReconciliationConfirm = "paymentreconciliation.confirm";
 
     // Payment History
     public const string PaymentHistoryView = "paymenthistory.view";
@@ -524,6 +526,7 @@ public static class Permissions
         (PaymentVerificationExport, "Export Payment Verification", GroupPaymentVerification, "Export payment verification list"),
 
         (PaymentReconciliationView, "View Payment Reconciliation", GroupPaymentReconciliation, "View and reconcile stuck pending payments"),
+        (PaymentReconciliationConfirm, "Confirm or Fail Payments Manually", GroupPaymentReconciliation, "Mark a pending payment as paid or failed without gateway verification"),
 
         (PaymentHistoryView, "View Payment History", GroupPaymentHistory, "Search all payment records regardless of status"),
 
@@ -728,7 +731,7 @@ public static class Permissions
             ExamTypesView, ExamTypesCreate, ExamTypesEdit,
             EntranceView, EntranceApprove, EntranceReject, EntranceExport,
             PaymentVerificationView, PaymentVerificationExport,
-            PaymentReconciliationView,
+            PaymentReconciliationView, PaymentReconciliationConfirm,
             PaymentHistoryView,
 
             GradingSchemesView, GradingSchemesCreate, GradingSchemesEdit,
@@ -772,7 +775,8 @@ public static class Permissions
             ReportsSubjectTriplicate,
 
             AuditLogView,
-            BackupRestoreManage,
+            // BackupRestoreManage is deliberately absent: a backup holds every tenant's
+            // data and a restore replaces it, so it stays with SuperAdmin.
         ],
 
         [Role.CollegeAdmin] =

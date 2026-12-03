@@ -55,7 +55,8 @@
         </a>
         }
 
-        @if (HasPerm("sms.view"))
+        @* Gateway settings are shared by every tenant: system administrator only. *@
+        @if (isSuperAdmin)
         {
         <a asp-area="Core" asp-controller="SmsConfigurations" asp-action="Index" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
             <div class="flex items-center gap-4">
@@ -85,7 +86,7 @@
         </a>
         }
 
-        @if (HasPerm("gumpnowemail.view"))
+        @if (isSuperAdmin)
         {
         <a asp-area="Core" asp-controller="GumpNowEmailConfigurations" asp-action="Index" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
             <div class="flex items-center gap-4">

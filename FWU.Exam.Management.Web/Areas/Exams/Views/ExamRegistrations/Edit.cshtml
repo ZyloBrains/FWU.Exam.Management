@@ -59,14 +59,29 @@
                     <label asp-for="RegistrationDate" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Registration Date</label>
                     <input asp-for="RegistrationDate" type="date" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" />
                 </div>
-                <div>
-                    <label asp-for="Status" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Status</label>
-                    <select asp-for="Status" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" asp-items="Html.GetEnumSelectList<FWU.Exam.Management.Domain.Enums.RegistrationStatus>()"></select>
-                </div>
-                <div>
-                    <label asp-for="Sgpa" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">SGPA</label>
-                    <input asp-for="Sgpa" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" />
-                </div>
+                @if (ViewBag.CanSetStatus as bool? ?? false)
+                {
+                    <div>
+                        <label asp-for="Status" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Status</label>
+                        <select asp-for="Status" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" asp-items="Html.GetEnumSelectList<FWU.Exam.Management.Domain.Enums.RegistrationStatus>()"></select>
+                    </div>
+                    <div>
+                        <label asp-for="Sgpa" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">SGPA</label>
+                        <input asp-for="Sgpa" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                }
+                else
+                {
+                    @* Status and SGPA are set by the exam office; shown here for reference only. *@
+                    <div>
+                        <span class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Status</span>
+                        <p class="px-3 py-2 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md">@Model.Status</p>
+                    </div>
+                    <div>
+                        <span class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">SGPA</span>
+                        <p class="px-3 py-2 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md">@(string.IsNullOrWhiteSpace(Model.Sgpa) ? "-" : Model.Sgpa)</p>
+                    </div>
+                }
                 <div>
                     <label asp-for="Remarks" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Remarks</label>
                     <textarea asp-for="Remarks" rows="2" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>

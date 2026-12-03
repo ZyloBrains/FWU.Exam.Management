@@ -22,10 +22,12 @@ public class TenantAuthorizationMiddleware(RequestDelegate next)
     private static readonly string[] _staticExtensions =
         [".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".eot"];
 
+    // A fixed lifetime, not a sliding one: a sliding entry never expires while the user
+    // keeps working, so a removed role or a changed faculty would never take effect.
     private static readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(5);
     private static readonly MemoryCacheEntryOptions _cacheOptions = new()
     {
-        SlidingExpiration = _cacheDuration,
+        AbsoluteExpirationRelativeToNow = _cacheDuration,
         Priority = CacheItemPriority.Normal
     };
 
@@ -55,7 +57,7 @@ public class TenantAuthorizationMiddleware(RequestDelegate next)
             return;
         }
 
-        var cacheKey = $"tenant_auth:{userId}";
+        var cacheKey = CacheKeys.TenantAuthorization(userId);
         if (!cache.TryGetValue(cacheKey, out AllowedTenants? allowed) || allowed == null)
         {
             allowed = await LoadAllowedTenantsAsync(dbContext, userId);

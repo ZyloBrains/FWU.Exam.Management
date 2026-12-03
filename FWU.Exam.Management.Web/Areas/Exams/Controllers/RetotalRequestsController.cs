@@ -79,7 +79,9 @@ public class RetotalRequestsController(
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [RequirePermission("retotaling.view")]
+    // Removing a request is a decision on it, so it takes the same permission as
+    // rejecting one. Students hold retotaling.view and must not reach these.
+    [RequirePermission("retotaling.reject")]
     public async Task<IActionResult> Delete(int? id)
     {
         if (id == null) return NotFound();
@@ -91,13 +93,14 @@ public class RetotalRequestsController(
     }
 
     [HttpPost, ActionName("Delete")]
-    [RequirePermission("retotaling.view")]
+    [RequirePermission("retotaling.reject")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         try
         {
-            await retotalRequestService.DeleteRetotalRequestAsync(id);
+            if (!await retotalRequestService.DeleteRetotalRequestAsync(id))
+                return NotFound();
             await auditLogWriter.LogAsync(ActivityTypes.RetotalRequested, $"Retotal request {id} deleted", new { requestId = id }, entityName: "RetotalRequest", entityId: id.ToString());
             TempData["SuccessMessage"] = "Retotal request deleted successfully!";
             return RedirectToAction(nameof(Index));
@@ -114,14 +117,15 @@ public class RetotalRequestsController(
         }
     }
 
-    [RequirePermission("retotaling.view")]
+    [RequirePermission("retotaling.reject")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteAjax(int id)
     {
         try
         {
-            await retotalRequestService.DeleteRetotalRequestAsync(id);
+            if (!await retotalRequestService.DeleteRetotalRequestAsync(id))
+                return Json(new { success = false, message = "Retotal request not found." });
             await auditLogWriter.LogAsync(ActivityTypes.RetotalRequested, $"Retotal request {id} deleted", new { requestId = id }, entityName: "RetotalRequest", entityId: id.ToString());
             return Json(new { success = true, message = "Retotal request deleted successfully!" });
         }

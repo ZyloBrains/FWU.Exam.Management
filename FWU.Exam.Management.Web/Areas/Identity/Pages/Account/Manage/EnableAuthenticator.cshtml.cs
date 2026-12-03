@@ -15,6 +15,7 @@ namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account.Manage;
 
 public class EnableAuthenticatorModel(
     UserManager<AppUser> userManager,
+    SignInManager<AppUser> signInManager,
     ILogger<EnableAuthenticatorModel> logger,
     UrlEncoder urlEncoder) : PageModel
 {
@@ -111,6 +112,9 @@ public class EnableAuthenticatorModel(
         }
 
         await userManager.SetTwoFactorEnabledAsync(user, true);
+        // The change gave the account a new security stamp. Reissue this browser's
+        // cookie with it, or the user would be signed out at the next re-check.
+        await signInManager.RefreshSignInAsync(user);
         var userId = await userManager.GetUserIdAsync(user);
         logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
@@ -135,6 +139,8 @@ public class EnableAuthenticatorModel(
         if (string.IsNullOrEmpty(unformattedKey))
         {
             await userManager.ResetAuthenticatorKeyAsync(user);
+            // A new key is a new security stamp too: keep this browser signed in.
+            await signInManager.RefreshSignInAsync(user);
             unformattedKey = await userManager.GetAuthenticatorKeyAsync(user);
         }
 

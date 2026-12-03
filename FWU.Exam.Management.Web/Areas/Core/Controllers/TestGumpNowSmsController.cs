@@ -1,12 +1,14 @@
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Web.Authorization;
 using FWU.Exam.Management.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
 [Area("Core")]
+[RequirePermission("sms.edit")]
 public class TestGumpNowSmsController(ISmsService smsService, IAuditLogWriter auditLogWriter) : Controller
 {
     public IActionResult Index()
@@ -15,6 +17,7 @@ public class TestGumpNowSmsController(ISmsService smsService, IAuditLogWriter au
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(TestGumpNowSmsViewModel model)
     {
         if (!ModelState.IsValid)

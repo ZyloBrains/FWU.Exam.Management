@@ -12,6 +12,7 @@ namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account.Manage;
 
 public class Disable2faModel(
     UserManager<AppUser> userManager,
+    SignInManager<AppUser> signInManager,
     ILogger<Disable2faModel> logger) : PageModel
 {
 
@@ -51,6 +52,10 @@ public class Disable2faModel(
         {
             throw new InvalidOperationException($"Unexpected error occurred disabling 2FA.");
         }
+
+        // The change gave the account a new security stamp. Reissue this browser's
+        // cookie with it, or the user would be signed out at the next re-check.
+        await signInManager.RefreshSignInAsync(user);
 
         logger.LogInformation("User with ID '{UserId}' has disabled 2fa.", userManager.GetUserId(User));
         StatusMessage = "2fa has been disabled. You can reenable 2fa when you setup an authenticator app";

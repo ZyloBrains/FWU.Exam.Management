@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
 [EnableRateLimiting("password-reset")]
-public class ResetPasswordModel(UserManager<AppUser> userManager, IAuditLogWriter auditLogWriter) : PageModel
+public class ResetPasswordModel(UserManager<AppUser> userManager, IAuditLogWriter auditLogWriter, IUserAccessChangeTracker accessChanges) : PageModel
 {
 
     /// <summary>
@@ -103,6 +103,8 @@ public class ResetPasswordModel(UserManager<AppUser> userManager, IAuditLogWrite
             var result = await userManager.ResetPasswordAsync(user, Input.Code, Input.Password);
             if (result.Succeeded)
             {
+                // Whoever was signed in with the old password is signed out now.
+                await accessChanges.RecordChangeAsync(user.Id);
                 await auditLogWriter.LogAsync(ActivityTypes.UserPasswordReset,
                     $"Password reset for {Input.Email}",
                     new { email = Input.Email, userId = user.Id }, entityName: "AppUser", entityId: user.Id);

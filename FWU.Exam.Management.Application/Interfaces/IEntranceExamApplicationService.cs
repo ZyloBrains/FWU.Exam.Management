@@ -12,9 +12,13 @@ namespace FWU.Exam.Management.Application.Interfaces;
 public interface IEntranceExamApplicationService
 {
     Task<int> SubmitApplicationAsync(EntranceExamApplication application, string? permanentLocalLevelId, string? permanentWardNumber, string? permanentToleStreet, string? permanentHouseNumber);
+    /// <summary>For the applicant's own pages. The caller must already have checked the applicant's access.</summary>
     Task<EntranceExamApplication?> GetApplicationByIdAsync(int id);
+    /// <summary>For admin pages: null when the application is outside the signed-in admin's college or faculty.</summary>
+    Task<EntranceExamApplication?> GetApplicationForReviewAsync(int id);
     Task<(List<EntranceExamApplicationListDto> Data, int TotalCount)> GetPagedApplicationsAsync(string? search, ApplicationStatus? status, int? programId, int? academicYearId, int page, int pageSize);
-    Task ReviewApplicationAsync(int id, ApplicationStatus status, string? remarks);
+    /// <summary>False when the application does not exist or is outside the signed-in admin's college or faculty.</summary>
+    Task<bool> ReviewApplicationAsync(int id, ApplicationStatus status, string? remarks);
     Task DeleteApplicationAsync(int id);
     Task<bool> ApplicationExistsAsync(int id);
     Task<EntranceExamApplicationSelectListsDto> GetSelectListsAsync();
