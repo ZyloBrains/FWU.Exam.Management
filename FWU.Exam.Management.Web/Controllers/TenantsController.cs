@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FWU.Exam.Management.Web.Controllers;
 
 [RequirePermission("tenants.view")]
-public class TenantsController(AppDbContext context, UserManager<AppUser> userManager, IEmailService emailService, IFileUploadHelper fileUploadHelper, IUserAccessChangeTracker accessChanges) : Controller
+public class TenantsController(AppDbContext context, UserManager<AppUser> userManager, IEmailService emailService, IFileUploadHelper fileUploadHelper, IUserAccessChangeTracker accessChanges, ILogger<TenantsController> logger) : Controller
 {
     private readonly AppDbContext _context = context;
     private readonly UserManager<AppUser> _userManager = userManager;
@@ -62,87 +62,114 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TenantCreateViewModel viewModel, IFormFile? bannerImage, IFormFile? logoImage)
     {
-        if (ModelState.IsValid)
+        if (!ModelState.IsValid)
+            return View(viewModel);
+
+        var tenant = viewModel.Tenant;
+
+        // The database refuses a second tenant with the same office code. Say so on the form.
+        if (await OfficeCodeInUseAsync(tenant.OfficeCode))
         {
-            var tenant = viewModel.Tenant;
-
-            if (bannerImage != null && bannerImage.Length > 0)
-            {
-                try
-                {
-                    var bannerPath = await _fileUploadHelper.UploadAsync(bannerImage, "uploads/banners", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
-                    if (bannerPath != null)
-                        tenant.BannerImagePath = bannerPath;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    ModelState.AddModelError(string.Empty, ex.Message);
-                    return View(viewModel);
-                }
-            }
-
-            if (logoImage != null && logoImage.Length > 0)
-            {
-                try
-                {
-                    var logoPath = await _fileUploadHelper.UploadAsync(logoImage, "uploads/logos", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
-                    if (logoPath != null)
-                        tenant.LogoPath = logoPath;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    ModelState.AddModelError(string.Empty, ex.Message);
-                    return View(viewModel);
-                }
-            }
-
-            _context.Add(tenant);
-            await _context.SaveChangesAsync();
-
-            var adminUser = new AppUser
-            {
-                UserName = viewModel.AdminEmail,
-                Email = viewModel.AdminEmail,
-                EmailConfirmed = true,
-                FullName = viewModel.AdminFullName,
-                IsActive = true
-            };
-
-            var result = await _userManager.CreateAsync(adminUser, viewModel.AdminPassword);
-            if (result.Succeeded)
-            {
-                await _userManager.AddToRoleAsync(adminUser, Role.FacultyAdmin);
-
-                try
-                {
-                    if (!string.IsNullOrWhiteSpace(viewModel.AdminEmail))
-                    {
-                        var emailBody = EmailTemplateHelper.TenantAccountCreated(viewModel.AdminFullName, tenant.Name, tenant.OfficeCode, viewModel.AdminEmail);
-                        await emailService.SendEmailAsync(viewModel.AdminEmail, "Tenant Account Created - Login Instructions", emailBody);
-                    }
-                }
-                catch
-                {
-                    // Email failure does not block tenant creation
-                }
-
-                TempData["SuccessMessage"] = $"Tenant '{tenant.Name}' created successfully with admin user '{viewModel.AdminEmail}'.";
-            }
-            else
-            {
-                _context.Tenants.Remove(tenant);
-                await _context.SaveChangesAsync();
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-                return View(viewModel);
-            }
-
-            return RedirectToAction(nameof(Index));
+            ModelState.AddModelError("Tenant.OfficeCode", OfficeCodeInUseMessage(tenant.OfficeCode));
+            return View(viewModel);
         }
-        return View(viewModel);
+
+        try
+        {
+            var bannerPath = await _fileUploadHelper.UploadAsync(bannerImage, "uploads/banners", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
+            if (bannerPath != null)
+                tenant.BannerImagePath = bannerPath;
+
+            var logoPath = await _fileUploadHelper.UploadAsync(logoImage, "uploads/logos", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
+            if (logoPath != null)
+                tenant.LogoPath = logoPath;
+        }
+        catch (InvalidOperationException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(viewModel);
+        }
+
+        var adminUser = new AppUser
+        {
+            UserName = viewModel.AdminEmail,
+            Email = viewModel.AdminEmail,
+            EmailConfirmed = true,
+            FullName = viewModel.AdminFullName,
+            IsActive = true
+        };
+
+        IdentityResult result;
+        try
+        {
+            result = await CreateTenantWithAdminAsync(tenant, adminUser, viewModel.AdminPassword);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Creating tenant {OfficeCode} failed; the tenant and its admin user were rolled back.", tenant.OfficeCode);
+
+            // A second submit of the same form lands here when the first one saved the tenant meanwhile.
+            var message = ex is DbUpdateException && await OfficeCodeInUseAsync(tenant.OfficeCode)
+                ? OfficeCodeInUseMessage(tenant.OfficeCode)
+                : "The tenant could not be created, and nothing was saved. Please try again.";
+            result = IdentityResult.Failed(new IdentityError { Description = message });
+        }
+
+        if (!result.Succeeded)
+        {
+            // Rolled back: drop what the failed attempt left in the context, so nothing saves it later.
+            _context.ChangeTracker.Clear();
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(viewModel);
+        }
+
+        TempData["SuccessMessage"] = $"Tenant '{tenant.Name}' created successfully with admin user '{viewModel.AdminEmail}'.";
+
+        try
+        {
+            var emailBody = EmailTemplateHelper.TenantAccountCreated(viewModel.AdminFullName, tenant.Name, tenant.OfficeCode, viewModel.AdminEmail);
+            await emailService.SendEmailAsync(viewModel.AdminEmail, "Tenant Account Created - Login Instructions", emailBody);
+        }
+        catch (Exception ex)
+        {
+            // The tenant is created either way; tell the user the admin did not get the login email.
+            logger.LogWarning(ex, "Tenant {OfficeCode} was created, but its login email to the admin could not be sent.", tenant.OfficeCode);
+            TempData["ErrorMessage"] = $"The login email to '{viewModel.AdminEmail}' could not be sent. Give the admin their login details yourself.";
+        }
+
+        return RedirectToAction(nameof(Index));
     }
+
+    /// <summary>
+    /// Saves the tenant and its admin user, with the admin role, as one unit: either all
+    /// of it is saved or none of it is. Returns the failed result of a user the identity
+    /// rules refuse (a taken email, a weak password), and throws on any other failure.
+    /// </summary>
+    private async Task<IdentityResult> CreateTenantWithAdminAsync(Tenant tenant, AppUser adminUser, string password)
+    {
+        // The user manager saves through this same context, so its writes join this transaction.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        _context.Tenants.Add(tenant);
+        await _context.SaveChangesAsync();
+
+        var result = await _userManager.CreateAsync(adminUser, password);
+        if (result.Succeeded)
+            result = await _userManager.AddToRoleAsync(adminUser, Role.FacultyAdmin);
+
+        // Leaving without a commit rolls the tenant back together with the user.
+        if (result.Succeeded)
+            await transaction.CommitAsync();
+
+        return result;
+    }
+
+    private Task<bool> OfficeCodeInUseAsync(string officeCode) =>
+        _context.Tenants.AnyAsync(t => t.OfficeCode == officeCode);
+
+    private static string OfficeCodeInUseMessage(string officeCode) =>
+        $"Office code '{officeCode}' is already used by another tenant.";
 
     [RequirePermission("tenants.edit")]
     public async Task<IActionResult> Edit(int? id)
