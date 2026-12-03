@@ -160,19 +160,6 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         return true;
     }
 
-    public async Task<bool> ApproveExamRegistrationAsync(int id)
-    {
-        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
-        if (examRegistration == null || examRegistration.Status != RegistrationStatus.CollegeVerified)
-            return false;
-
-        examRegistration.Status = RegistrationStatus.AdminVerified;
-        examRegistration.AdminVerifiedByUsername = await ResolveUsernameAsync();
-        examRegistration.AdminVerifiedDate = DateTime.UtcNow;
-        await context.SaveChangesAsync();
-        return true;
-    }
-
     public async Task<(bool Success, string Message)> RejectExamRegistrationAsync(int id, string? reason)
     {
         reason = reason?.Trim();
@@ -1223,7 +1210,6 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                 VerifiedByUsername = er.VerifiedByUsername,
                 VerifiedDate = er.VerifiedDate,
                 CanApprove = er.Status == RegistrationStatus.Pending,
-                CanAdminApprove = er.Status == RegistrationStatus.CollegeVerified,
                 CanEditSubjects = canEditSubjects
             };
         }).ToList();

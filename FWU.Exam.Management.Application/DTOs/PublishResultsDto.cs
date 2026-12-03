@@ -11,6 +11,17 @@ public class PublishResultsPreviewDto
     public string? AcademicYearName { get; set; }
     public List<PublishResultsStudentDto> Students { get; set; } = [];
     public int TotalStudents { get; set; }
+    /// <summary>
+    /// Active exam forms in this schedule and college that are not published because
+    /// they are pending verification, withheld or rejected.
+    /// </summary>
+    public int NotClearedCount { get; set; }
+    /// <summary>
+    /// Results already stored for this schedule and college that this system did not
+    /// publish, such as results imported from the old system. Publishing deletes every
+    /// result of the schedule and college, so it is refused while there are any.
+    /// </summary>
+    public int NotPublishedHereCount { get; set; }
     public int SubjectsCount { get; set; }
 }
 

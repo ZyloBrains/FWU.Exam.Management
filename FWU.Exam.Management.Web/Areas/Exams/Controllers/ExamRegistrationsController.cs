@@ -176,18 +176,6 @@ public class ExamRegistrationsController(
         return RedirectToAction(nameof(StudentForms), new { academicYearId, levelId, examScheduleId, search, page });
     }
 
-    [RequirePermission("examregistration.approve")]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(int id, int? academicYearId, int? levelId, int? examScheduleId, string? search, int page = 1)
-    {
-        if (await examRegistrationService.ApproveExamRegistrationAsync(id))
-            TempData["SuccessMessage"] = "Exam registration approved successfully!";
-        else
-            TempData["ErrorMessage"] = "This exam registration could not be approved. It must be college-verified first and within your scope.";
-        return RedirectToAction(nameof(StudentForms), new { academicYearId, levelId, examScheduleId, search, page });
-    }
-
     [RequirePermission("examregistration.verify")]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -240,7 +228,6 @@ public class ExamRegistrationsController(
             : new List<string>();
 
         ViewBag.ShowActions = showActions;
-        ViewBag.CanAdminApprove = userPerms.Contains("examregistration.approve");
         ViewBag.CanEditSubjects = userPerms.Contains("examregistration.edit");
         ViewBag.CanReject = userPerms.Contains("examregistration.verify");
         ViewBag.AcademicYearId = academicYearId;
@@ -330,7 +317,7 @@ public class ExamRegistrationsController(
 
         foreach (var item in items)
         {
-            sb.AppendLine($"{item.Id},{(item.ApplicationVoucher?.StudentName ?? "").EscapeCsv()},{(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "").EscapeCsv()},{(item.ExamSchedule?.ExamScheduleName ?? "").EscapeCsv()},{(item.College?.Name ?? "").EscapeCsv()},{item.Status},{item.RegistrationDate?.ToString("yyyy-MM-dd")},{item.FeeEnclosed}");
+            sb.AppendLine($"{item.Id},{(item.ApplicationVoucher?.StudentName ?? "").EscapeCsv()},{(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "").EscapeCsv()},{(item.ExamSchedule?.ExamScheduleName ?? "").EscapeCsv()},{(item.College?.Name ?? "").EscapeCsv()},{RegistrationStatusOptions.Label(item.Status).EscapeCsv()},{item.RegistrationDate?.ToString("yyyy-MM-dd")},{item.FeeEnclosed}");
         }
 
         var csvBytes = Encoding.UTF8.GetBytes(sb.ToString());
@@ -368,7 +355,7 @@ public class ExamRegistrationsController(
             worksheet.Cell(row, 3).Value = item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "";
             worksheet.Cell(row, 4).Value = item.ExamSchedule?.ExamScheduleName ?? "";
             worksheet.Cell(row, 5).Value = item.College?.Name ?? "";
-            worksheet.Cell(row, 6).Value = item.Status.ToString();
+            worksheet.Cell(row, 6).Value = RegistrationStatusOptions.Label(item.Status);
             worksheet.Cell(row, 7).Value = item.RegistrationDate?.ToString("yyyy-MM-dd") ?? "";
             worksheet.Cell(row, 8).Value = item.FeeEnclosed;
             row++;

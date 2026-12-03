@@ -35,6 +35,18 @@ Item ids are the audit's: C for critical, H for high. Three documents are not au
 
 The commits are in the order the work was done, which is why C7 comes before C5. The main part of H15 (the voucher lookup now filters in SQL) is in the C6 commit. Commit 24 is the index and the remaining-work list. Commit 25 closes a route left open by C2: a registration number posted by hand or imported could bind another student's account. It also makes registration numbers unique across the whole system.
 
+## Product review fixes
+
+These come from the product review of 3 December 2026, not from the audit, and use ids starting with R. They are on the branch `fix/product-review-result-integrity`, not yet committed. The open ones are listed in [AUDIT-REMAINING-WORK.md](../../AUDIT-REMAINING-WORK.md) under "Result integrity".
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | R1 | [Students see marks only for published results](R1-published-results-only.md) |
+| 2 | R2 | [Only cleared exam forms get symbol numbers, admit cards, marks and published results](R2-cleared-forms-only.md) |
+| 3 | R8 | [The admin approval step on exam forms is removed, and the college's step is called "Approved" everywhere](R8-remove-admin-approval.md) |
+| 4 | R9 | [Published results carry the registration number the student is found by](R9-registration-number-on-results.md) |
+| 5 | R10 | [Publishing no longer replaces results it did not publish](R10-publish-keeps-imported-results.md) |
+
 ## Deploying the branch
 
 **Before the deploy**

@@ -400,8 +400,8 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
         var registrationTenants = await context.ExamRegistrations
             .Where(er => er.ExamScheduleId == dto.ExamScheduleId
                 && er.CollegeId == effectiveCollege
-                && er.IsActive
-                && er.Status >= RegistrationStatus.CollegeVerified)
+                && er.IsActive)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .Select(er => new { er.Id, er.TenantId })
             .ToDictionaryAsync(er => er.Id, er => er.TenantId);
 

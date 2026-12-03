@@ -2,7 +2,6 @@
 
 @{
     var showActions = ViewBag.ShowActions as bool? ?? true;
-    var canAdminApprove = ViewBag.CanAdminApprove as bool? ?? false;
     var canEditSubjects = (ViewBag.CanEditSubjects as bool? ?? false) && Model.CanEditSubjects;
     var canReject = ViewBag.CanReject as bool? ?? false;
     var academicYearId = ViewBag.AcademicYearId as int?;
@@ -38,21 +37,6 @@
                     <input type="hidden" name="page" value="@(page)" />
                     <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg shadow transition-colors">
                         <i class="fas fa-check text-xs"></i> Approve
-                    </button>
-                </form>
-            }
-            @if (showActions && isCollegeVerified && canAdminApprove)
-            {
-                <form asp-action="Approve" asp-area="Exams" method="post" class="flex-1 sm:flex-none" onsubmit="return confirm('Final approve this student exam form?');">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@Model.ExamRegistrationId" />
-                    <input type="hidden" name="academicYearId" value="@academicYearId" />
-                    <input type="hidden" name="levelId" value="@levelId" />
-                    <input type="hidden" name="examScheduleId" value="@examScheduleId" />
-                    <input type="hidden" name="search" value="@search" />
-                    <input type="hidden" name="page" value="@(page)" />
-                    <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg shadow transition-colors">
-                        <i class="fas fa-check-double text-xs"></i> Final Approve
                     </button>
                 </form>
             }
