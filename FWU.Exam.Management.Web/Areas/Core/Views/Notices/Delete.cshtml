@@ -1,4 +1,5 @@
 @model FWU.Exam.Management.Domain.Entities.Notice
+@inject Ganss.Xss.IHtmlSanitizer Sanitizer
 
 @{
     ViewData["Title"] = "Delete Notice";
@@ -47,7 +48,7 @@
             <div>
                 <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Content</p>
                 <div class="mt-1 p-4 bg-gray-50 rounded-lg border border-gray-200 max-h-64 overflow-y-auto">
-                    @Html.Raw(Model.NoticeContent)
+                    @Html.Raw(Sanitizer.Sanitize(Model.NoticeContent ?? string.Empty))
                 </div>
             </div>
         </div>

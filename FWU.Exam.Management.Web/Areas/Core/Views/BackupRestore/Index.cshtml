@@ -85,7 +85,8 @@
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="backupFileName" value="@backup.FileName" />
                                             <button type="submit" class="px-3 py-1.5 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors"
-                                                    onclick="return confirm('Restore database from @backup.FileName?\n\nThis will OVERWRITE the current database. All unsaved changes will be lost.');">
+                                                    data-confirm="Restore database from @backup.FileName?&#10;&#10;This will OVERWRITE the current database. All unsaved changes will be lost."
+                                                    onclick="return confirm(this.dataset.confirm);">
                                                 <i class="fas fa-undo mr-1"></i> Restore
                                             </button>
                                         </form>
@@ -93,7 +94,8 @@
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="fileName" value="@backup.FileName" />
                                             <button type="submit" class="px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
-                                                    onclick="return confirm('Delete backup file @backup.FileName?');">
+                                                    data-confirm="Delete backup file @backup.FileName?"
+                                                    onclick="return confirm(this.dataset.confirm);">
                                                 <i class="fas fa-trash mr-1"></i>
                                             </button>
                                         </form>

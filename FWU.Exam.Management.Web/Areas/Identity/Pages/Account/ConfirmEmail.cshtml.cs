@@ -4,6 +4,7 @@
 
 using System.Text;
 using FWU.Exam.Management.Infrastructure.Data.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,58 +12,54 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
-public class ConfirmEmailModel(UserManager<AppUser> userManager, SignInManager<AppUser> signInManager) : PageModel
+/// <summary>
+/// Confirms an email address from the emailed link. This page never signs anyone in:
+/// a confirmation link proves control of a mailbox, not knowledge of the password,
+/// so the visitor must still go through the login page (password, lockout, 2FA).
+/// </summary>
+[AllowAnonymous]
+public class ConfirmEmailModel(UserManager<AppUser> userManager) : PageModel
 {
+    private const string GenericError = "Error confirming your email. The link is invalid or has expired.";
 
-    /// <summary>
-    ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-    ///     directly from your code. This API may change or be removed in future releases.
-    /// </summary>
     [TempData]
     public string StatusMessage { get; set; }
 
-    public async Task<IActionResult> OnGetAsync(string userId, string code, string returnUrl = null)
+    public async Task<IActionResult> OnGetAsync(string userId, string code)
     {
         if (userId == null || code == null)
         {
             return RedirectToPage("/Index");
         }
 
+        // Same answer for an unknown user, a bad code and an expired code, so the
+        // page cannot be used to test which user ids exist.
         var user = await userManager.FindByIdAsync(userId);
         if (user == null)
         {
-            return NotFound($"Unable to load user with ID '{userId}'.");
-        }
-
-        // If already confirmed, just sign in and redirect.
-        if (await userManager.IsEmailConfirmedAsync(user))
-        {
-            await signInManager.SignInAsync(user, isPersistent: false);
-
-            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
-            {
-                return LocalRedirect(returnUrl);
-            }
-
-            return RedirectToAction("Index", "Dashboard", new { area = "" });
-        }
-
-        code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
-        var result = await userManager.ConfirmEmailAsync(user, code);
-
-        if (!result.Succeeded)
-        {
-            StatusMessage = "Error confirming your email.";
+            StatusMessage = GenericError;
             return Page();
         }
 
-        await signInManager.SignInAsync(user, isPersistent: false);
-
-        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        string decodedCode;
+        try
         {
-            return LocalRedirect(returnUrl);
+            decodedCode = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
+        }
+        catch (FormatException)
+        {
+            StatusMessage = GenericError;
+            return Page();
         }
 
-        return RedirectToAction("Index", "Dashboard", new { area = "" });
+        // Always validate the token, even for an already-confirmed account. Confirming
+        // twice is harmless; skipping the check is what let anyone in.
+        var result = await userManager.ConfirmEmailAsync(user, decodedCode);
+
+        StatusMessage = result.Succeeded
+            ? "Email confirmed. Please sign in."
+            : GenericError;
+
+        return Page();
     }
 }

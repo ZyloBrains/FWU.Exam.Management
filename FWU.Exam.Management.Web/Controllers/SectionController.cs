@@ -3,11 +3,13 @@ using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using FWU.Exam.Management.Web.Authorization;
 using FWU.Exam.Management.Web.Navigation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FWU.Exam.Management.Web.Controllers;
 
+[Authorize]
 public class SectionController(IPermissionService permissionService, UserManager<AppUser> userManager) : Controller
 {
     private async Task<List<string>> GetUserPermissions()

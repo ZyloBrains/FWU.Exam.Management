@@ -413,13 +413,15 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                     || so.CurriculumVersionId == null))
             ?? throw new KeyNotFoundException("Subject offering not found.");
 
-        var validRegistrationIds = await context.ExamRegistrations
+        // Registration id -> the tenant that owns it. A new result row is stored in its
+        // registration's tenant, never a fixed one, so the owning faculty can see it.
+        var registrationTenants = await context.ExamRegistrations
             .Where(er => er.ExamScheduleId == dto.ExamScheduleId
                 && er.CollegeId == effectiveCollege
                 && er.IsActive
                 && er.Status >= RegistrationStatus.CollegeVerified)
-            .Select(er => er.Id)
-            .ToHashSetAsync();
+            .Select(er => new { er.Id, er.TenantId })
+            .ToDictionaryAsync(er => er.Id, er => er.TenantId);
 
         Dictionary<int, int?> batchSchemes = [];
         if (isReExam)
@@ -453,7 +455,7 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
         {
             try
             {
-                if (!validRegistrationIds.Contains(student.ExamRegistrationId)) continue;
+                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationTenantId)) continue;
 
                 ExamSubjectResult? entity = isReExam
                     ? resultsByRegistration.GetValueOrDefault(student.ExamRegistrationId)
@@ -464,7 +466,7 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                 {
                     entity = new ExamSubjectResult
                     {
-                        TenantId = 1,
+                        TenantId = registrationTenantId,
                         ExamRegistrationId = student.ExamRegistrationId,
                         ExamTypeId = schedule.ExamTypeId,
                         SubjectOfferingId = dto.SubjectOfferingId,

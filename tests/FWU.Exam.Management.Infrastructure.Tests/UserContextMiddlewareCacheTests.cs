@@ -41,12 +41,15 @@ public class UserContextMiddlewareCacheTests
         ctx.SaveChanges();
     }
 
-    private static ServiceProvider BuildProvider(SqliteConnection connection)
+    private static ServiceProvider BuildProvider(SqliteConnection connection, TestClock? clock = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
-        services.AddMemoryCache();
+        services.AddMemoryCache(o =>
+        {
+            if (clock != null) o.Clock = new TestCacheClock(clock);
+        });
         services.AddScoped<IUserContext>(_ => new TestUserContext());
         services.AddScoped<ITenantContext>(_ => TestTenantContext.Standard());
         services.AddIdentityCore<AppUser>(_ => { })
@@ -110,6 +113,51 @@ public class UserContextMiddlewareCacheTests
             var userContext = scope.ServiceProvider.GetRequiredService<IUserContext>();
             Assert.Equal([1], userContext.FacultyCollegeIds);
         }
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ReloadsAfterTwoMinutes_EvenWhileTheUserKeepsWorking()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:;Foreign Keys=False");
+        connection.Open();
+        var contextOptions = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        using (var setup = new AppDbContext(contextOptions))
+        {
+            setup.Database.EnsureCreated();
+            Seed(setup);
+        }
+
+        var clock = new TestClock(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+        using var provider = BuildProvider(connection, clock);
+        var middleware = new UserContextMiddleware(_ => Task.CompletedTask);
+
+        Assert.Equal(["SuperAdmin"], await RolesSeenAsync(provider, middleware));
+
+        // The role is taken away behind the cache.
+        using (var setup = new AppDbContext(contextOptions))
+        {
+            setup.UserRoles.RemoveRange(setup.UserRoles);
+            await setup.SaveChangesAsync();
+        }
+
+        // The user keeps working, a request every 90 seconds. An entry whose life is
+        // extended by each use would never expire, and the role would never go.
+        clock.Advance(TimeSpan.FromSeconds(90));
+        Assert.Equal(["SuperAdmin"], await RolesSeenAsync(provider, middleware));
+        clock.Advance(TimeSpan.FromSeconds(90));
+        Assert.Empty(await RolesSeenAsync(provider, middleware));
+    }
+
+    private static async Task<IReadOnlyList<string>> RolesSeenAsync(ServiceProvider provider, UserContextMiddleware middleware)
+    {
+        using var scope = provider.CreateScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        http.User = Principal();
+        await middleware.InvokeAsync(http);
+        return scope.ServiceProvider.GetRequiredService<IUserContext>().Roles;
     }
 
     [Fact]

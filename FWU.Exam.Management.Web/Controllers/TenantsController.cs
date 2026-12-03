@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FWU.Exam.Management.Web.Controllers;
 
 [RequirePermission("tenants.view")]
-public class TenantsController(AppDbContext context, UserManager<AppUser> userManager, IEmailService emailService, IFileUploadHelper fileUploadHelper) : Controller
+public class TenantsController(AppDbContext context, UserManager<AppUser> userManager, IEmailService emailService, IFileUploadHelper fileUploadHelper, IUserAccessChangeTracker accessChanges) : Controller
 {
     private readonly AppDbContext _context = context;
     private readonly UserManager<AppUser> _userManager = userManager;
@@ -386,6 +386,8 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
 
         if (result.Succeeded)
         {
+            // The reset changed the security stamp: end the user's sign-ins now.
+            await accessChanges.RecordChangeAsync(adminUser.Id);
             TempData["SuccessMessage"] = $"Password reset successfully for '{tenant.Name}' admin user.";
             return RedirectToAction(nameof(Index));
         }

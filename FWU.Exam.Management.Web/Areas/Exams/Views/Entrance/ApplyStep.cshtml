@@ -759,13 +759,13 @@
                     : ($('input[name="ProgramId"]').val() || '-');
                 var html = '<table class="w-full text-sm">';
                 html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Name:</td><td class="py-1 text-gray-800">' +
-                    ($('#FirstName').val() || '') + ' ' + ($('#MiddleName').val() || '') + ' ' + ($('#LastName').val() || '') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Email:</td><td class="py-1 text-gray-800">' + ($('#Email').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Mobile:</td><td class="py-1 text-gray-800">' + ($('#ContactNumber').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Gender:</td><td class="py-1 text-gray-800">' + ($('#GenderId option:selected').text() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Date of Birth (BS):</td><td class="py-1 text-gray-800">' + ($('#DateOfBirthBS').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Father\'s Name:</td><td class="py-1 text-gray-800">' + ($('#FatherName').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Program:</td><td class="py-1 text-gray-800">' + progText + '</td></tr>';
+                    esc($('#FirstName').val() || '') + ' ' + esc($('#MiddleName').val() || '') + ' ' + esc($('#LastName').val() || '') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Email:</td><td class="py-1 text-gray-800">' + esc($('#Email').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Mobile:</td><td class="py-1 text-gray-800">' + esc($('#ContactNumber').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Gender:</td><td class="py-1 text-gray-800">' + esc($('#GenderId option:selected').text() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Date of Birth (BS):</td><td class="py-1 text-gray-800">' + esc($('#DateOfBirthBS').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Father\'s Name:</td><td class="py-1 text-gray-800">' + esc($('#FatherName').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Program:</td><td class="py-1 text-gray-800">' + esc(progText) + '</td></tr>';
                 html += '</table>';
                 $('#reviewSummary').html(html);
             }
@@ -837,7 +837,7 @@
                     ps.empty();
                     ps.append('<option value="">Select Province</option>');
                     $.each(data, function (i, item) {
-                        ps.append('<option value="' + item.id + '">' + item.name + '</option>');
+                        ps.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                     });
                     ps.select2({width:'resolve'});
                     if (callback) callback();
@@ -861,7 +861,7 @@
                         var dd = $("#DistrictId");
                         dd.empty().append('<option value="">Select District</option>');
                         $.each(data, function (i, item) {
-                            dd.append('<option value="' + item.id + '">' + item.name + '</option>');
+                            dd.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                         });
                         dd.select2({width:'resolve'});
                         if (callback) callback();
@@ -884,7 +884,7 @@
                         var ll = $("#LocalLevelId");
                         ll.empty().append('<option value="">Select Local Level</option>');
                         $.each(data, function (i, item) {
-                            ll.append('<option value="' + item.id + '">' + item.name + '</option>');
+                            ll.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                         });
                         ll.select2({width:'resolve'});
                         if (callback) callback();

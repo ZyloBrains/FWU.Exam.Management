@@ -1,4 +1,5 @@
 @model FWU.Exam.Management.Domain.Entities.Notice
+@inject Ganss.Xss.IHtmlSanitizer Sanitizer
 @inject UserManager<AppUser> UserManager
 @inject IPermissionService PermissionService
 
@@ -43,7 +44,7 @@
             <div>
                 <p class="text-xs sm:text-sm font-medium text-gray-600">Content</p>
                 <div class="mt-1 p-4 bg-gray-50 rounded-lg border border-gray-200 prose prose-sm max-w-none">
-                    @Html.Raw(Model.NoticeContent)
+                    @Html.Raw(Sanitizer.Sanitize(Model.NoticeContent ?? string.Empty))
                 </div>
             </div>
         </div>

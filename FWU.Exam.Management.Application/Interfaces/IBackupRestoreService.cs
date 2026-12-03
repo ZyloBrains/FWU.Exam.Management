@@ -7,6 +7,12 @@ public interface IBackupRestoreService
     Task<string> RestoreDatabaseAsync(string backupFileName);
     Task<string> GetDatabaseNameAsync();
     string GetBackupDirectory();
+
+    /// <summary>
+    /// The full path of a backup file, or an <see cref="InvalidOperationException"/> when
+    /// the name is anything other than a plain ".bak" file name inside the backup folder.
+    /// </summary>
+    string ResolveBackupFile(string? fileName);
 }
 
 public class BackupInfo

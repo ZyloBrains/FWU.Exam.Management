@@ -1,9 +1,11 @@
 using FWU.Exam.Management.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Web.Controllers;
 
+[Authorize]
 public class TenantSelectController : Controller
 {
     private readonly AppDbContext _context;

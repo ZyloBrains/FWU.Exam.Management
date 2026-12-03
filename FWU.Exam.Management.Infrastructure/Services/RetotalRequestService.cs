@@ -76,9 +76,15 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
             .ToListAsync();
     }
 
+    // A request the signed-in admin may act on: their own college's or faculty's.
+    // Students have no admin scope, so none of these paths returns them anything.
+    private Task<RetotalRequest?> FindInScopeAsync(int id) =>
+        context.RetotalRequests.ApplyScope(userContext).FirstOrDefaultAsync(r => r.Id == id);
+
     public async Task<RetotalRequest?> GetRetotalRequestByIdAsync(int id)
     {
         return await context.RetotalRequests
+            .ApplyScope(userContext)
             .AsNoTracking()
             .Include(r => r.ExamSubjectResult)
                 .ThenInclude(esr => esr!.SubjectOffering)
@@ -96,7 +102,7 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
 
     public async Task UpdateRetotalRequestAsync(RetotalRequest retotalRequest)
     {
-        var existing = await context.RetotalRequests.FindAsync(retotalRequest.Id);
+        var existing = await FindInScopeAsync(retotalRequest.Id);
         if (existing != null)
         {
             retotalRequest.TenantId = existing.TenantId;
@@ -105,14 +111,15 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
         }
     }
 
-    public async Task DeleteRetotalRequestAsync(int id)
+    public async Task<bool> DeleteRetotalRequestAsync(int id)
     {
-        var retotalRequest = await context.RetotalRequests.FindAsync(id);
-        if (retotalRequest != null)
-        {
-            retotalRequest.IsActive = false;
-            await context.SaveChangesAsync();
-        }
+        var retotalRequest = await FindInScopeAsync(id);
+        if (retotalRequest == null)
+            return false;
+
+        retotalRequest.IsActive = false;
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task<bool> RetotalRequestExistsAsync(int id)
@@ -122,7 +129,7 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
 
     public async Task MarkUnderReviewAsync(int id, string reviewedBy)
     {
-        var request = await context.RetotalRequests.FindAsync(id);
+        var request = await FindInScopeAsync(id);
         if (request != null && request.Status == RetotalStatus.Pending)
         {
             request.Status = RetotalStatus.UnderReview;
@@ -134,7 +141,7 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
 
     public async Task ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy)
     {
-        var request = await context.RetotalRequests.FindAsync(id);
+        var request = await FindInScopeAsync(id);
         if (request != null && request.Status == RetotalStatus.UnderReview)
         {
             request.Status = RetotalStatus.Approved;
@@ -149,7 +156,7 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
 
     public async Task RejectRetotalRequestAsync(int id, string? adminRemarks, string reviewedBy)
     {
-        var request = await context.RetotalRequests.FindAsync(id);
+        var request = await FindInScopeAsync(id);
         if (request != null && (request.Status == RetotalStatus.Pending || request.Status == RetotalStatus.UnderReview))
         {
             request.Status = RetotalStatus.Rejected;
