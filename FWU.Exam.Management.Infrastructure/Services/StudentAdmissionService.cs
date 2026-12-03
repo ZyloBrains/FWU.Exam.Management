@@ -205,9 +205,18 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
         // used to pick an account: any admin can type any address into a registration.
         AppUser? user = null;
         if (!string.IsNullOrWhiteSpace(registration.RegistrationNumber))
+        {
+            // Another registration, in any tenant, with the same number may own the account
+            // of that name. Leave the admission unlinked rather than guess.
+            if (await RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, registration.RegistrationNumber, registration.Id))
+                return null;
+
             user = await userManager.FindByNameAsync(registration.RegistrationNumber);
+        }
         else if (!string.IsNullOrWhiteSpace(registration.Email))
+        {
             user = await userManager.FindByNameAsync(registration.Email);
+        }
 
         if (user == null)
             return null;

@@ -31,6 +31,11 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     /// registration number. Photo and signature live on the AppUser row and are edited
     /// by the exam office from the student registration page.
     /// </summary>
+    // Only Email has its own field on the registration forms; anything else goes to the
+    // form's summary, which shows model-level errors only.
+    private static string FormKeyFor(StudentAccountConflictException ex) =>
+        ex.Field == nameof(StudentRegistration.Email) ? ex.Field : string.Empty;
+
     private async Task<AppUser?> ResolveStudentAppUserAsync(string? registrationNumber)
     {
         if (string.IsNullOrWhiteSpace(registrationNumber)) return null;
@@ -98,7 +103,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("students.create")]
-    public async Task<IActionResult> Create([Bind("LevelId,CollegeId,ProgramId,RegistrationNumber,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId")] StudentRegistration studentRegistration)
+    public async Task<IActionResult> Create([Bind("LevelId,CollegeId,ProgramId,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId")] StudentRegistration studentRegistration)
     {
         var permanentLocalLevelId = Request.Form["LocalLevelId"].ToString();
         var permanentWardNumber = Request.Form["WardNumber"].ToString();
@@ -127,7 +132,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                 // so the form can be corrected and posted again.
                 studentRegistration.Id = 0;
                 studentRegistration.PermanentAddressId = null;
-                ModelState.AddModelError(nameof(StudentRegistration.Email), ex.Message);
+                ModelState.AddModelError(FormKeyFor(ex), ex.Message);
             }
         }
 
@@ -176,7 +181,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,CollegeId,ProgramId,RegistrationNumber,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,IsActive,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId,PermanentAddressId,StudentAdmissionId")] StudentRegistration studentRegistration, IFormFile? photo = null, IFormFile? signature = null)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,CollegeId,ProgramId,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,IsActive,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId,PermanentAddressId,StudentAdmissionId")] StudentRegistration studentRegistration, IFormFile? photo = null, IFormFile? signature = null)
     {
         if (id != studentRegistration.Id) return NotFound();
 
@@ -239,7 +244,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
             }
             catch (StudentAccountConflictException ex)
             {
-                ModelState.AddModelError(nameof(StudentRegistration.Email), ex.Message);
+                ModelState.AddModelError(FormKeyFor(ex), ex.Message);
             }
             catch (DbUpdateConcurrencyException)
             {

@@ -31,12 +31,9 @@ Item ids are the audit's: C for critical, H for high. Three documents are not au
 | 21 | H7 | [SMS and email can only be sent to the GumpNow gateway](H7-messaging-gateway.md) |
 | 22 | H6 | [Credentials no longer reach the audit log](H6-audit-log-secrets.md) |
 | 23 | H3 | [Sessions end or refresh when an account changes](H3-session-revocation.md) |
+| 25 | C2 follow-up | [Registration numbers are unique across the system and never reach someone else's account](C2-registration-number-binding.md) |
 
-The commits are in the order the work was done, which is why C7 comes before C5. The main part of H15 (the voucher lookup now filters in SQL) is in the C6 commit.
-
-## Read this first: an open hole in C2
-
-C2 stops a registration from taking over an account through a typed email. A narrower route is still open: the registration number can be posted by hand or imported, and login accounts are not limited to a tenant. From reading the code, a user who can create or import student registrations can bind a student account from another tenant and then take it over through email confirmation and password reset. Details and the fix are in the C2 document, under "Left open". It should be closed before launch.
+The commits are in the order the work was done, which is why C7 comes before C5. The main part of H15 (the voucher lookup now filters in SQL) is in the C6 commit. Commit 24 is the index and the remaining-work list. Commit 25 closes a route left open by C2: a registration number posted by hand or imported could bind another student's account. It also makes registration numbers unique across the whole system.
 
 ## Deploying the branch
 
@@ -48,6 +45,7 @@ C2 stops a registration from taking over an account through a typed email. A nar
 - Check the production role permissions that now decide access: `students.create`, `students.edit` and `students.delete` (C2), and `retotaling.reject`, which now controls deleting re-total requests (H9).
 - Check the payment type names that students see (C3), and that at least one student category is active (CONV).
 - Run `FWU.Exam.Management.Infrastructure/Data/Migrations/20261202122204_AddSettlementKeyStudentLinkAndResultIndexes.sql`, in a quiet window. The new code fails without it.
+- Then run `FWU.Exam.Management.Infrastructure/Data/Migrations/20261203022724_MakeRegistrationNumberUniqueAcrossTenants.sql` (C2 follow-up). It stops with error 51001 if a registration number is used by two registrations; the C2 follow-up document has the query that lists them.
 
 **With the deploy**
 

@@ -403,8 +403,11 @@ public class PaymentReconciliationService(
                     return admission.AppUserId;
             }
 
-            // Try by registration number == user name.
-            if (!string.IsNullOrWhiteSpace(studentReg?.RegistrationNumber))
+            // Try by registration number == user name, unless another registration in any
+            // tenant carries the same number: the account of that name may belong to the
+            // other registration's student.
+            if (!string.IsNullOrWhiteSpace(studentReg?.RegistrationNumber)
+                && !await RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, studentReg.RegistrationNumber, studentReg.Id))
             {
                 var byRegNumber = await userManager.FindByNameAsync(studentReg.RegistrationNumber);
                 if (byRegNumber != null) return byRegNumber.Id;

@@ -3916,15 +3916,17 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.HasIndex("ProgramId");
 
+                    b.HasIndex("RegistrationNumber")
+                        .IsUnique()
+                        .HasFilter("[RegistrationNumber] IS NOT NULL");
+
                     b.HasIndex("StudentAdmissionId")
                         .IsUnique()
                         .HasFilter("[StudentAdmissionId] IS NOT NULL");
 
                     b.HasIndex("StudentCategoryId");
 
-                    b.HasIndex("TenantId", "RegistrationNumber")
-                        .IsUnique()
-                        .HasFilter("[RegistrationNumber] IS NOT NULL");
+                    b.HasIndex("TenantId");
 
                     b.ToTable("StudentRegistrations");
                 });

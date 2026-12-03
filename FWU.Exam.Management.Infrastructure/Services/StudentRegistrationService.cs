@@ -9,6 +9,7 @@ using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Exceptions;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Domain.Validation;
 using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
@@ -89,6 +90,21 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
 
     public async Task<int> CreateStudentRegistrationAsync(StudentRegistration studentRegistration, string? permanentLocalLevelId, string? permanentWardNumber, string? permanentToleStreet, string? permanentHouseNumber)
     {
+        // Only the Excel import supplies a number; the form leaves it to the generator.
+        studentRegistration.RegistrationNumber = string.IsNullOrWhiteSpace(studentRegistration.RegistrationNumber)
+            ? null
+            : studentRegistration.RegistrationNumber.Trim();
+        if (studentRegistration.RegistrationNumber != null && !RegistrationNumberRules.IsWellFormed(studentRegistration.RegistrationNumber))
+            throw new StudentAccountConflictException(
+                $"Registration number \"{studentRegistration.RegistrationNumber}\" is not valid. Use only letters, digits, '-', '.' and '_' (at most {RegistrationNumberRules.MaxLength} characters), or leave it blank so one is generated.",
+                nameof(StudentRegistration.RegistrationNumber));
+
+        // Registration numbers are unique across the whole system.
+        if (await RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, studentRegistration.RegistrationNumber, studentRegistration.Id))
+            throw new StudentAccountConflictException(
+                $"Registration number {studentRegistration.RegistrationNumber} is already used by another student's registration. Leave it blank so one is generated.",
+                nameof(StudentRegistration.RegistrationNumber));
+
         using var transaction = await context.Database.BeginTransactionAsync();
 
         try
@@ -119,7 +135,7 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
             // email link is switched off for both calls.
             var registrationNumber = await GenerateRegistrationNumberCoreAsync(studentRegistration.Id, allowLegacyEmailLink: false);
 
-            await EnsureStudentAppUserAsync(studentRegistration, previousEmail: null);
+            await EnsureStudentAppUserAsync(studentRegistration, previousEmail: null, isNewRegistration: true);
 
             await transaction.CommitAsync();
 
@@ -187,7 +203,7 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
             context.StudentRegistrations.Update(studentRegistration);
             await context.SaveChangesAsync();
 
-            await EnsureStudentAppUserAsync(studentRegistration, existingRegistration.Email);
+            await EnsureStudentAppUserAsync(studentRegistration, existingRegistration.Email, isNewRegistration: false);
 
             await transaction.CommitAsync();
         }
@@ -268,10 +284,27 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
             .Where(s => s.AcademicYearId == student.AcademicYearId && s.StudentRegistrationIndex != null)
             .MaxAsync(s => (int?)s.StudentRegistrationIndex) ?? 0;
 
+        // The index above counts this tenant's registrations only, and the parts of the
+        // number are not unique to a tenant, so the first candidate can already be in use
+        // elsewhere. A registration number is unique across the whole system and names the
+        // student's login account: skip any candidate another registration carries or an
+        // existing account (for example one left by a deleted registration) is named after.
+        const int maxAttempts = 1000;
         var newIndex = maxIndex + 1;
-        student.StudentRegistrationIndex = newIndex;
+        string candidate;
+        for (var attempt = 0; ; attempt++, newIndex++)
+        {
+            if (attempt == maxAttempts)
+                throw new InvalidOperationException($"Could not find a free registration number for student registration {student.Id}.");
 
-        student.RegistrationNumber = $"{student.Faculty?.ShortName ?? "00"}-{student.AcademicYear?.AcademicYearCode ?? "0"}-{student.LevelId}-{student.ProgramId}-{newIndex:D4}";
+            candidate = $"{student.Faculty?.ShortName ?? "00"}-{student.AcademicYear?.AcademicYearCode ?? "0"}-{student.LevelId}-{student.ProgramId}-{newIndex:D4}";
+            if (!await RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, candidate, student.Id)
+                && await userManager.FindByNameAsync(candidate) == null)
+                break;
+        }
+
+        student.StudentRegistrationIndex = newIndex;
+        student.RegistrationNumber = candidate;
 
         student.IsRegistrationNumberGenerated = true;
         await context.SaveChangesAsync();
@@ -301,6 +334,14 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
         if (user == null || string.Equals(user.UserName, student.RegistrationNumber, StringComparison.OrdinalIgnoreCase))
             return;
 
+        if (await NumberIsHeldByAnotherRegistrationAsync(student))
+        {
+            logger.LogWarning(
+                "Skipped UserName sync for student {Id}: registration number {RegistrationNumber} is also carried by another registration.",
+                student.Id, student.RegistrationNumber);
+            return;
+        }
+
         user.UserName = student.RegistrationNumber;
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
@@ -310,28 +351,43 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
         }
     }
 
+    private Task<bool> NumberIsHeldByAnotherRegistrationAsync(StudentRegistration registration) =>
+        RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, registration.RegistrationNumber, registration.Id);
+
+    private StudentAccountConflictException SharedNumberConflict(StudentRegistration registration)
+    {
+        logger.LogWarning(
+            "Student registration {RegistrationId} carries registration number {RegistrationNumber}, which another registration also holds; refusing to bind an account.",
+            registration.Id, registration.RegistrationNumber);
+        return new StudentAccountConflictException(
+            $"Registration number {registration.RegistrationNumber} already belongs to another student's registration, so this registration cannot be linked to a login account. "
+            + "In an import, leave the registration number blank so one is generated. For a registration that already has this number, a system administrator must resolve the duplicate.");
+    }
+
     /// <summary>
-    /// Finds the login account that already belongs to this registration. An account is
-    /// only ever matched through a link the person saving the form cannot type in:
+    /// Finds the login account that already belongs to an existing registration. An account
+    /// is only ever matched through:
     /// <list type="number">
-    /// <item>its UserName is the registration number;</item>
-    /// <item>it is the AppUserId on the registration's admission;</item>
+    /// <item>the AppUserId on the registration's admission, which administrators set;</item>
+    /// <item>its UserName is the registration number, and no other registration in any
+    /// tenant carries that number;</item>
     /// <item>(legacy) its UserName is the email this registration already had on file,
     /// from before registration numbers became the login id.</item>
     /// </list>
     /// The email typed on the form is never used to find an account: doing so let anyone
-    /// who can save a registration take over whichever account owned that email.
-    /// Throws <see cref="StudentAccountConflictException"/> when the linked account holds
-    /// any role other than Student.
+    /// who can save a registration take over whichever account owned that email. A number
+    /// that another registration also carries is refused rather than matched, because the
+    /// account of that name may be the other student's. A registration that has just been
+    /// created never adopts an existing account at all; see
+    /// <see cref="EnsureStudentAppUserAsync"/>.
+    /// Throws <see cref="StudentAccountConflictException"/> for a shared number, and when
+    /// the linked account holds any role other than Student.
     /// </summary>
     private async Task<AppUser?> FindLinkedStudentUserAsync(StudentRegistration registration, string? legacyEmail)
     {
         AppUser? user = null;
 
-        if (!string.IsNullOrWhiteSpace(registration.RegistrationNumber))
-            user = await userManager.FindByNameAsync(registration.RegistrationNumber);
-
-        if (user == null && registration.StudentAdmissionId != null)
+        if (registration.StudentAdmissionId != null)
         {
             var appUserId = await context.StudentAdmissions
                 .AsNoTracking()
@@ -340,6 +396,14 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
                 .FirstOrDefaultAsync();
             if (!string.IsNullOrWhiteSpace(appUserId))
                 user = await userManager.FindByIdAsync(appUserId);
+        }
+
+        if (user == null && !string.IsNullOrWhiteSpace(registration.RegistrationNumber))
+        {
+            if (await NumberIsHeldByAnotherRegistrationAsync(registration))
+                throw SharedNumberConflict(registration);
+
+            user = await userManager.FindByNameAsync(registration.RegistrationNumber);
         }
 
         if (user == null && !string.IsNullOrWhiteSpace(legacyEmail))
@@ -376,7 +440,8 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
 
         if (takenByAnother)
             throw new StudentAccountConflictException(
-                "This email address already belongs to another account. Enter a different email for the student.");
+                "This email address already belongs to another account. Enter a different email for the student.",
+                nameof(StudentRegistration.Email));
     }
 
     public async Task<bool> StudentRegistrationExistsAsync(int id)
@@ -623,9 +688,11 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
     /// <summary>
     /// Creates the student's login account, or syncs the one already linked to this
     /// registration. <paramref name="previousEmail"/> is the email the registration had
-    /// on file before this save (null for a new registration).
+    /// on file before this save. For a registration that has just been created
+    /// (<paramref name="isNewRegistration"/>) no account is ever adopted: whatever account
+    /// already carries its login name belongs to someone else.
     /// </summary>
-    private async Task<bool> EnsureStudentAppUserAsync(StudentRegistration studentRegistration, string? previousEmail)
+    private async Task<bool> EnsureStudentAppUserAsync(StudentRegistration studentRegistration, string? previousEmail, bool isNewRegistration)
     {
         // The registration number is the primary login identifier for students.
         var loginId = studentRegistration.RegistrationNumber;
@@ -635,7 +702,29 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
         if (string.IsNullOrWhiteSpace(loginId))
             return false;
 
-        var user = await FindLinkedStudentUserAsync(studentRegistration, previousEmail);
+        AppUser? user = null;
+        if (isNewRegistration)
+        {
+            // A posted or imported registration number, or an email used as a login name,
+            // must not reach an existing account: that is how another student's account
+            // could be taken over. The number must also be this registration's alone, or
+            // the new account would take the login name of the other student.
+            if (await NumberIsHeldByAnotherRegistrationAsync(studentRegistration))
+                throw SharedNumberConflict(studentRegistration);
+
+            if (await userManager.FindByNameAsync(loginId) != null)
+            {
+                logger.LogWarning(
+                    "New student registration {RegistrationId} has login name {LoginId}, which an existing account already uses; refusing to adopt it.",
+                    studentRegistration.Id, loginId);
+                throw new StudentAccountConflictException(
+                    $"A login account named {loginId} already exists and is not linked to this registration. Check the registration number; in an import, leave it blank so one is generated.");
+            }
+        }
+        else
+        {
+            user = await FindLinkedStudentUserAsync(studentRegistration, previousEmail);
+        }
 
         // A new account must not be created with, and an existing one must not be
         // switched to, an email another account already owns. An unchanged email is
@@ -705,12 +794,22 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
                 needsUpdate = true;
             }
 
-            // Username is the registration number for students.
+            // Username is the registration number for students, unless another registration
+            // also carries that number: then the name may be the other student's.
             if (!string.IsNullOrWhiteSpace(studentRegistration.RegistrationNumber) &&
                 !string.Equals(user.UserName, studentRegistration.RegistrationNumber, StringComparison.OrdinalIgnoreCase))
             {
-                user.UserName = studentRegistration.RegistrationNumber;
-                needsUpdate = true;
+                if (await NumberIsHeldByAnotherRegistrationAsync(studentRegistration))
+                {
+                    logger.LogWarning(
+                        "Kept login name {UserName} for student registration {RegistrationId}: registration number {RegistrationNumber} is also carried by another registration.",
+                        user.UserName, studentRegistration.Id, studentRegistration.RegistrationNumber);
+                }
+                else
+                {
+                    user.UserName = studentRegistration.RegistrationNumber;
+                    needsUpdate = true;
+                }
             }
 
             if (user.FullName != studentRegistration.FirstName.GetFullName(studentRegistration.MiddleName, studentRegistration.LastName))

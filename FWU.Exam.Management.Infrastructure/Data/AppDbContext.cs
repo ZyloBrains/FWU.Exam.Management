@@ -1156,8 +1156,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<SemesterEnrollment>()
             .HasIndex(se => new { se.StudentAdmissionId, se.EnrollmentStatus });
 
+        // A registration number is unique across the whole system, not only within a
+        // tenant: it is the student's login name, and login accounts belong to no tenant.
         builder.Entity<StudentRegistration>()
-            .HasIndex(sr => new { sr.TenantId, sr.RegistrationNumber })
+            .HasIndex(sr => sr.RegistrationNumber)
             .IsUnique()
             .HasFilter("[RegistrationNumber] IS NOT NULL");
 
