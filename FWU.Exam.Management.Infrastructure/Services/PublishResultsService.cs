@@ -15,6 +15,13 @@ public class PublishResultsService(
     AppDbContext context,
     IGradeCalculationService gradeCalculationService) : IPublishResultsService
 {
+    /// <summary>
+    /// Every result this service publishes carries this master id. Results that reached the
+    /// database another way, such as an import from the old system, carry their master's id
+    /// or none.
+    /// </summary>
+    private const int PublishedHereMasterId = 0;
+
     public async Task<PublishResultsPreviewDto?> GetPreviewAsync(int examScheduleId, int collegeId)
     {
         var schedule = await context.ExamSchedules
@@ -33,6 +40,17 @@ public class PublishResultsService(
             .FirstOrDefaultAsync(c => c.Id == collegeId);
 
         var registrations = await LoadRegistrationsWithResults(examScheduleId, collegeId);
+        var notClearedCount = await context.ExamRegistrations
+            .AsNoTracking()
+            .CountAsync(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId && r.IsActive)
+            - registrations.Count;
+
+        // Publishing deletes every result of the schedule and college before it writes new
+        // ones, so it must not run over results this service did not write.
+        var notPublishedHereCount = await context.ResultRecords
+            .AsNoTracking()
+            .CountAsync(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId
+                          && (r.ResultRecordMasterId == null || r.ResultRecordMasterId != PublishedHereMasterId));
 
         var gradingScheme = gradeCalculationService.ResolveSchemeForProgram(
             schedule.ProgramId,
@@ -68,13 +86,28 @@ public class PublishResultsService(
             .Distinct()
             .ToList();
 
-        var regNumberMap = admissionIds.Count > 0
+        var regNumberByAdmission = admissionIds.Count > 0
             ? await context.StudentRegistrations
                 .AsNoTracking()
                 .Where(sr => sr.StudentAdmissionId != null && admissionIds.Contains(sr.StudentAdmissionId.Value))
                 .Select(sr => new { sr.StudentAdmissionId, sr.RegistrationNumber })
                 .GroupBy(x => x.StudentAdmissionId!.Value)
                 .ToDictionaryAsync(g => g.Key, g => g.First().RegistrationNumber ?? "")
+            : new Dictionary<int, string>();
+
+        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
+        var studentRegistrationIds = registrations
+            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        var regNumberByStudentRegistration = studentRegistrationIds.Count > 0
+            ? await context.StudentRegistrations
+                .AsNoTracking()
+                .Where(sr => studentRegistrationIds.Contains(sr.Id))
+                .Select(sr => new { sr.Id, sr.RegistrationNumber })
+                .ToDictionaryAsync(x => x.Id, x => x.RegistrationNumber ?? "")
             : new Dictionary<int, string>();
 
         var fallbackUserIds = registrations
@@ -170,7 +203,7 @@ public class PublishResultsService(
                 ExamRegistrationId = reg.Id,
                 StudentName = studentName,
                 SymbolNumber = reg.SymbolNumber,
-                RegistrationNumber = GetRegistrationNumber(reg, regNumberMap),
+                RegistrationNumber = GetRegistrationNumber(reg, regNumberByStudentRegistration, regNumberByAdmission),
                 DateOfBirthBs = dob,
                 Sex = sex,
                 Subjects = subjectDtos,
@@ -192,6 +225,8 @@ public class PublishResultsService(
             AcademicYearName = schedule.SemesterInstance?.AcademicYear?.AcademicYearName,
             Students = students,
             TotalStudents = students.Count,
+            NotClearedCount = notClearedCount,
+            NotPublishedHereCount = notPublishedHereCount,
             SubjectsCount = subjectOfferings.Count
         };
     }
@@ -201,6 +236,15 @@ public class PublishResultsService(
         var preview = await GetPreviewAsync(examScheduleId, collegeId);
         if (preview == null)
             return new PublishResultsResultDto { Success = false, Message = "Exam schedule or college not found." };
+
+        if (preview.NotPublishedHereCount > 0)
+            return new PublishResultsResultDto
+            {
+                Success = false,
+                Message = $"Not published: {preview.ExamScheduleName} - {preview.CollegeName} already has " +
+                          $"{preview.NotPublishedHereCount} result(s) that were not published in this system, " +
+                          "such as results imported from the old system. Publishing would delete them, so nothing was changed."
+            };
 
         if (preview.Students.Count == 0)
             return new PublishResultsResultDto { Success = false, Message = "No students found for this schedule and college." };
@@ -275,7 +319,7 @@ public class PublishResultsService(
                 TotalGradePoints = totalGradePoints?.ToString("F2"),
                 Gpa = student.GPA?.ToString("F2"),
                 Result = student.Result,
-                ResultRecordMasterId = 0,
+                ResultRecordMasterId = PublishedHereMasterId,
                 ExamScheduleId = examScheduleId,
                 CreatedDate = DateTime.UtcNow
             };
@@ -307,6 +351,9 @@ public class PublishResultsService(
                 .ThenInclude(se => se!.StudentAdmission)
             .Include(r => r.ApplicationVoucher)
             .Where(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId && r.IsActive)
+            // Only a cleared form is published. Pending, withheld and rejected forms are
+            // left out, and publishing again removes any result published for them before.
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .ToListAsync();
     }
 
@@ -345,10 +392,29 @@ public class PublishResultsService(
         return null;
     }
 
-    private static string? GetRegistrationNumber(Domain.Entities.Exams.ExamRegistration reg, IReadOnlyDictionary<int, string> regNumberMap)
+    /// <summary>
+    /// The registration number a result is stored under. The Marksheet and re-total requests
+    /// find a student's results by the number of the student's own registration, so it comes
+    /// from the registration the form names, else the one its voucher names; a form the
+    /// student applied for online names both. Only a form that names neither falls back to
+    /// the registration reached through its semester enrolment, which an online form has
+    /// only when the student has an admission and an active enrolment for that semester.
+    /// </summary>
+    private static string? GetRegistrationNumber(
+        Domain.Entities.Exams.ExamRegistration reg,
+        IReadOnlyDictionary<int, string> regNumberByStudentRegistration,
+        IReadOnlyDictionary<int, string> regNumberByAdmission)
     {
+        foreach (var studentRegistrationId in new[] { reg.StudentRegistrationId, reg.ApplicationVoucher?.StudentRegistrationId })
+        {
+            if (studentRegistrationId.HasValue
+                && regNumberByStudentRegistration.TryGetValue(studentRegistrationId.Value, out var own)
+                && !string.IsNullOrEmpty(own))
+                return own;
+        }
+
         var admissionId = reg.SemesterEnrollment?.StudentAdmissionId;
-        if (admissionId.HasValue && regNumberMap.TryGetValue(admissionId.Value, out var regNum)
+        if (admissionId.HasValue && regNumberByAdmission.TryGetValue(admissionId.Value, out var regNum)
             && !string.IsNullOrEmpty(regNum))
             return regNum;
 

@@ -364,11 +364,11 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             .FirstOrDefaultAsync(er => er.Id == examRegistrationId)
             ?? throw new InvalidOperationException("Exam registration not found.");
 
-        if (registration.Status < Domain.Enums.RegistrationStatus.CollegeVerified)
+        if (!Domain.Constants.RegistrationStatusRules.IsCleared(registration.Status))
         {
             throw new InvalidOperationException(
-                "Cannot generate admit card: the exam registration has not been approved by the college. " +
-                "Please approve the student form first.");
+                "Cannot generate admit card: the exam registration has not been approved by the college, " +
+                "or it is withheld or rejected.");
         }
 
         if (string.IsNullOrEmpty(registration.SymbolNumber))
@@ -419,7 +419,8 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
     public async Task<List<AdmitCard>> GenerateBulkAdmitCardsAsync(int examScheduleId)
     {
         var registrations = await context.ExamRegistrations
-            .Where(er => er.ExamScheduleId == examScheduleId && er.IsActive && er.Status >= Domain.Enums.RegistrationStatus.CollegeVerified)
+            .Where(er => er.ExamScheduleId == examScheduleId && er.IsActive)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .ApplyScope(userContext)
             .Include(er => er.College)
             .ToListAsync();

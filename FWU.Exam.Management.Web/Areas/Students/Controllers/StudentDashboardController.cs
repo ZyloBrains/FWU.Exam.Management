@@ -14,8 +14,10 @@ using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using FWU.Exam.Management.Infrastructure.Services;
 using FWU.Exam.Management.Web.Authorization;
+using FWU.Exam.Management.Web.Helpers;
 using FWU.Exam.Management.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -39,7 +41,8 @@ public class StudentDashboardController(
     FWU.Exam.Management.Web.Helpers.IFileUploadHelper fileUploadHelper,
     AppDbContext context,
     IAuditLogWriter auditLogWriter,
-    IGradeCalculationService gradeCalculationService)
+    IGradeCalculationService gradeCalculationService,
+    IWebHostEnvironment environment)
     : Controller
 {
     // Canonical student-facing messages for a payment confirmed at the gateway
@@ -405,7 +408,9 @@ public class StudentDashboardController(
         admitCard.DownloadedDate = DateTime.UtcNow;
         await admitCardService.UpdateAdmitCardAsync(admitCard);
 
-        return View("~/Areas/Exams/Views/AdmitCards/PrintAdmitCard.cshtml", admitCard);
+        // A PDF file, downloaded in one click, instead of a page that opens the print dialog.
+        var pdf = AdmitCardPdfExporter.BuildPdf(admitCard, environment.WebRootPath);
+        return File(pdf, "application/pdf", AdmitCardPdfExporter.FileName(admitCard));
     }
 
     public async Task<IActionResult> PaymentHistory()
@@ -2339,90 +2344,23 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration?.RegistrationNumber == null)
         {
-            return View(new List<MarksheetViewModel>());
+            return View("Marksheet", new List<MarksheetViewModel>());
         }
 
         var resultRecords = await dashboardService.GetResultRecordsAsync(registration.RegistrationNumber);
         var examRegistrations = await dashboardService.GetStudentExamRegistrationsAsync(user.Id);
         var gradePointMap = await GetGradePointMapAsync(registration.ProgramId);
 
-        var marksheets = new List<MarksheetViewModel>();
-
-        foreach (var rr in resultRecords)
-        {
-            var scheduleId = rr.ExamScheduleId;
-            if (scheduleId == null) continue;
-
-            if (examScheduleId.HasValue && scheduleId.Value != examScheduleId.Value) continue;
-
-            var subjects = GetMarksheetSubjects(examRegistrations, scheduleId.Value, gradePointMap);
-
-            marksheets.Add(new MarksheetViewModel
-            {
-                RegistrationNumber = rr.RegistrationNumber,
-                StudentName = rr.StudentName,
-                Program = rr.Program?.ProgramName,
-                Faculty = rr.Program?.Faculty?.Name,
-                ExamSchedule = rr.ExamSchedule?.ExamScheduleName,
-                Semester = rr.ExamSchedule?.SemesterInstance?.Semester?.Name,
-                Level = rr.ExamSchedule?.Level?.LevelName,
-                ExamType = rr.ExamType?.Name,
-                AcademicYear = rr.AcademicYear?.AcademicYearName,
-                College = registration.College?.Name,
-                TotalGpa = rr.Gpa,
-                Result = rr.Result,
-                TheoryGrade = rr.TheoryObtainedGrade,
-                PracticalGrade = rr.PracticalObtainedGrade,
-                SymbolNumber = rr.SymbolNumber,
-                ExamScheduleId = scheduleId.Value,
-                Subjects = subjects
-            });
-        }
-
-        foreach (var er in examRegistrations)
-        {
-            if (examScheduleId.HasValue && er.ExamScheduleId != examScheduleId.Value) continue;
-
-            if (!marksheets.Any(m => m.ExamScheduleId == er.ExamScheduleId))
-            {
-                var subjects = GetMarksheetSubjects(examRegistrations, er.ExamScheduleId, gradePointMap);
-                var computedResult = !subjects.Any() ? "Pending"
-                    : subjects.Any(s => s.Status == "Fail") ? "Fail"
-                    : subjects.All(s => s.Status == "Pass") ? "Pass"
-                    : "Pending";
-                var totalCredits = subjects.Sum(s => s.CreditHours ?? 0f);
-                var totalGradePoints = subjects.Sum(s => s.GradePoint ?? 0m);
-                var gpa = totalCredits > 0 ? (totalGradePoints / (decimal)totalCredits) : (decimal?)null;
-                marksheets.Add(new MarksheetViewModel
-                {
-                    RegistrationNumber = registration.RegistrationNumber,
-                    StudentName = registration.FirstName.GetFullName(registration.MiddleName, registration.LastName),
-                    Program = er.ExamSchedule?.Program?.ProgramName,
-                    Faculty = er.ExamSchedule?.Program?.Faculty?.Name,
-                    AcademicYear = er.ExamSchedule?.SemesterInstance?.AcademicYear?.AcademicYearName,
-                    College = registration.College?.Name,
-                    ExamSchedule = er.ExamSchedule?.ExamScheduleName,
-                    Semester = er.ExamSchedule?.SemesterInstance?.Semester?.Name,
-                    Level = er.ExamSchedule?.Level?.LevelName,
-                    ExamType = er.ExamSchedule?.ExamType?.Name,
-                    ExamScheduleId = er.ExamScheduleId,
-                    SymbolNumber = MarksheetSymbolNumber(er),
-                    Result = computedResult,
-                    TotalGpa = gpa?.ToString("0.00"),
-                    Subjects = subjects
-                });
-            }
-        }
-
-        var sorted = marksheets.OrderByDescending(m => m.ExamScheduleId).ToList();
+        // Marks and grades appear only for published results; see StudentMarksheets.
+        var marksheets = StudentMarksheets
+            .Build(registration, resultRecords, examRegistrations, gradePointMap, examScheduleId)
+            .OrderByDescending(m => m.ExamScheduleId)
+            .ToList();
 
         ViewBag.StudentRegistration = registration;
 
-        return View("Marksheet", sorted);
+        return View("Marksheet", marksheets);
     }
-
-    private static string? MarksheetSymbolNumber(ExamRegistration? er)
-        => !string.IsNullOrEmpty(er?.ExamRollNumber) ? er.ExamRollNumber : er?.SymbolNumber;
 
     [RequirePermission(Permissions.StudentPortalMarksheet)]
     public async Task<IActionResult> Marksheet()
@@ -2442,77 +2380,9 @@ public class StudentDashboardController(
         var allExamRegistrations = await dashboardService.GetStudentExamRegistrationsAsync(user.Id);
         var gradePointMap = await GetGradePointMapAsync(registration.ProgramId);
 
-        var allMarksheets = new List<MarksheetViewModel>();
-
-        foreach (var rr in allResultRecords)
-        {
-            var scheduleId = rr.ExamScheduleId;
-            if (scheduleId == null) continue;
-
-            var subjects = GetMarksheetSubjects(allExamRegistrations, scheduleId.Value, gradePointMap);
-
-            allMarksheets.Add(new MarksheetViewModel
-            {
-                RegistrationNumber = rr.RegistrationNumber,
-                StudentName = rr.StudentName,
-                Program = rr.Program?.ProgramName,
-                Faculty = rr.Program?.Faculty?.Name,
-                ExamSchedule = rr.ExamSchedule?.ExamScheduleName,
-                Semester = rr.ExamSchedule?.SemesterInstance?.Semester?.Name,
-                SemesterId = rr.ExamSchedule?.SemesterInstance?.Semester?.Id,
-                SemesterYear = rr.ExamSchedule?.SemesterInstance?.Semester?.Number ?? 0,
-                SemesterNumber = rr.ExamSchedule?.SemesterInstance?.Semester?.Number ?? 0,
-                Level = rr.ExamSchedule?.Level?.LevelName,
-                ExamType = rr.ExamType?.Name,
-                AcademicYear = rr.AcademicYear?.AcademicYearName,
-                College = registration.College?.Name,
-                TotalGpa = rr.Gpa,
-                Result = rr.Result,
-                TheoryGrade = rr.TheoryObtainedGrade,
-                PracticalGrade = rr.PracticalObtainedGrade,
-                SymbolNumber = rr.SymbolNumber,
-                ExamScheduleId = scheduleId.Value,
-                Subjects = subjects
-            });
-        }
-
-        foreach (var er in allExamRegistrations)
-        {
-            if (!allMarksheets.Any(m => m.ExamScheduleId == er.ExamScheduleId))
-            {
-                var subjects = GetMarksheetSubjects(allExamRegistrations, er.ExamScheduleId, gradePointMap);
-                var computedResult = !subjects.Any() ? "Pending"
-                    : subjects.Any(s => s.Status == "Fail") ? "Fail"
-                    : subjects.All(s => s.Status == "Pass") ? "Pass"
-                    : "Pending";
-                var totalCredits = subjects.Sum(s => s.CreditHours ?? 0f);
-                var totalGradePoints = subjects.Sum(s => s.GradePoint ?? 0m);
-                var gpa = totalCredits > 0 ? (totalGradePoints / (decimal)totalCredits) : (decimal?)null;
-                allMarksheets.Add(new MarksheetViewModel
-                {
-                    RegistrationNumber = registration.RegistrationNumber,
-                    StudentName = registration.FirstName.GetFullName(registration.MiddleName, registration.LastName),
-                    Program = er.ExamSchedule?.Program?.ProgramName,
-                    Faculty = er.ExamSchedule?.Program?.Faculty?.Name,
-                    AcademicYear = er.ExamSchedule?.SemesterInstance?.AcademicYear?.AcademicYearName,
-                    College = registration.College?.Name,
-                    ExamSchedule = er.ExamSchedule?.ExamScheduleName,
-                    Semester = er.ExamSchedule?.SemesterInstance?.Semester?.Name,
-                    SemesterId = er.ExamSchedule?.SemesterInstance?.Semester?.Id,
-                    SemesterYear = er.ExamSchedule?.SemesterInstance?.Semester?.Number ?? 0,
-                    SemesterNumber = er.ExamSchedule?.SemesterInstance?.Semester?.Number ?? 0,
-                    Level = er.ExamSchedule?.Level?.LevelName,
-                    ExamType = er.ExamSchedule?.ExamType?.Name,
-                    ExamScheduleId = er.ExamScheduleId,
-                    SymbolNumber = MarksheetSymbolNumber(er),
-                    Result = computedResult,
-                    TotalGpa = gpa?.ToString("0.00"),
-                    Subjects = subjects
-                });
-            }
-        }
-
-        var sorted = allMarksheets
+        // Marks and grades appear only for published results; see StudentMarksheets.
+        var sorted = StudentMarksheets
+            .Build(registration, allResultRecords, allExamRegistrations, gradePointMap)
             .OrderBy(m => m.SemesterYear)
             .ThenBy(m => m.SemesterNumber)
             .ThenBy(m => m.ExamScheduleId)
@@ -2635,70 +2505,6 @@ public class StudentDashboardController(
 
         TempData["SuccessMessage"] = "Retotal request submitted successfully. Please pay the fee to proceed.";
         return RedirectToAction(nameof(RetotalRequests));
-    }
-
-    private static List<MarksheetSubjectViewModel> GetMarksheetSubjects(
-        List<ExamRegistration> examRegistrations,
-        int examScheduleId,
-        IReadOnlyDictionary<string, decimal> gradePointByLetter)
-    {
-        var results = examRegistrations
-            .Where(er => er.ExamScheduleId == examScheduleId)
-            .SelectMany(er => er.ExamSubjectResults ?? Enumerable.Empty<ExamSubjectResult>())
-            .Where(esr => esr.IsActive)
-            .GroupBy(esr => esr.SubjectOfferingId)
-            .Select(g => g.OrderByDescending(esr => esr.Id).First())
-            .ToList();
-
-        if (results.Count == 0) return new();
-
-        return results
-            .Select(esr =>
-            {
-                var gradeLetter = esr.GradeLetter?.Trim().ToUpperInvariant();
-                var isFailed = gradeLetter is "F" or "NG";
-                var isSubmitted = esr.IsSubmitted;
-                var hasGrade = !string.IsNullOrEmpty(gradeLetter);
-
-                var creditHours = esr.SubjectOffering?.SubjectCatalog?.CreditHours;
-                var gradeValue = hasGrade && gradePointByLetter.TryGetValue(gradeLetter!, out var gradeValueRaw)
-                    ? gradeValueRaw
-                    : (decimal?)null;
-                var gradePoint = gradeValue.HasValue
-                    ? (creditHours.HasValue ? gradeValue.Value * creditHours.Value : gradeValue.Value)
-                    : (decimal?)null;
-
-                var theoryLetter = esr.GradeLetterTheory?.Trim().ToUpperInvariant();
-                var practicalLetter = esr.GradeLetterPractical?.Trim().ToUpperInvariant();
-                var theoryGv = !string.IsNullOrEmpty(theoryLetter) && gradePointByLetter.TryGetValue(theoryLetter, out var tv) ? tv : (decimal?)null;
-                var practicalGv = !string.IsNullOrEmpty(practicalLetter) && gradePointByLetter.TryGetValue(practicalLetter, out var pv) ? pv : (decimal?)null;
-
-                return new MarksheetSubjectViewModel
-                {
-                    ExamSubjectResultId = esr.Id,
-                    SubjectName = esr.SubjectOffering?.SubjectCatalog?.SubjectName,
-                    SubjectCode = esr.SubjectOffering?.SubjectCatalog?.SubjectCode,
-                    CreditHours = creditHours,
-                    TheoryMarks = esr.ObtainedMarksTheory,
-                    PracticalMarks = esr.ObtainedMarksPractical,
-                    InternalMarks = esr.ObtainedMarksTheoryInternal,
-                    TotalMarks = esr.ObtainedMarks,
-                    Grade = gradeLetter,
-                    GradeValue = gradeValue,
-                    GradePoint = gradePoint,
-                    TheoryGrade = theoryLetter,
-                    TheoryGradePoint = theoryGv,
-                    PracticalGrade = practicalLetter,
-                    PracticalGradePoint = practicalGv,
-                    IsPassed = hasGrade && !isFailed,
-                    Status = !hasGrade ? "Pending"
-                        : isSubmitted && isFailed ? "Fail"
-                        : isSubmitted && !isFailed ? "Pass"
-                        : "Pending"
-                };
-            })
-            .OrderBy(s => s.SubjectName)
-            .ToList();
     }
 
     private async Task<Dictionary<string, decimal>> GetGradePointMapAsync(int? programId)

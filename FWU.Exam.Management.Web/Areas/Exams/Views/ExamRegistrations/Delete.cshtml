@@ -29,7 +29,7 @@
             <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Schedule</p><p class="text-gray-800 font-medium">@Model.ExamSchedule?.ExamScheduleName</p></div>
             <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">College</p><p class="text-gray-800 font-medium">@Model.College?.Name</p></div>
             <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Roll Number</p><p class="text-gray-800 font-medium">@(Model.ExamRollNumber ?? "-")</p></div>
-            <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</p><p class="text-gray-800 font-medium">@Model.Status</p></div>
+            <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</p><p class="text-gray-800 font-medium">@FWU.Exam.Management.Web.Helpers.RegistrationStatusOptions.Label(Model.Status)</p></div>
             <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Fee</p><p class="text-gray-800 font-medium">@Model.FeeEnclosed?.ToString("N2")</p></div>
             <div><p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Date</p><p class="text-gray-800 font-medium">@Model.RegistrationDate?.ToString("yyyy-MM-dd")</p></div>
         </div>

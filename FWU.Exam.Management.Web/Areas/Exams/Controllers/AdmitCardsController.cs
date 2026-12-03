@@ -57,7 +57,8 @@ public class AdmitCardsController(
         if (examScheduleId.HasValue)
         {
             var registrations = await context.ExamRegistrations
-                .Where(er => er.ExamScheduleId == examScheduleId.Value && er.IsActive && er.Status >= Domain.Enums.RegistrationStatus.CollegeVerified)
+                .Where(er => er.ExamScheduleId == examScheduleId.Value && er.IsActive)
+                .Where(Domain.Constants.RegistrationStatusRules.Cleared)
                 .ApplyScope(userContext)
                 .Include(er => er.College)
                 .ToListAsync();
