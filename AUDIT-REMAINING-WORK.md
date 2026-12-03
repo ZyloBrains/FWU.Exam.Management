@@ -2,7 +2,7 @@
 
 This file goes with `FWU Exam Management — Pre-Launch Engineering Audit.md`. The item numbers (C1, H11, M7 and so on) are the audit's. Each entry here says what is wrong and what to change in one or two lines; the audit section has the full reasoning and sample code. What each finished fix changed, and why, is in `docs/audit-fixes/` (start with its `README.md`).
 
-Last updated: 3 December 2026, branch `fix/pre-launch-audit`.
+Last updated: 3 December 2026, branch `fix/pre-launch-audit` (after the C2 follow-up commit).
 
 Sizes are the audit's: **S** is under two hours, **M** is up to a day, **L** is several days.
 
@@ -43,11 +43,12 @@ Work through the steps in order. Step 1 comes first because a fix protects nobod
 
 Run them in this order. Production has no automatic migration step (H18), so each is applied by hand.
 
-- [ ] **Checks first.** No grading scheme may have two bands with the same minimum, and the two indexes the first script drops must exist (queries in `docs/audit-fixes/MIG-database-migration.md`). Every grading scheme needs a band starting at 0% (query in `C9-grade-bands.md`). Every active SMS and GumpNow email setting must point at `https://message.gumpnow.com` (query in `H7-messaging-gateway.md`). Check the production grants of `students.create/edit/delete` (C2) and `retotaling.reject` (H9), the payment type names students see (C3), and that one student category is active (CONV).
+- [ ] **Checks first.** No grading scheme may have two bands with the same minimum, and the two indexes the first script drops must exist (queries in `docs/audit-fixes/MIG-database-migration.md`). Every grading scheme needs a band starting at 0% (query in `C9-grade-bands.md`). Every active SMS and GumpNow email setting must point at `https://message.gumpnow.com` (query in `H7-messaging-gateway.md`). Check the production grants of `students.create/edit/delete` (C2) and `retotaling.reject` (H9), the payment type names students see (C3), that one student category is active (CONV), and that no registration number is used twice (query in `C2-registration-number-binding.md`).
 
 - [ ] **Before the deploy:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261202122204_AddSettlementKeyStudentLinkAndResultIndexes.sql`. The new code needs its columns. It is safe to run twice.
   - It stops with a clear message if two grade bands in one grading scheme start at the same percentage. Correct the bands under Exams > Grading Schemes, then run it again.
   - It rebuilds an index on `ExamSubjectResults` (about 1 million rows). Run it in a quiet window.
+- [ ] **Before the deploy, after the one above:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261203022724_MakeRegistrationNumberUniqueAcrossTenants.sql` (C2 follow-up). Registration numbers become unique across the system. It stops with error 51001 if a number is used by two registrations; correct them and run it again. Safe to run twice.
 - [ ] **With the deploy:** `Migrations/Prod_AddPaymentReconciliationConfirmPermission.sql`. Until it runs, only a SuperAdmin can use "Confirm Paid" and "Mark Failed".
 - [ ] **After the deploy:** `Migrations/Prod_RedactSecretsInAuditLog.sql`. It masks the password hashes, gateway keys and SMTP passwords that older audit rows hold. Run it in a quiet window, after the new code is live, so that no new secrets are written behind it.
 - [ ] **Any time (optional):** `Migrations/Prod_RevokeBackupRestoreFromFacultyAdmin.sql`. It only hides a menu tile; the application already refuses everyone except SuperAdmin.
@@ -78,8 +79,11 @@ Each of these changes what the code should do. None can be settled by reading th
 
 Small gaps that were left on purpose or found on the way. Each is a short task.
 
-**Most urgent: close before launch (C2)**
-- [ ] A registration number posted by hand on Create or Edit, or read from an Excel import, still decides which login account a registration binds to, and accounts are not limited to a tenant. From reading the code, this lets a user who can create or import registrations bind another tenant's student account, change its email, and take it over through Resend Email Confirmation and Forgot Password. Stop binding `RegistrationNumber`, check imported numbers, and match accounts only within the registration's tenant. Details in `docs/audit-fixes/C2-student-account-binding.md`.
+**C2 follow-up (done)**
+- [x] A registration number posted by hand or imported could bind another student's account. Fixed: registration numbers are unique across the system (code and database), a new registration never takes over an existing account, imported numbers must be well formed, and the forms no longer bind the number. See `docs/audit-fixes/C2-registration-number-binding.md`.
+- [ ] Found by the review of that fix: `PermanentAddressId` is still bound on the registration Edit form, and the service overwrites whichever address row the posted id names (addresses have no tenant). Take the id from the stored registration.
+- [ ] Found by the review of that fix: the legacy email link trusts the email on file. An administrator who sets a registration's email to another student's old login email, then generates a number, can rename that student's account. Also require the account's current email to match.
+- [ ] Deleting a registration leaves its login account active. It can no longer be claimed by a new registration, but nothing disables it.
 
 **Payments (C3, C4)**
 - [ ] Old payment rows have no `GatewaySettlementKey`, so the "credited twice" guard covers new payments only. Decide whether to fill the key for old rows.
