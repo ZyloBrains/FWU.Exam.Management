@@ -39,7 +39,7 @@ The commits are in the order the work was done, which is why C7 comes before C5.
 
 **Before the deploy**
 
-- Run the checks in the MIG document: no grading scheme may have two bands with the same minimum, and the two indexes the script drops must exist in production.
+- Run the checks in the MIG document: no grading scheme may have two bands with the same minimum.
 - Check that every grading scheme has a band starting at 0% (query in the C9 document).
 - Check that every active SMS and GumpNow email setting points at `https://message.gumpnow.com` (query in the H7 document). Otherwise every message fails after the deploy.
 - Check the production role permissions that now decide access: `students.create`, `students.edit` and `students.delete` (C2), and `retotaling.reject`, which now controls deleting re-total requests (H9).

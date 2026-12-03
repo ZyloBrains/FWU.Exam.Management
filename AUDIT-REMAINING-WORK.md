@@ -43,7 +43,7 @@ Work through the steps in order. Step 1 comes first because a fix protects nobod
 
 Run them in this order. Production has no automatic migration step (H18), so each is applied by hand.
 
-- [ ] **Checks first.** No grading scheme may have two bands with the same minimum, and the two indexes the first script drops must exist (queries in `docs/audit-fixes/MIG-database-migration.md`). Every grading scheme needs a band starting at 0% (query in `C9-grade-bands.md`). Every active SMS and GumpNow email setting must point at `https://message.gumpnow.com` (query in `H7-messaging-gateway.md`). Check the production grants of `students.create/edit/delete` (C2) and `retotaling.reject` (H9), the payment type names students see (C3), that one student category is active (CONV), and that no registration number is used twice (query in `C2-registration-number-binding.md`).
+- [ ] **Checks first.** No grading scheme may have two bands with the same minimum (query in `docs/audit-fixes/MIG-database-migration.md`). Every grading scheme needs a band starting at 0% (query in `C9-grade-bands.md`). Every active SMS and GumpNow email setting must point at `https://message.gumpnow.com` (query in `H7-messaging-gateway.md`). Check the production grants of `students.create/edit/delete` (C2) and `retotaling.reject` (H9), the payment type names students see (C3), that one student category is active (CONV), and that no registration number is used twice (query in `C2-registration-number-binding.md`).
 
 - [ ] **Before the deploy:** `FWU.Exam.Management.Infrastructure/Data/Migrations/20261202122204_AddSettlementKeyStudentLinkAndResultIndexes.sql`. The new code needs its columns. It is safe to run twice.
   - It stops with a clear message if two grade bands in one grading scheme start at the same percentage. Correct the bands under Exams > Grading Schemes, then run it again.
@@ -128,6 +128,9 @@ Small gaps that were left on purpose or found on the way. Each is a short task.
 - [ ] H9: the Marksheet page still shows a Retotal link for results that are not published (it now leads to 404), and the re-total list shows Delete to users without `retotaling.reject`.
 - [ ] H3: after a role is deleted, its members' cached permissions can last 10 minutes.
 - [ ] H1 (possible, not checked): the semester enrolment edit form does not post `StudentAdmissionId` or `SemesterInstanceId`, which carry `[Range(1, ...)]`, so saving it may always fail validation. This predates the audit work.
+
+**Production schema (found on 3 December 2026, H18)**
+- [ ] Production is missing most indexes the migrations create on `GradeDefinitions` and `StudentRegistrations`: only the primary keys and `IX_StudentRegistrations_StudentAdmissionId` exist. Missing include the foreign-key indexes, the unique index on `StudentRegistrations.Email` (the code assumes student emails are unique) and the per-tenant registration-number index. Other tables are probably similar. Compare the whole schema with a database built from the migrations (H18) and add what is missing; check for duplicate student emails first.
 
 **Noticed on the way, not in the audit**
 - [ ] `AppUser.ValidFrom` and `ValidTo` are stored and shown, but sign-in never checks them.

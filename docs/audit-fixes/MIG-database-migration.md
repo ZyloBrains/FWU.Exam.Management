@@ -29,6 +29,7 @@ Hand edits to the generated migration:
 
 - **Grade-band guard.** The first statement looks for two rows of `GradeDefinitions` with the same `GradingSchemeId` and `MinPercentage`. If it finds any, it stops with `THROW 51000` and the message "Two grade bands in the same grading scheme start at the same minimum percentage. Correct them under Exams > Grading Schemes, then apply this migration again." A comment in the migration gives the query that lists them.
 - **Back-fill.** Right after the column is added, an `UPDATE` copies the voucher's student into `ExamRegistrations.StudentRegistrationId` (through `ApplicationVoucherId`), only where the key is still empty and only when that student exists in `StudentRegistrations`. It runs inside `EXEC(...)`.
+- **Indexes on existing columns, only when needed.** Production's indexes do not match the migrations (H18): checked on 3 December 2026, production had no `IX_GradeDefinitions_GradingSchemeId` at all. So the two old indexes are dropped only if they exist, and `IX_ResultRecords_RegistrationNumber` is created only if it does not exist yet. A plain `DropIndex` would have stopped the script on production.
 
 The production script is in the format of an EF idempotent script, plus a short header. The header sets `QUOTED_IDENTIFIER ON` and `XACT_ABORT ON`; the body runs every step in one transaction. Each step is skipped when `__EFMigrationsHistory` already holds this migration, and the last step writes that row (product version 10.0.9).
 
@@ -53,6 +54,7 @@ The production script is in the format of an EF idempotent script, plus a short 
   - run a second time, it changed nothing;
   - the back-fill set `StudentRegistrationId` on forms whose voucher names an existing student, and left it empty for a voucher without a student, a voucher naming a student that does not exist, and a form without a voucher.
 - An earlier round of the same checks ran the script body, before its `SET` header was added, with `sqlcmd -I`.
+- After the drop and create steps were made conditional, this script and the C2 follow-up script were run one after the other on two more throwaway databases: one with every index from the migrations, and one whose `GradeDefinitions` and `StudentRegistrations` indexes were cut down to what production has (primary keys and the `StudentAdmissionId` index). Both applied fully, and a second run changed nothing.
 - At this commit the full suite has 367 tests, and all pass except the three `StudentDashboardServiceTests` cases that already failed on `develop` (the H19 commit marks them `Category=KnownFailure`).
 
 ## Deploying it
@@ -70,13 +72,7 @@ The production script is in the format of an EF idempotent script, plus a short 
   ```
 
   C9 also asks for a check that every scheme has a band starting at 0%; see [C9](C9-grade-bands.md).
-- **Old indexes.** The script drops `IX_GradeDefinitions_GradingSchemeId` and `IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive` by name. If production lacks either, it stops at that step and rolls back; the audit's H18 says production's schema has drifted from the migrations. This should return both names:
-
-  ```sql
-  SELECT name FROM sys.indexes
-  WHERE name IN ('IX_GradeDefinitions_GradingSchemeId',
-                 'IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive');
-  ```
+- **Old indexes.** The script drops `IX_GradeDefinitions_GradingSchemeId` and `IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive` only if they exist, so it runs whether or not production has them (on 3 December 2026 it had only the second).
 
 - **Safe to run twice.** Once the migration is recorded in `__EFMigrationsHistory`, every step is skipped.
 - **Afterwards.** `SELECT COUNT(*) FROM ExamRegistrations WHERE StudentRegistrationId IS NULL;` shows how many forms the back-fill could not tie to a student.

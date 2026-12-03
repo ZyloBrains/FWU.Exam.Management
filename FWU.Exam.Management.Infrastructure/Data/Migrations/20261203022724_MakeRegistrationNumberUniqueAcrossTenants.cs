@@ -27,9 +27,15 @@ namespace FWU.Exam.Management.Infrastructure.Data.Migrations
                 END
                 """);
 
-            migrationBuilder.DropIndex(
-                name: "IX_StudentRegistrations_TenantId_RegistrationNumber",
-                table: "StudentRegistrations");
+            // Production's indexes do not match the migrations (audit H18): indexes on
+            // existing columns may be missing, or may have been created by hand. Drop an old
+            // index only if it is there, and create one on an existing column only if it is
+            // not there yet.
+            migrationBuilder.Sql(
+                """
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_StudentRegistrations_TenantId_RegistrationNumber' AND object_id = OBJECT_ID(N'[StudentRegistrations]'))
+                    DROP INDEX [IX_StudentRegistrations_TenantId_RegistrationNumber] ON [StudentRegistrations];
+                """);
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentRegistrations_RegistrationNumber",
@@ -38,10 +44,11 @@ namespace FWU.Exam.Management.Infrastructure.Data.Migrations
                 unique: true,
                 filter: "[RegistrationNumber] IS NOT NULL");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_StudentRegistrations_TenantId",
-                table: "StudentRegistrations",
-                column: "TenantId");
+            migrationBuilder.Sql(
+                """
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_StudentRegistrations_TenantId' AND object_id = OBJECT_ID(N'[StudentRegistrations]'))
+                    CREATE INDEX [IX_StudentRegistrations_TenantId] ON [StudentRegistrations] ([TenantId]);
+                """);
         }
 
         /// <inheritdoc />

@@ -22,7 +22,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261202122204_AddSettlementKeyStudentLinkAndResultIndexes'
 )
 BEGIN
-    DROP INDEX [IX_GradeDefinitions_GradingSchemeId] ON [GradeDefinitions];
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GradeDefinitions_GradingSchemeId' AND object_id = OBJECT_ID(N'[GradeDefinitions]'))
+        DROP INDEX [IX_GradeDefinitions_GradingSchemeId] ON [GradeDefinitions];
 END;
 
 IF NOT EXISTS (
@@ -30,7 +31,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261202122204_AddSettlementKeyStudentLinkAndResultIndexes'
 )
 BEGIN
-    DROP INDEX [IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive] ON [ExamSubjectResults];
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive' AND object_id = OBJECT_ID(N'[ExamSubjectResults]'))
+        DROP INDEX [IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive] ON [ExamSubjectResults];
 END;
 
 IF NOT EXISTS (
@@ -69,7 +71,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261202122204_AddSettlementKeyStudentLinkAndResultIndexes'
 )
 BEGIN
-    CREATE INDEX [IX_ResultRecords_RegistrationNumber] ON [ResultRecords] ([RegistrationNumber]);
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ResultRecords_RegistrationNumber' AND object_id = OBJECT_ID(N'[ResultRecords]'))
+        CREATE INDEX [IX_ResultRecords_RegistrationNumber] ON [ResultRecords] ([RegistrationNumber]);
 END;
 
 IF NOT EXISTS (

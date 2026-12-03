@@ -24,13 +24,21 @@ namespace FWU.Exam.Management.Infrastructure.Data.Migrations
                 END;
                 """);
 
-            migrationBuilder.DropIndex(
-                name: "IX_GradeDefinitions_GradingSchemeId",
-                table: "GradeDefinitions");
+            // Production's indexes do not match the migrations (audit H18): indexes on
+            // existing columns may be missing, or may have been created by hand. Drop an old
+            // index only if it is there, and create one on an existing column only if it is
+            // not there yet.
+            migrationBuilder.Sql(
+                """
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GradeDefinitions_GradingSchemeId' AND object_id = OBJECT_ID(N'[GradeDefinitions]'))
+                    DROP INDEX [IX_GradeDefinitions_GradingSchemeId] ON [GradeDefinitions];
+                """);
 
-            migrationBuilder.DropIndex(
-                name: "IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive",
-                table: "ExamSubjectResults");
+            migrationBuilder.Sql(
+                """
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive' AND object_id = OBJECT_ID(N'[ExamSubjectResults]'))
+                    DROP INDEX [IX_ExamSubjectResults_ExamRegistrationId_ExamScheduleId_IsActive] ON [ExamSubjectResults];
+                """);
 
             migrationBuilder.AddColumn<string>(
                 name: "GatewaySettlementKey",
@@ -61,10 +69,11 @@ namespace FWU.Exam.Management.Infrastructure.Data.Migrations
                 ');
                 """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_ResultRecords_RegistrationNumber",
-                table: "ResultRecords",
-                column: "RegistrationNumber");
+            migrationBuilder.Sql(
+                """
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ResultRecords_RegistrationNumber' AND object_id = OBJECT_ID(N'[ResultRecords]'))
+                    CREATE INDEX [IX_ResultRecords_RegistrationNumber] ON [ResultRecords] ([RegistrationNumber]);
+                """);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PaymentRequestLogs_GatewaySettlementKey",

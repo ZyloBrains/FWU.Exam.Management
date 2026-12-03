@@ -26,7 +26,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261203022724_MakeRegistrationNumberUniqueAcrossTenants'
 )
 BEGIN
-    DROP INDEX [IX_StudentRegistrations_TenantId_RegistrationNumber] ON [StudentRegistrations];
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_StudentRegistrations_TenantId_RegistrationNumber' AND object_id = OBJECT_ID(N'[StudentRegistrations]'))
+        DROP INDEX [IX_StudentRegistrations_TenantId_RegistrationNumber] ON [StudentRegistrations];
 END;
 
 IF NOT EXISTS (
@@ -42,7 +43,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261203022724_MakeRegistrationNumberUniqueAcrossTenants'
 )
 BEGIN
-    CREATE INDEX [IX_StudentRegistrations_TenantId] ON [StudentRegistrations] ([TenantId]);
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_StudentRegistrations_TenantId' AND object_id = OBJECT_ID(N'[StudentRegistrations]'))
+        CREATE INDEX [IX_StudentRegistrations_TenantId] ON [StudentRegistrations] ([TenantId]);
 END;
 
 IF NOT EXISTS (
