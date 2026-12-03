@@ -64,9 +64,14 @@ GROUP BY es.Id, es.ExamScheduleName
 ORDER BY FormsWithGrades DESC;
 ```
 
+- **Production, checked 3 December 2026:**
+  - Six exams have graded subject results and no result records: the 2nd and 4th semester 2026 Regular exams of UG Civil, Computer and Architecture (schedules 1195 to 1205), with 411 forms with grades between them.
+  - A student reaches only the exam forms their payment voucher names: 6,808 active forms. For 5,945 of them the Marksheet finds a result by the student's registration number, and they show as before. The other 863 show "Not published"; at least 322 of those have grades that show today.
+  - Publishing stores the registration number it reaches through the form's semester enrolment, and only 557 of those 6,808 forms lead to the student's number that way. So a result published now is stored without the registration number of most online students, and their Marksheet keeps showing "Not published" after publication. That is R9 in `AUDIT-REMAINING-WORK.md`.
+
 ## Left open
 
 - **Re-exam forms still read unpublished marks.** `GetFailedSubjectOptionsForStudentAsync` and `GetFailedSubjectOfferingIdsForSemesterAsync` in `StudentDashboardService` work out a student's failed subjects from `ExamSubjectResults` without asking whether the result is published, so a re-exam form can reveal a fail early. Decide whether re-exam forms should wait for publication.
 - **A published marksheet shows today's marks.** Its subjects come from the current `ExamSubjectResults`, which can still be edited after publication, while the GPA and outcome come from the published record. Locking marks after publication is R4.
 - A `ResultRecord` with no `ExamScheduleId` is skipped, as before, so such a result appears on no marksheet.
-- The Marksheet and Re-evaluation links are still commented out of the student menu (`AppMenu.cs`). With this fix in place they can be switched back on when the team wants students to reach their results.
+- The Marksheet and Re-evaluation links are still commented out of the student menu (`AppMenu.cs`). They can be switched back on once R9 is deployed; before that, a result the app publishes is stored without the registration number of most online students, who would see "Not published" for it. (Production's existing results all came from outside the app and carry the students' numbers; see the R9 document.)

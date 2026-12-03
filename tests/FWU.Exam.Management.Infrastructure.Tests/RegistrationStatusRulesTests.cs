@@ -204,9 +204,11 @@ public class RegistrationStatusRulesTests
     {
         using var db = new TestDb(TestTenantContext.Standard(), SeedPublishable);
 
-        // A result published for the rejected form (symbol SYM4) before this rule existed.
+        // A result this system published for the rejected form (symbol SYM4) before this
+        // rule existed; master id 0 marks a result published here (see R10).
         db.Context.ResultRecords.Add(new ResultRecord
         {
+            ResultRecordMasterId = 0,
             TenantId = TestData.TenantId,
             AcademicYearId = TestData.AcademicYearId,
             ProgramsId = TestData.ProgramId,

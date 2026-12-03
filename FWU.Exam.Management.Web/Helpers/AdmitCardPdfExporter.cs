@@ -382,9 +382,15 @@ public static class AdmitCardPdfExporter
         }
     }
 
+    // What Windows refuses in a file name. Path.GetInvalidFileNameChars() gives this list only on
+    // a Windows server (on Linux it gives just '/' and '\0'), but the file is saved on the
+    // student's device, so the name must be safe there whatever the server runs on.
+    private static readonly char[] CharsAFileNameCannotHold =
+        ['"', '<', '>', '|', ':', '*', '?', '\\', '/', .. Enumerable.Range(0, 32).Select(i => (char)i)];
+
     private static string SanitizeFileName(string fileName)
     {
-        foreach (var c in Path.GetInvalidFileNameChars())
+        foreach (var c in CharsAFileNameCannotHold)
             fileName = fileName.Replace(c, '_');
         return fileName;
     }
