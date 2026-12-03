@@ -927,7 +927,7 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
             {
                 try
                 {
-                    q.DocumentPath = await fileUploadHelper.UploadAsync(file, "documents", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
+                    q.DocumentPath = await fileUploadHelper.UploadAsync(file, "uploads/documents", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
                 }
                 catch (InvalidOperationException ex)
                 {

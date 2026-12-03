@@ -8,6 +8,14 @@
     <RootNamespace>FWU.Exam.Management.Web</RootNamespace>
   </PropertyGroup>
 
+  <!-- wwwroot/uploads holds files users upload while the app runs. Left out of the project's
+       items so `dotnet watch` ignores them: a file added under wwwroot otherwise crashes its hot
+       reload ("Unexpected true ... HotReloadMSBuildWorkspace.cs") and stops the app. The files are
+       still served (UseStaticFiles reads the disk) and stay out of publish output and git. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);wwwroot\uploads\**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="HtmlSanitizer" Version="11.0.74" />
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.7" />

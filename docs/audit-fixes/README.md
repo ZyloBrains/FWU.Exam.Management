@@ -61,6 +61,7 @@ These come from interface problems reported on 3 December 2026, and use ids star
 | # | Item | Document |
 | --- | --- | --- |
 | 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
+| 2 | U2 | [Uploading a file no longer stops the app under `dotnet watch`](U2-uploads-and-dotnet-watch.md) |
 
 ## Deploying the branch
 

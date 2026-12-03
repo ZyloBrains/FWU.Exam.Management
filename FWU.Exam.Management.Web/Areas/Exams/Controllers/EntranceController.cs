@@ -367,9 +367,9 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
             // Handle file uploads
             try
             {
-                application.PhotoPath = await fileUploadHelper.UploadAsync(PhotoFile, "entrance/photos", Helpers.FileUploadHelper.MaxPhotoSizeBytes, Helpers.FileUploadHelper.ImageOnlyExtensions);
-                application.DocumentsPath = await fileUploadHelper.UploadAsync(DocumentsFile, "entrance/documents", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
-                application.VoucherPath = await fileUploadHelper.UploadAsync(VoucherFile, "entrance/vouchers", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
+                application.PhotoPath = await fileUploadHelper.UploadAsync(PhotoFile, "uploads/entrance/photos", Helpers.FileUploadHelper.MaxPhotoSizeBytes, Helpers.FileUploadHelper.ImageOnlyExtensions);
+                application.DocumentsPath = await fileUploadHelper.UploadAsync(DocumentsFile, "uploads/entrance/documents", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
+                application.VoucherPath = await fileUploadHelper.UploadAsync(VoucherFile, "uploads/entrance/vouchers", Helpers.FileUploadHelper.MaxDocumentSizeBytes, Helpers.FileUploadHelper.DocumentAllowedExtensions);
             }
             catch (InvalidOperationException ex)
             {

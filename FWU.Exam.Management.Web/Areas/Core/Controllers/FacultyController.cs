@@ -166,7 +166,7 @@ public class FacultyController(IFacultyService facultyService, IFileUploadHelper
             {
                 try
                 {
-                    faculty.LogoPath = await fileUploadHelper.UploadAsync(logoFile, maxFileSizeBytes: Helpers.FileUploadHelper.MaxDocumentSizeBytes);
+                    faculty.LogoPath = await fileUploadHelper.UploadAsync(logoFile, "uploads/logos", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -218,7 +218,7 @@ public class FacultyController(IFacultyService facultyService, IFileUploadHelper
             {
                 if (logoFile != null)
                 {
-                    faculty.LogoPath = await fileUploadHelper.UploadAsync(logoFile, maxFileSizeBytes: Helpers.FileUploadHelper.MaxDocumentSizeBytes);
+                    faculty.LogoPath = await fileUploadHelper.UploadAsync(logoFile, "uploads/logos", Helpers.FileUploadHelper.MaxDocumentSizeBytes);
                 }
 
                 await facultyService.UpdateFacultyAsync(faculty);
