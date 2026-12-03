@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using FWU.Exam.Management.Application.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +18,35 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
         return backupDir;
     }
 
+    // Letters, digits, spaces, dots, hyphens and underscores only. No slashes, drive
+    // letters, quotes or "..", so a name can neither leave the folder nor alter the SQL.
+    private static readonly Regex SafeBackupFileName =
+        new(@"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,150}\.bak\z", RegexOptions.CultureInvariant);
+
+    private static readonly Regex SafeBackupLabel =
+        new(@"^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}\z", RegexOptions.CultureInvariant);
+
+    public static bool IsValidBackupLabel(string? label) =>
+        label != null && SafeBackupLabel.IsMatch(label);
+
+    public string ResolveBackupFile(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)
+            || fileName.Contains("..", StringComparison.Ordinal)
+            || !SafeBackupFileName.IsMatch(fileName))
+            throw new InvalidOperationException("Invalid backup file name.");
+
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(GetBackupDirectory()));
+        var fullPath = Path.GetFullPath(Path.Combine(root, fileName));
+
+        if (!string.Equals(Path.GetDirectoryName(fullPath), root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Invalid backup file name.");
+
+        return fullPath;
+    }
+
+    private static string QuoteName(string name) => "[" + name.Replace("]", "]]") + "]";
+
     public async Task<string> GetDatabaseNameAsync()
     {
         await using var connection = new SqlConnection(connectionString);
@@ -29,20 +59,28 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
         var dbName = await GetDatabaseNameAsync();
         var backupDir = GetBackupDirectory();
 
+        backupName = string.IsNullOrWhiteSpace(backupName) ? null : backupName.Trim();
+        if (backupName != null && !IsValidBackupLabel(backupName))
+            throw new InvalidOperationException(
+                "A backup name may only contain letters, numbers, spaces, hyphens and underscores, and at most 60 characters.");
+
         var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-        var fileName = string.IsNullOrWhiteSpace(backupName)
+        var fileName = backupName == null
             ? $"{dbName}_{timestamp}.bak"
             : $"{backupName}_{timestamp}.bak";
 
-        var filePath = Path.Combine(backupDir, fileName);
+        var filePath = ResolveBackupFile(fileName);
 
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync();
 
-        var sql = $"BACKUP DATABASE [{dbName}] TO DISK = N'{filePath}' WITH FORMAT, NAME = N'{dbName} - Full Backup', STATS = 10";
+        // The path and label travel as parameters, never as SQL text.
+        var sql = $"BACKUP DATABASE {QuoteName(dbName)} TO DISK = @path WITH FORMAT, NAME = @label, STATS = 10";
 
         await using var command = new SqlCommand(sql, connection);
         command.CommandTimeout = 300;
+        command.Parameters.Add("@path", System.Data.SqlDbType.NVarChar, 260).Value = filePath;
+        command.Parameters.Add("@label", System.Data.SqlDbType.NVarChar, 128).Value = Truncate($"{dbName} - Full Backup", 128);
         await command.ExecuteNonQueryAsync();
 
         return fileName;
@@ -75,8 +113,7 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
 
     public async Task<string> RestoreDatabaseAsync(string backupFileName)
     {
-        var backupDir = GetBackupDirectory();
-        var filePath = Path.Combine(backupDir, backupFileName);
+        var filePath = ResolveBackupFile(backupFileName);
 
         if (!File.Exists(filePath))
             throw new FileNotFoundException($"Backup file not found: {backupFileName}");
@@ -87,7 +124,7 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
         await connection.OpenAsync();
 
         // Set database to single user mode to disconnect other users
-        var setSingleUser = $"ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE";
+        var setSingleUser = $"ALTER DATABASE {QuoteName(dbName)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE";
         await using (var cmd = new SqlCommand(setSingleUser, connection))
         {
             cmd.CommandTimeout = 60;
@@ -95,15 +132,16 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
         }
 
         // Restore the database
-        var restoreSql = $"RESTORE DATABASE [{dbName}] FROM DISK = N'{filePath}' WITH REPLACE, STATS = 10";
+        var restoreSql = $"RESTORE DATABASE {QuoteName(dbName)} FROM DISK = @path WITH REPLACE, STATS = 10";
         await using (var cmd = new SqlCommand(restoreSql, connection))
         {
             cmd.CommandTimeout = 300;
+            cmd.Parameters.Add("@path", System.Data.SqlDbType.NVarChar, 260).Value = filePath;
             await cmd.ExecuteNonQueryAsync();
         }
 
         // Set database back to multi user mode
-        var setMultiUser = $"ALTER DATABASE [{dbName}] SET MULTI_USER";
+        var setMultiUser = $"ALTER DATABASE {QuoteName(dbName)} SET MULTI_USER";
         await using (var cmd = new SqlCommand(setMultiUser, connection))
         {
             cmd.CommandTimeout = 60;
@@ -112,6 +150,9 @@ public class BackupRestoreService(IConfiguration configuration) : IBackupRestore
 
         return $"Database '{dbName}' restored successfully from {backupFileName}";
     }
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 
     private static string FormatFileSize(long bytes)
     {

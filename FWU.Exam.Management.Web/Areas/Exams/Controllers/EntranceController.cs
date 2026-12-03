@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using FWU.Exam.Management.Web.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ClosedXML.Excel;
 using FWU.Exam.Management.Infrastructure.Data.Models;
@@ -21,7 +22,7 @@ using Microsoft.AspNetCore.Identity;
 namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 
 [Area("Exams")]
-public class EntranceController(IEntranceExamApplicationService service, IExamScheduleService examScheduleService, IESewaService esewaService, IFileUploadHelper fileUploadHelper, IAuditLogWriter auditLogWriter, AppDbContext context) : Controller
+public class EntranceController(IEntranceExamApplicationService service, IExamScheduleService examScheduleService, IESewaService esewaService, IFileUploadHelper fileUploadHelper, IAuditLogWriter auditLogWriter, AppDbContext context, IEntranceVoucherAccess voucherAccess) : Controller
 {
 
     // --- Public actions (no auth required) ---
@@ -41,11 +42,18 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("entrance-verify")]
     public async Task<IActionResult> VerifyPayment(string transactionCode, string fullName, string contactNumber)
     {
         if (string.IsNullOrWhiteSpace(transactionCode))
         {
             TempData["ErrorMessage"] = "Please enter a transaction code or voucher number.";
+            return View();
+        }
+
+        if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(contactNumber))
+        {
+            TempData["ErrorMessage"] = "Please enter the full name and phone number you used when paying.";
             return View();
         }
 
@@ -56,7 +64,17 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
             return View();
         }
 
+        // From here on, this browser - and only this browser - may open this voucher's form.
+        voucherAccess.Grant(HttpContext, voucher.Id);
         return RedirectToAction(nameof(ApplyStep), new { voucherId = voucher.Id });
+    }
+
+    // Applicants are anonymous, and voucher and application ids are sequential. Every page
+    // that takes one must first check that this browser verified that voucher's payment.
+    private IActionResult VerifyPaymentFirst()
+    {
+        TempData["ErrorMessage"] = "Please verify your payment to open your application.";
+        return RedirectToAction(nameof(VerifyPayment));
     }
 
     [AllowAnonymous]
@@ -263,6 +281,9 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [AllowAnonymous]
     public async Task<IActionResult> ApplyStep(int voucherId)
     {
+        if (!voucherAccess.IsGranted(HttpContext, voucherId))
+            return VerifyPaymentFirst();
+
         var voucher = await service.GetVoucherByIdAsync(voucherId);
         if (voucher == null)
         {
@@ -312,12 +333,29 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     public async Task<IActionResult> ApplyStep([Bind("AcademicYearId,CollegeId,ProgramId,FirstName,MiddleName,LastName,NepaliName,DateOfBirthBS,DateOfBirthAD,GenderId,Email,ContactNumber,Phone,FatherName,FatherContact,MotherName,MotherContact,GuardianEmail,FatherProfession,MotherProfession,CitizenshipNo,CitizenshipDistrictId,CitizenshipIssueDateBs,CitizenshipIssueDateAd,BloodGroup,BirthPlace,Country,PostalCode,PreviousSchoolCollege,PreviousLevelId,PreviousPassedYear,PreviousSymbolNumber,PreviousGPA,PreviousDivision,PreviousLevel2Id,PreviousSchoolCollege2,PreviousBoard2,PreviousSymbolNumber2,PreviousPassedYear2,PreviousGPA2,PreviousDivision2,PreviousLevel3Id,PreviousSchoolCollege3,PreviousBoard3,PreviousSymbolNumber3,PreviousPassedYear3,PreviousGPA3,PreviousDivision3")] EntranceExamApplication application, int voucherId,
         IFormFile? PhotoFile, IFormFile? DocumentsFile, IFormFile? VoucherFile)
     {
+        if (!voucherAccess.IsGranted(HttpContext, voucherId))
+            return VerifyPaymentFirst();
+
+        // A voucher has one application. Once it is under review or approved it is closed
+        // to the applicant; posting the form again must not create a second one.
+        var existing = await service.GetApplicationByVoucherIdAsync(voucherId);
+        if (existing != null && existing.Status != ApplicationStatus.Submitted && existing.Status != ApplicationStatus.Rejected)
+        {
+            TempData["InfoMessage"] = $"This application is already {existing.Status.ToString().ToLower()} and cannot be edited.";
+            return RedirectToAction(nameof(Confirmation), new { id = existing.Id });
+        }
+
         var selectLists = await service.GetStepFormSelectListsAsync();
 
         var permanentLocalLevelId = Request.Form["LocalLevelId"].ToString();
         var permanentWardNumber = Request.Form["WardNumber"].ToString();
         var permanentToleStreet = Request.Form["ToleStreet"].ToString();
         var permanentHouseNumber = Request.Form["HouseNumber"].ToString();
+
+        // Applicants are anonymous and this text is shown to staff: accept only a real address.
+        if (!string.IsNullOrWhiteSpace(application.Email)
+            && !FWU.Exam.Management.Domain.Validation.EmailAddressRules.IsValid(application.Email))
+            ModelState.AddModelError(nameof(application.Email), "Please enter a valid email address.");
 
         // Validate file uploads
         var fileErrors = ValidateUploadedFiles(PhotoFile, DocumentsFile, VoucherFile);
@@ -341,9 +379,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
                 return View(application);
             }
 
-            // Check if editing an existing application
-            var existing = await service.GetApplicationByVoucherIdAsync(voucherId);
-            if (existing != null && (existing.Status == ApplicationStatus.Submitted || existing.Status == ApplicationStatus.Rejected))
+            if (existing != null)
             {
                 await service.UpdateStepApplicationAsync(application, permanentLocalLevelId, permanentWardNumber, permanentToleStreet, permanentHouseNumber, voucherId, existing.Id);
                 await auditLogWriter.LogAsync(ActivityTypes.EntranceUpdated,
@@ -410,8 +446,11 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [AllowAnonymous]
     public async Task<IActionResult> Confirmation(int id)
     {
+        // The same answer for "no such application" and "not yours", so ids cannot be probed.
         var application = await service.GetApplicationByIdAsync(id);
-        if (application == null) return NotFound();
+        if (application?.ApplicationVoucherId is not int voucherId || !voucherAccess.IsGranted(HttpContext, voucherId))
+            return VerifyPaymentFirst();
+
         return View(application);
     }
 
@@ -477,7 +516,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
         ViewBag.AcademicYearId = academicYearId;
 
         var selectLists = await service.GetSelectListsAsync();
-        ViewBag.ProgramIdList = new SelectList(selectLists.Programs, "Id", "ProgramName", programId);
+        ViewBag.ProgramIdList = new SelectList(selectLists.Programs, "Id", "Name", programId);
         ViewBag.AcademicYearIdList = new SelectList(selectLists.AcademicYears, "Id", "Name", academicYearId);
 
         return View(items);
@@ -488,7 +527,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     {
         if (id == null) return NotFound();
 
-        var application = await service.GetApplicationByIdAsync(id.Value);
+        var application = await service.GetApplicationForReviewAsync(id.Value);
         if (application == null) return NotFound();
 
         return View(application);
@@ -499,7 +538,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Approve(int id)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.Approved, null);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.Approved, null))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceApproved, $"Entrance application {id} approved", new { applicationId = id }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application approved successfully.";
         return RedirectToAction(nameof(AdminList));
@@ -510,7 +550,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int id, string remarks)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.Rejected, remarks);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.Rejected, remarks))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceRejected, $"Entrance application {id} rejected", new { applicationId = id, remarks }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application rejected.";
         return RedirectToAction(nameof(AdminList));
@@ -521,7 +562,8 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkUnderReview(int id)
     {
-        await service.ReviewApplicationAsync(id, ApplicationStatus.UnderReview, null);
+        if (!await service.ReviewApplicationAsync(id, ApplicationStatus.UnderReview, null))
+            return NotFound();
         await auditLogWriter.LogAsync(ActivityTypes.EntranceUnderReview, $"Entrance application {id} marked as under review", new { applicationId = id }, entityName: "EntranceExamApplication", entityId: id.ToString());
         TempData["SuccessMessage"] = "Application marked as under review.";
         return RedirectToAction(nameof(AdminList));
@@ -790,7 +832,7 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
         ViewBag.Districts = new SelectList(selectLists.Districts, "Id", "Name");
         ViewBag.AcademicYearId = new SelectList(selectLists.AcademicYears, "Id", "Name");
         ViewBag.CollegeId = new SelectList(selectLists.Colleges, "Id", "Name");
-        ViewBag.ProgramId = new SelectList(selectLists.Programs, "Id", "ProgramName");
+        ViewBag.ProgramId = new SelectList(selectLists.Programs, "Id", "Name");
         ViewBag.GenderId = new SelectList(selectLists.Genders, "Id", "Name");
         ViewBag.PreviousLevelId = new SelectList(selectLists.PreviousLevels, "Id", "Name");
         ViewBag.CitizenshipDistrictId = new SelectList(selectLists.Districts, "Id", "Name");

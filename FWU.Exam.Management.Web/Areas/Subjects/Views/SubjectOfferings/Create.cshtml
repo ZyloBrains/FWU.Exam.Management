@@ -404,7 +404,7 @@
             versionSelect.prop('disabled', false);
             $.get(tenantUrl("/Subjects/SubjectOfferings/GetCurriculumVersionsByProgram"), { programId: programId }, function (data) {
                 $.each(data, function (index, item) {
-                    versionSelect.append('<option value="' + item.id + '">' + item.name + '</option>');
+                    versionSelect.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                 });
                 if (selectedId) versionSelect.val(selectedId);
                 versionSelect.select2({ width: 'resolve' });

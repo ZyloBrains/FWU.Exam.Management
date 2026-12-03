@@ -70,9 +70,21 @@ public partial class EntryPoint
 
         var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
+        // Database:CommandTimeoutSeconds - how long one command may run (default 120).
+        // Database:RetryOnTransientFaults - retry Azure SQL's transient faults (default on).
+        var commandTimeoutSeconds = builder.Configuration.GetValue<int?>("Database:CommandTimeoutSeconds") is > 0 and var seconds
+            ? seconds
+            : 120;
+        var retryOnTransientFaults = builder.Configuration.GetValue<bool?>("Database:RetryOnTransientFaults") ?? true;
+
         builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         {
-            options.UseSqlServer(defaultConnection, sql => sql.CommandTimeout(120));
+            options.UseSqlServer(defaultConnection, sql =>
+            {
+                sql.CommandTimeout(commandTimeoutSeconds);
+                if (retryOnTransientFaults)
+                    sql.ExecutionStrategy(dependencies => new FWU.Exam.Management.Infrastructure.Data.TransactionAwareRetryStrategy(dependencies));
+            });
             options.AddInterceptors(serviceProvider.GetRequiredService<AuditableSaveChangesInterceptor>());
             options.AddInterceptors(serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>());
             options.AddInterceptors(serviceProvider.GetRequiredService<AuditLogInterceptor>());
@@ -108,60 +120,9 @@ public partial class EntryPoint
             });
         }
 
-        builder.Services.ConfigureApplicationCookie(options =>
-        {
-            // Explicit path is required: tenant routes set Request.PathBase, and
-            // without this SignOut deletes the cookie at /tenant/{code} while
-            // login sets it at /, leaving the session authenticated after logout.
-            options.Cookie.Path = "/";
-            options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = isDevelopment ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.ExpireTimeSpan = TimeSpan.FromDays(14);
-            options.SlidingExpiration = true;
-
-            options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
-            {
-                OnRedirectToLogin = async ctx =>
-                {
-                    if (IsAjaxRequest(ctx.HttpContext.Request))
-                    {
-                        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        ctx.Response.ContentType = "application/json";
-                        await ctx.Response.WriteAsJsonAsync(new { error = "Authentication required." });
-                        return;
-                    }
-
-                    var currentPath = ctx.Request.Path.Value ?? "";
-                    if (currentPath.StartsWith("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-
-                    var returnUrl = ctx.HttpContext.Items["OriginalPath"] as string ?? ctx.Request.Path;
-                    ctx.Response.Redirect($"/Identity/Account/Login?ReturnUrl={Uri.EscapeDataString(returnUrl!)}");
-                },
-                OnRedirectToAccessDenied = async ctx =>
-                {
-                    if (IsAjaxRequest(ctx.HttpContext.Request))
-                    {
-                        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        ctx.Response.ContentType = "application/json";
-                        await ctx.Response.WriteAsJsonAsync(new { error = "Access denied. You do not have permission to perform this action." });
-                        return;
-                    }
-
-                    var currentPath = ctx.Request.Path.Value ?? "";
-                    if (currentPath.StartsWith("/Identity/Account/AccessDenied", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-
-                    var returnUrl = ctx.HttpContext.Items["OriginalPath"] as string ?? ctx.Request.Path;
-                    ctx.Response.Redirect($"/Identity/Account/AccessDenied?ReturnUrl={Uri.EscapeDataString(returnUrl!)}");
-                }
-            };
-        });
+        // The sign-in cookie, and the checks that end or refresh a session when its
+        // account is disabled, deleted, demoted or has its password reset.
+        builder.Services.AddSignInSessionChecks(builder.Configuration, isDevelopment);
 
         builder.Services.AddControllersWithViews();
 
@@ -230,6 +191,19 @@ public partial class EntryPoint
                         AutoReplenishment = true
                     }));
 
+            // Entrance applicants prove a payment with a short code plus name and phone.
+            // Limit guesses per client; several applicants can share one address.
+            options.AddPolicy("entrance-verify", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    $"entrance-verify:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
             options.AddPolicy("account-recovery", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
@@ -253,7 +227,30 @@ public partial class EntryPoint
                     }));
         });
 
-        builder.Services.AddAuthorization();
+        // Private by default: an endpoint with no authorization attribute requires a
+        // signed-in user. Anything public must say so with [AllowAnonymous] or be
+        // listed in the Identity page conventions below.
+        builder.Services.AddAuthorization(options =>
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build());
+        builder.Services.Configure<Microsoft.AspNetCore.Mvc.RazorPages.RazorPagesOptions>(options =>
+        {
+            // Sign-in and account-recovery pages are used before the user has a session.
+            // Listed here so pages served by the Identity UI library are covered as well
+            // as the ones overridden in Areas/Identity.
+            string[] publicIdentityPages =
+            [
+                "/Account/Login", "/Account/LoginWith2fa", "/Account/LoginWithRecoveryCode",
+                "/Account/Lockout", "/Account/AccessDenied", "/Account/ExternalLogin",
+                "/Account/ForgotPassword", "/Account/ForgotPasswordConfirmation",
+                "/Account/ResetPassword", "/Account/ResetPasswordConfirmation",
+                "/Account/ConfirmEmail", "/Account/ConfirmEmailChange",
+                "/Account/ResendEmailConfirmation", "/Error"
+            ];
+            foreach (var page in publicIdentityPages)
+                options.Conventions.AllowAnonymousToAreaPage("Identity", page);
+        });
         builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         builder.Services.AddScoped<ISemesterEnrollmentService, SemesterEnrollmentService>();
@@ -290,6 +287,8 @@ public partial class EntryPoint
         builder.Services.AddScoped<ILocalLevelService, LocalLevelService>();
         builder.Services.AddScoped<IEntranceExamApplicationService, EntranceExamApplicationService>();
         builder.Services.AddScoped<IFileUploadHelper, FileUploadHelper>();
+        builder.Services.AddSingleton<IEntranceVoucherAccess, EntranceVoucherAccess>();
+        builder.Services.AddSingleton<Ganss.Xss.IHtmlSanitizer>(_ => NoticeHtml.CreateSanitizer());
         builder.Services.AddScoped<IFacultyResolver, FacultyResolver>();
         builder.Services.AddScoped<ISubjectCatalogService, SubjectCatalogService>();
         builder.Services.AddScoped<ISubjectOfferingService, SubjectOfferingService>();
@@ -425,7 +424,8 @@ public partial class EntryPoint
 
         app.UseMiddleware<UserContextMiddleware>();
 
-        app.MapStaticAssets();
+        // Fingerprinted CSS/JS are endpoints too; the login page needs them before sign-in.
+        app.MapStaticAssets().AllowAnonymous();
 
         app.MapControllerRoute(
             name: "areas",
@@ -451,13 +451,6 @@ public partial class EntryPoint
         tenantContext.SetTenant(1, "OCE", TenantType.Central);
 
         await seeder(serviceProvider);
-    }
-
-    private static bool IsAjaxRequest(HttpRequest request)
-    {
-        return string.Equals(request.Headers["X-Requested-With"], "XMLHttpRequest",
-            StringComparison.OrdinalIgnoreCase)
-            || string.Equals(request.ContentType, "application/json", StringComparison.OrdinalIgnoreCase);
     }
 
 }

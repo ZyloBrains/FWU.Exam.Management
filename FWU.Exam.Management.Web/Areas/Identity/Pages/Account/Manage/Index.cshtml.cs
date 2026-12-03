@@ -61,7 +61,7 @@ public class IndexModel(
                 .Include(s => s.Ethnicity)
                 .Include(s => s.PermanentAddress).ThenInclude(a => a.LocalLevel).ThenInclude(ll => ll.District).ThenInclude(d => d.Province)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Email == user.Email);
+                .FirstOrDefaultAsync(s => s.Email != null && s.Email == user.Email);
         }
     }
 

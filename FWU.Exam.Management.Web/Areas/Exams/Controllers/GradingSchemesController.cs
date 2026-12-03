@@ -55,11 +55,16 @@ public class GradingSchemesController(
                 gradeLetters, minPercentages, maxPercentages,
                 gradePoints, remarks, isPasses, displayOrders);
 
-            var parsedPrograms = ParseProgramAssignments(programIds, academicYearIds);
+            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions);
+            if (bandProblem == null)
+            {
+                var parsedPrograms = ParseProgramAssignments(programIds, academicYearIds);
 
-            await gradingSchemeService.CreateGradingSchemeAsync(gradingScheme, parsedPrograms.Keys.ToList(), parsedPrograms);
-            TempData["SuccessMessage"] = "Grading scheme created successfully!";
-            return RedirectToAction(nameof(Index));
+                await gradingSchemeService.CreateGradingSchemeAsync(gradingScheme, parsedPrograms.Keys.ToList(), parsedPrograms);
+                TempData["SuccessMessage"] = "Grading scheme created successfully!";
+                return RedirectToAction(nameof(Index));
+            }
+            ModelState.AddModelError(string.Empty, bandProblem);
         }
         var selectLists = await gradingSchemeService.GetSelectListDataAsync();
         PopulateDropdowns(selectLists, gradingScheme);
@@ -89,12 +94,19 @@ public class GradingSchemesController(
 
         if (ModelState.IsValid)
         {
+            gradingScheme.GradeDefinitions = ParseGradeDefinitions(
+                gradeLetters, minPercentages, maxPercentages,
+                gradePoints, remarks, isPasses, displayOrders, gradingScheme.Id);
+
+            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions);
+            if (bandProblem != null)
+                ModelState.AddModelError(string.Empty, bandProblem);
+        }
+
+        if (ModelState.IsValid)
+        {
             try
             {
-                gradingScheme.GradeDefinitions = ParseGradeDefinitions(
-                    gradeLetters, minPercentages, maxPercentages,
-                    gradePoints, remarks, isPasses, displayOrders, gradingScheme.Id);
-
                 var parsedPrograms = ParseProgramAssignments(programIds, academicYearIds);
 
                 await gradingSchemeService.UpdateGradingSchemeAsync(gradingScheme, parsedPrograms.Keys.ToList(), parsedPrograms);
@@ -263,6 +275,32 @@ public class GradingSchemesController(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A grade is the highest band whose minimum a percentage reaches. That only works
+    /// when every band has its own minimum and one band starts at 0.
+    /// </summary>
+    private static string? DescribeBandProblem(ICollection<GradeDefinition>? definitions)
+    {
+        if (definitions == null || definitions.Count == 0)
+            return null;
+
+        var repeated = definitions
+            .GroupBy(d => d.MinPercentage)
+            .Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key:0.##}% ({string.Join(", ", g.Select(d => d.GradeLetter))})")
+            .ToList();
+        if (repeated.Count > 0)
+            return $"Each grade needs its own minimum percentage. These are used more than once: {string.Join("; ", repeated)}.";
+
+        if (definitions.Any(d => d.MinPercentage < 0 || d.MinPercentage > 100))
+            return "Minimum percentages must be between 0 and 100.";
+
+        if (definitions.All(d => d.MinPercentage > 0))
+            return "One grade must start at 0%, otherwise the lowest marks would have no grade.";
+
+        return null;
     }
 
     private static List<GradeDefinition> GetDefaultGradeDefinitions()

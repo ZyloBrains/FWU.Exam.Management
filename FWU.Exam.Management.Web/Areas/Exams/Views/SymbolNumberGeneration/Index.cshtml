@@ -378,7 +378,8 @@
                                         @if (!string.IsNullOrEmpty(s.SymbolNumber))
                                         {
                                             <form method="post" asp-action="UnassignSymbolNumber" asp-area="Exams"
-                                                  onsubmit="return confirm('Unassign symbol number @s.SymbolNumber for @s.StudentName?');">
+                                                  data-confirm="Unassign symbol number @s.SymbolNumber for @s.StudentName?"
+                                                  onsubmit="return confirm(this.dataset.confirm);">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="registrationId" value="@s.RegistrationId" />
                                                 <input type="hidden" name="examScheduleId" value="@Model.ExamScheduleId" />

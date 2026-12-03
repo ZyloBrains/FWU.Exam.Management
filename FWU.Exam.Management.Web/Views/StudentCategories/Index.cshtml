@@ -113,7 +113,7 @@
                                 }
                                 @if (HasPerm("studentcategories.delete"))
                                 {
-                                    <a href="javascript:void(0)" onclick="deleteStudentCategory(@item.Id, '@item.StudentCategoryName')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-md" title="Delete">
+                                    <a href="javascript:void(0)" data-name="@item.StudentCategoryName" onclick="deleteStudentCategory(@item.Id, this.dataset.name)" class="p-1.5 text-red-600 hover:bg-red-50 rounded-md" title="Delete">
                                         <i class="fas fa-trash text-xs"></i>
                                     </a>
                                 }
@@ -176,7 +176,7 @@
                     }
                     @if (HasPerm("studentcategories.delete"))
                     {
-                        <a href="javascript:void(0)" onclick="deleteStudentCategory(@item.Id, '@item.StudentCategoryName')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <a href="javascript:void(0)" data-name="@item.StudentCategoryName" onclick="deleteStudentCategory(@item.Id, this.dataset.name)" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Delete
                         </a>
                     }

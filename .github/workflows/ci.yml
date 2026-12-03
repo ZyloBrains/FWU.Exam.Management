@@ -1,0 +1,64 @@
+# Runs on every pull request and on pushes to develop, so a regression is caught
+# before it is merged. Make the "test" job a required check on develop and master
+# (Settings > Branches) for it to block merges.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, master]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Test
+        run: >
+          dotnet test tests/FWU.Exam.Management.Infrastructure.Tests
+          --configuration Release --no-build
+          --filter "Category!=KnownFailure"
+          --logger "trx;LogFileName=test-results.trx"
+          --collect:"XPlat Code Coverage"
+
+      # Tests marked [Trait("Category", "KnownFailure")] are waiting for a decision.
+      # They run here so they stay visible, without blocking the pull request.
+      - name: Known failures (not blocking)
+        if: always()
+        continue-on-error: true
+        run: >
+          dotnet test tests/FWU.Exam.Management.Infrastructure.Tests
+          --configuration Release --no-build
+          --filter "Category=KnownFailure"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            tests/**/TestResults/**/*.trx
+            tests/**/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: ignore

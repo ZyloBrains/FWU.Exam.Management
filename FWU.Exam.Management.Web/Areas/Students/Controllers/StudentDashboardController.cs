@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Encodings.Web;
+using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Application.Helpers;
 using FWU.Exam.Management.Domain.Constants;
@@ -107,8 +108,13 @@ public class StudentDashboardController(
 
         await userManager.UpdateAsync(user);
 
-        var registration = await context.StudentRegistrations
-            .FirstOrDefaultAsync(sr => sr.Email == user.Email);
+        // The student's own record, found the same way as everywhere else on the
+        // dashboard. Matching on the account's email alone picked up some other
+        // student's record whenever the account had no email.
+        var ownRegistration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
+        var registration = ownRegistration == null
+            ? null
+            : await context.StudentRegistrations.FirstOrDefaultAsync(sr => sr.Id == ownRegistration.Id);
         if (registration != null)
         {
             registration.ContactNumber = contactNumber;
@@ -116,7 +122,8 @@ public class StudentDashboardController(
             registration.Nationality = nationality;
             registration.Religion = religion;
 
-            if (permanentAddressId.HasValue)
+            // Only the student's own permanent address, whatever id the form posts.
+            if (permanentAddressId.HasValue && permanentAddressId == registration.PermanentAddressId)
             {
                 var existingAddress = await context.Addresses.FindAsync(permanentAddressId.Value);
                 if (existingAddress != null)
@@ -517,7 +524,12 @@ public class StudentDashboardController(
         var subjects = await dashboardService.GetSubjectOfferingsForScheduleAsync(examScheduleId);
         var examFee = await dashboardService.GetExamFeeForScheduleAsync(examScheduleId);
         var practicalFee = await dashboardService.GetPracticalSubjectFeeForScheduleAsync(examScheduleId);
-        var paymentTypes = await dashboardService.GetActivePaymentTypesAsync();
+        // Only gateways the POST flow can verify (eSewa / Khalti) are offered. Any other
+        // configured type (cash, bank voucher, ConnectIPS) has no gateway behind it and
+        // used to be recorded as paid on the student's word alone.
+        var paymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
+            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
+            .ToList();
 
         var hasESewa = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase));
         var hasKhalti = paymentTypes.Any(pt => pt.PaymentTypeName != null && pt.PaymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
@@ -764,9 +776,7 @@ public class StudentDashboardController(
         // Reapply supports only gateways the POST flow can actually settle
         // (eSewa / Khalti); anything else configured stays hidden here.
         var supportedPaymentTypes = (await dashboardService.GetActivePaymentTypesAsync())
-            .Where(pt => pt.PaymentTypeName != null &&
-                         (pt.PaymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase) ||
-                          pt.PaymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase)))
+            .Where(pt => IsOnlineGateway(pt.PaymentTypeName))
             .Select(pt => new PaymentTypeDetail { Id = pt.Id, Name = pt.PaymentTypeName, LogoUrl = pt.LogoUrl })
             .ToList();
         var isReExamForm = dashboardService.IsReExamType(schedule.ExamType?.Name);
@@ -957,7 +967,7 @@ public class StudentDashboardController(
                 return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
             }
 
-            var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{registration.Id}";
+            var invoiceNumber = NewInvoiceNumber(registration.Id);
             var fullName = registration.FirstName.GetFullName(registration.MiddleName, registration.LastName);
 
             if (paymentMethod.Contains("esewa", StringComparison.OrdinalIgnoreCase))
@@ -984,24 +994,11 @@ public class StudentDashboardController(
                     schedule.ExamScheduleName, fullName, registration.Email, registration.ContactNumber);
             }
 
-            // Cash / on-counter style methods confirm immediately; the shared
-            // post-payment handler detects the top-up context and revives the
-            // rejected form instead of creating a duplicate registration.
-            var cashLogId = await dashboardService.CreatePaymentRequestLogWithSubjectsAsync(
-                examScheduleId, registration.Id, delta, paymentMethod, invoiceNumber, selection);
-            await dashboardService.SupersedeOpenApplyAgainPaymentsAsync(examScheduleId, registration.Id, cashLogId);
-
-            await HandlePostPaymentRegistration(cashLogId);
-            await dashboardService.UpdatePaymentRequestLogAsync(cashLogId, invoiceNumber, true,
-                $"{{\"method\":\"{paymentMethod}\",\"amount\":{delta}}}",
-                $"Additional payment recorded via {paymentMethod}.");
-            await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
-                $"Additional payment of Rs {delta:N0} via {paymentMethod} recorded (Invoice {invoiceNumber})",
-                new { invoiceNumber, amount = delta, method = paymentMethod, examScheduleId, registrationId = registration.Id },
-                entityName: "PaymentRequestLog", entityId: cashLogId.ToString());
-
-            await CompleteExamFormSubmissionAsync(cashLogId, invoiceNumber);
-            return RedirectToAction(nameof(PaymentSuccess));
+            // Only a verified gateway payment can settle the difference. A method with
+            // no gateway behind it used to be confirmed immediately on the student's
+            // word, which revived the form without any money changing hands.
+            return await RejectNonGatewayPaymentAsync(examScheduleId, registration.Id, paymentMethod, delta,
+                nameof(ApplyAgain));
         }
 
         var (success, message) = await dashboardService.ReapplyExamRegistrationAsync(
@@ -1044,7 +1041,6 @@ public class StudentDashboardController(
             return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
         }
 
-        var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{registration.Id}";
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
         var selectionValidation = await ValidateSubjectSelectionAsync(examScheduleId, selection, user.Id);
@@ -1067,27 +1063,35 @@ public class StudentDashboardController(
                 fullName, registration.Email, registration.ContactNumber, registration.DateOfBirthAD);
         }
 
-        int logId;
-        if (selection.Count == 0)
-        {
-            logId = await dashboardService.CreatePaymentRequestLogAsync(
-                examScheduleId, registration.Id, amount, paymentMethod, invoiceNumber);
-        }
-        else
-        {
-            logId = await dashboardService.CreatePaymentRequestLogWithSubjectsAsync(
-                examScheduleId, registration.Id, amount, paymentMethod, invoiceNumber, selection);
-        }
+        // A non-zero fee can only be settled by a gateway that verifies the money
+        // arrived (ESewaPayment / KhaltiPayment). This action used to record whatever
+        // method the form posted as a completed payment and register the exam form.
+        return await RejectNonGatewayPaymentAsync(examScheduleId, registration.Id, paymentMethod, amount,
+            nameof(PayExamFee));
+    }
 
-        await HandlePostPaymentRegistration(logId);
-        await dashboardService.UpdatePaymentRequestLogAsync(logId, invoiceNumber, true, $"{{\"method\":\"{paymentMethod}\",\"amount\":{amount}}}", $"Payment recorded via {paymentMethod}.");
-        await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
-            $"Payment of Rs {amount:N0} via {paymentMethod} recorded (Invoice {invoiceNumber})",
-            new { invoiceNumber, amount, method = paymentMethod, examScheduleId, registrationId = registration.Id },
-            entityName: "PaymentRequestLog", entityId: logId.ToString());
+    private static bool IsOnlineGateway(string? paymentTypeName) =>
+        paymentTypeName != null &&
+        (paymentTypeName.Contains("esewa", StringComparison.OrdinalIgnoreCase) ||
+         paymentTypeName.Contains("khalti", StringComparison.OrdinalIgnoreCase));
 
-        await CompleteExamFormSubmissionAsync(logId, invoiceNumber);
-        return RedirectToAction(nameof(PaymentSuccess));
+    private async Task<IActionResult> RejectNonGatewayPaymentAsync(
+        int examScheduleId, int studentRegistrationId, string? paymentMethod, decimal amount, string returnAction)
+    {
+        // The method is free text from the form: keep it short and on one line in the logs.
+        paymentMethod = new string((paymentMethod ?? string.Empty)
+            .Where(c => !char.IsControl(c)).Take(50).ToArray());
+
+        logger.LogWarning(
+            "Rejected non-gateway payment attempt: method={PaymentMethod}, amount={Amount}, scheduleId={ScheduleId}, registrationId={RegistrationId}",
+            paymentMethod, amount, examScheduleId, studentRegistrationId);
+        await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+            "Rejected a payment request that did not go through a payment gateway",
+            new { examScheduleId, paymentMethod, amount, registrationId = studentRegistrationId },
+            AuditSeverity.Warning);
+
+        TempData["ErrorMessage"] = "This payment method is not available online. Please pay through eSewa or Khalti.";
+        return RedirectToAction(returnAction, new { examScheduleId });
     }
 
     [HttpPost]
@@ -1107,7 +1111,7 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return NotFound("Student registration not found.");
 
-        var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{registration.Id}";
+        var invoiceNumber = NewInvoiceNumber(registration.Id);
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
         var selectionValidation = await ValidateSubjectSelectionAsync(examScheduleId, selection, user.Id);
@@ -1158,19 +1162,22 @@ public class StudentDashboardController(
         int examScheduleId, int studentRegistrationId, Dictionary<int, ReExamLegs> selection,
         string fullName, string? email, string? mobileNumber, string? dateOfBirthAd)
     {
-        var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{studentRegistrationId}";
+        var invoiceNumber = NewInvoiceNumber(studentRegistrationId);
         var logId = await dashboardService.CreatePaymentRequestLogWithSubjectsAsync(
             examScheduleId, studentRegistrationId, 0m, "waiver", invoiceNumber, selection,
             fullName, email, mobileNumber, dateOfBirthAd);
 
-        await HandlePostPaymentRegistration(logId);
-        await dashboardService.UpdatePaymentRequestLogAsync(logId, invoiceNumber, true,
-            $"{{\"method\":\"waiver\",\"amount\":0}}", "Exam fee waived (fee-exempt student).");
-        await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
-            $"Exam fee waived for disabled student (Invoice {invoiceNumber})",
-            new { invoiceNumber, amount = 0m, method = "waiver", examScheduleId, registrationId = studentRegistrationId },
-            entityName: "PaymentRequestLog", entityId: logId.ToString());
-        await CompleteExamFormSubmissionAsync(logId, invoiceNumber);
+        var outcome = await dashboardService.CompletePaymentOnceAsync(logId, invoiceNumber,
+            "{\"method\":\"waiver\",\"amount\":0}", "Exam fee waived (fee-exempt student).",
+            () => HandlePostPaymentRegistration(logId));
+        if (outcome == PaymentCompletionOutcome.Completed)
+        {
+            await auditLogWriter.LogAsync(ActivityTypes.PaymentProcessed,
+                $"Exam fee waived for disabled student (Invoice {invoiceNumber})",
+                new { invoiceNumber, amount = 0m, method = "waiver", examScheduleId, registrationId = studentRegistrationId },
+                entityName: "PaymentRequestLog", entityId: logId.ToString());
+            await CompleteExamFormSubmissionAsync(logId, invoiceNumber);
+        }
         return RedirectToAction(nameof(PaymentSuccess));
     }
 
@@ -1250,34 +1257,44 @@ public class StudentDashboardController(
         var sessionLogId = HttpContext.Session.GetInt32("ESewaLogId");
         HttpContext.Session.Remove("ESewaLogId");
 
-        // UUID-based lookup survives session loss (eSewa redirect may clear session).
-        int? resolvedLogId = sessionLogId;
-        if (!resolvedLogId.HasValue && !string.IsNullOrEmpty(uuid))
+        // Every log this callback touches must belong to the signed-in student. The
+        // uuid in the query string and the session value are only hints for finding it.
+        var ownRegistrationId = await GetOwnStudentRegistrationIdAsync();
+
+        // UUID-based lookup survives session loss (eSewa redirect may clear session)
+        // and names the payment eSewa is actually returning for, so it goes first.
+        int? resolvedLogId = null;
+        if (!string.IsNullOrEmpty(uuid))
         {
-            var logByUuid = await dashboardService.FindPaymentLogByTransactionUuidAsync(uuid);
-            if (logByUuid != null) resolvedLogId = logByUuid.Id;
+            var logByUuid = await dashboardService.GetPaymentLogByProviderReferenceAsync(uuid);
+            if (IsOwnPaymentLog(logByUuid, ownRegistrationId)) resolvedLogId = logByUuid!.Id;
+        }
+        if (!resolvedLogId.HasValue && sessionLogId.HasValue)
+        {
+            var logBySession = await dashboardService.GetPaymentLogByIdAsync(sessionLogId.Value);
+            if (IsOwnPaymentLog(logBySession, ownRegistrationId)) resolvedLogId = sessionLogId;
         }
         // Last resort: look up the most recent pending log for the logged-in student.
-        if (!resolvedLogId.HasValue)
+        if (!resolvedLogId.HasValue && ownRegistrationId.HasValue)
         {
-            var callbackUser = await userManager.GetUserAsync(User);
-            if (callbackUser != null)
+            var pendingLog = await dashboardService.FindPendingPaymentLogByStudentAsync(ownRegistrationId.Value);
+            if (pendingLog != null)
             {
-                var registration = await dashboardService.GetStudentRegistrationByEmailAsync(callbackUser.Email ?? "");
-                if (registration != null)
-                {
-                    var pendingLog = await dashboardService.FindPendingPaymentLogByStudentAsync(registration.Id);
-                    if (pendingLog != null)
-                    {
-                        resolvedLogId = pendingLog.Id;
-                        logger.LogInformation("ESewaCallback: Fallback lookup found logId={LogId} for studentRegId={StudentRegId}", resolvedLogId, registration.Id);
-                    }
-                }
+                resolvedLogId = pendingLog.Id;
+                logger.LogInformation("ESewaCallback: Fallback lookup found logId={LogId} for studentRegId={StudentRegId}", resolvedLogId, ownRegistrationId);
             }
         }
 
         logger.LogInformation("ESewaCallback hit: sessionLogId={SessionLogId}, uuid={Uuid}, resolvedLogId={ResolvedLogId}, dataPresent={DataPresent}, queryString={QueryString}",
             sessionLogId, uuid, resolvedLogId, !string.IsNullOrEmpty(data), Request.QueryString);
+
+        // Idempotency guard: a payment already completed locally is never processed
+        // again (eSewa redirecting twice, a refresh, or a replayed callback URL).
+        if (resolvedLogId.HasValue)
+        {
+            var alreadyCompleted = await RedirectIfPaymentAlreadyCompletedAsync(resolvedLogId.Value, uuid);
+            if (alreadyCompleted != null) return alreadyCompleted;
+        }
 
         if (string.IsNullOrEmpty(data))
         {
@@ -1306,16 +1323,24 @@ public class StudentDashboardController(
                             logger.LogWarning("ESewaCallback: no callback data but status API reports COMPLETE for logId={LogId}, uuid={Uuid}. Treating as paid.",
                                 resolvedLogId.Value, txUuid);
 
-                            await HandlePostPaymentRegistration(resolvedLogId.Value);
-                            await dashboardService.UpdatePaymentRequestLogAsync(resolvedLogId.Value, eSewaRef, true,
+                            var statusLogId = resolvedLogId.Value;
+                            var statusOutcome = await dashboardService.CompletePaymentOnceAsync(statusLogId, eSewaRef,
                                 System.Text.Json.JsonSerializer.Serialize(status),
-                                "Payment verified via eSewa status check (callback carried no data).");
-                            await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
-                                $"eSewa payment verified via status check (Transaction {eSewaRef})",
-                                new { gateway = "esewa", transactionCode = eSewaRef, transactionUuid = txUuid, amount = status.TotalAmount },
-                                entityName: "PaymentRequestLog", entityId: resolvedLogId.Value.ToString());
+                                "Payment verified via eSewa status check (callback carried no data).",
+                                () => HandlePostPaymentRegistration(statusLogId));
 
-                            await CompleteExamFormSubmissionAsync(resolvedLogId.Value, eSewaRef);
+                            if (statusOutcome == PaymentCompletionOutcome.DuplicateGatewayTransaction)
+                                return await HoldDuplicateGatewayTransactionAsync("esewa", statusLogId, eSewaRef, System.Text.Json.JsonSerializer.Serialize(status));
+
+                            if (statusOutcome == PaymentCompletionOutcome.Completed)
+                            {
+                                await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
+                                    $"eSewa payment verified via status check (Transaction {eSewaRef})",
+                                    new { gateway = "esewa", transactionCode = eSewaRef, transactionUuid = txUuid, amount = status.TotalAmount },
+                                    entityName: "PaymentRequestLog", entityId: statusLogId.ToString());
+                                await CompleteExamFormSubmissionAsync(statusLogId, eSewaRef);
+                            }
+
                             TempData["TransactionCode"] = eSewaRef;
                             TempData["TransactionUuid"] = txUuid;
                             return RedirectToAction(nameof(PaymentSuccess));
@@ -1441,6 +1466,36 @@ public class StudentDashboardController(
                 return RedirectToAction(nameof(PaymentSuccess));
             }
 
+            // The signature is valid, so the payload itself says which payment this is.
+            // Complete only the log that was started with that transaction uuid and that
+            // belongs to this student; a signed response from one payment must never
+            // settle a different, unpaid log.
+            var paidLog = string.IsNullOrWhiteSpace(response.TransactionUuid)
+                ? null
+                : await dashboardService.GetPaymentLogByProviderReferenceAsync(response.TransactionUuid);
+            if (!IsOwnPaymentLog(paidLog, ownRegistrationId))
+                paidLog = null;
+
+            if (paidLog?.Id != resolvedLogId)
+            {
+                logger.LogWarning("ESewaCallback: payload uuid {Uuid} belongs to logId={PaidLogId}, not the resolved logId={ResolvedLogId}. Using the payload's log.",
+                    response.TransactionUuid, paidLog?.Id, resolvedLogId);
+                if (paidLog == null)
+                    await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+                        "eSewa callback payload did not match any payment started by this student",
+                        new { gateway = "esewa", reason = "uuid_not_owned", transactionUuid = response.TransactionUuid, resolvedLogId }, AuditSeverity.Warning);
+            }
+
+            log = paidLog;
+            resolvedLogId = paidLog?.Id;
+            if (log != null) TempData["ExamScheduleId"] = log.ExamScheduleId;
+
+            if (resolvedLogId.HasValue)
+            {
+                var alreadyCompleted = await RedirectIfPaymentAlreadyCompletedAsync(resolvedLogId.Value, response.TransactionUuid);
+                if (alreadyCompleted != null) return alreadyCompleted;
+            }
+
             var verified = await esewaService.VerifyTransactionAsync(response.TransactionUuid!, response.TotalAmount);
             var verifyData = verified != null
                 ? System.Text.Json.JsonSerializer.Serialize(verified)
@@ -1486,19 +1541,39 @@ public class StudentDashboardController(
                 return RedirectToAction(nameof(PaymentSuccess));
             }
 
-            if (resolvedLogId.HasValue)
+            // Amount check: eSewa was asked for the log's amount in whole rupees. A paid
+            // amount that differs is never auto-confirmed; hold it for the exam office.
+            if (log != null && decimal.Round(response.TotalAmount) != decimal.Round(log.Amount))
             {
-                await HandlePostPaymentRegistration(resolvedLogId.Value);
-                await dashboardService.UpdatePaymentRequestLogAsync(resolvedLogId.Value, eSewaRef, true, combinedData, "Payment verified via eSewa.");
-                await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
-                    $"eSewa payment verified (Transaction {eSewaRef})",
-                    new { gateway = "esewa", transactionCode = eSewaRef, transactionUuid = response.TransactionUuid, amount = response.TotalAmount },
-                    entityName: "PaymentRequestLog", entityId: resolvedLogId.Value.ToString());
+                logger.LogWarning("ESewaCallback: amount mismatch for logId={LogId}. eSewa={Paid}, expected={Expected}. Holding for reconciliation.",
+                    log.Id, response.TotalAmount, log.Amount);
+                await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+                    $"eSewa amount mismatch (Transaction {eSewaRef}) - held pending for reconciliation",
+                    new { gateway = "esewa", transactionUuid = response.TransactionUuid, paid = response.TotalAmount, expected = log.Amount, reason = "amount_mismatch" }, AuditSeverity.Warning);
+                await dashboardService.MarkPaymentLogPendingVerificationAsync(log.Id, combinedData, "eSewa amount mismatch; held pending for exam office verification.");
+                TempData["PaymentUnderVerification"] = true;
+                TempData["SuccessMessage"] = PaymentUnderVerificationMessage;
+                TempData["TransactionUuid"] = response.TransactionUuid;
+                return RedirectToAction(nameof(PaymentSuccess));
             }
 
             if (resolvedLogId.HasValue)
             {
-                await CompleteExamFormSubmissionAsync(resolvedLogId.Value, eSewaRef);
+                var paidLogId = resolvedLogId.Value;
+                var outcome = await dashboardService.CompletePaymentOnceAsync(paidLogId, eSewaRef, combinedData,
+                    "Payment verified via eSewa.", () => HandlePostPaymentRegistration(paidLogId));
+
+                if (outcome == PaymentCompletionOutcome.DuplicateGatewayTransaction)
+                    return await HoldDuplicateGatewayTransactionAsync("esewa", paidLogId, eSewaRef, combinedData);
+
+                if (outcome == PaymentCompletionOutcome.Completed)
+                {
+                    await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
+                        $"eSewa payment verified (Transaction {eSewaRef})",
+                        new { gateway = "esewa", transactionCode = eSewaRef, transactionUuid = response.TransactionUuid, amount = response.TotalAmount },
+                        entityName: "PaymentRequestLog", entityId: paidLogId.ToString());
+                    await CompleteExamFormSubmissionAsync(paidLogId, eSewaRef);
+                }
             }
             else
             {
@@ -1553,7 +1628,7 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return NotFound("Student registration not found.");
 
-        var invoiceNumber = $"INV-{DateTime.Now:yyyyMMddHHmmss}-{registration.Id}";
+        var invoiceNumber = NewInvoiceNumber(registration.Id);
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
         var selectionValidation = await ValidateSubjectSelectionAsync(examScheduleId, selection, user.Id);
@@ -1653,43 +1728,48 @@ public class StudentDashboardController(
 
         try
         {
-            // Resolve the originating log from the signed state token first (the primary,
-            // forgery-resistant path), falling back to the invoice number Khalti echoes back.
-            int? resolvedLogId = null;
+            // Resolve the originating log from the signed state token first, then the
+            // invoice number Khalti echoes back, then the pidx itself. Whichever way it is
+            // found, the log is only accepted when it is a Khalti log that belongs to the
+            // signed-in student AND was started with this exact pidx. Without the pidx
+            // match, the pidx of one paid transaction could settle any other Khalti log.
+            var ownRegistrationId = await GetOwnStudentRegistrationIdAsync();
+
+            bool IsBoundKhaltiLog(PaymentRequestLog? candidate) =>
+                IsOwnPaymentLog(candidate, ownRegistrationId)
+                && string.Equals(candidate!.PaymentProvider, PaymentProviders.Khalti, StringComparison.OrdinalIgnoreCase)
+                && (candidate.ProviderReferenceId == pidx || candidate.TransactionId == pidx);
+
+            PaymentRequestLog? log = null;
+
             var requestedLogId = paymentStateTokenService.Verify(state);
             if (requestedLogId.HasValue)
-                resolvedLogId = requestedLogId;
-
-            var log = resolvedLogId.HasValue
-                ? await dashboardService.GetPaymentLogByIdAsync(resolvedLogId.Value)
-                : null;
-
-            // The state token must resolve to a Khalti log whose stored pidx matches the
-            // pidx Khalti sent back. If the token is absent/invalid we still allow the
-            // purchase_order_id (invoice) fallback, matching historical behavior.
-            if (log != null &&
-                (string.Equals(log.PaymentProvider, PaymentProviders.Khalti, StringComparison.OrdinalIgnoreCase)) &&
-                (!string.IsNullOrEmpty(log.ProviderReferenceId) && log.ProviderReferenceId != pidx) &&
-                (!string.IsNullOrEmpty(log.TransactionId) && log.TransactionId != pidx))
             {
-                logger.LogWarning("KhaltiCallback: state token resolved logId={LogId} but pidx {Pidx} does not match stored reference.", log.Id, pidx);
-                log = null;
-                resolvedLogId = null;
+                var stateLog = await dashboardService.GetPaymentLogByIdAsync(requestedLogId.Value);
+                if (IsBoundKhaltiLog(stateLog))
+                    log = stateLog;
+                else
+                    logger.LogWarning("KhaltiCallback: state token resolved logId={LogId} but it is not this student's log for pidx {Pidx}.", requestedLogId, pidx);
             }
 
             if (log == null && !string.IsNullOrEmpty(purchase_order_id))
             {
                 var invoiceLog = await dashboardService.GetPaymentLogByInvoiceNumberAsync(purchase_order_id);
-                if (invoiceLog != null &&
-                    (string.Equals(invoiceLog.PaymentProvider, PaymentProviders.Khalti, StringComparison.OrdinalIgnoreCase) ||
-                     invoiceLog.ProviderReferenceId == pidx ||
-                     invoiceLog.TransactionId == pidx))
+                if (IsBoundKhaltiLog(invoiceLog))
                 {
                     log = invoiceLog;
-                    resolvedLogId = invoiceLog.Id;
-                    logger.LogInformation("KhaltiCallback: resolved log via invoice fallback logId={LogId}", invoiceLog.Id);
+                    logger.LogInformation("KhaltiCallback: resolved log via invoice fallback logId={LogId}", invoiceLog!.Id);
                 }
             }
+
+            if (log == null)
+            {
+                var pidxLog = await dashboardService.GetPaymentLogByProviderReferenceAsync(pidx!);
+                if (IsBoundKhaltiLog(pidxLog))
+                    log = pidxLog;
+            }
+
+            int? resolvedLogId = log?.Id;
 
             // Idempotency guard: a payment already completed locally must not be processed
             // again (e.g. Khalti redirecting the user twice, or a replayed callback).
@@ -1807,25 +1887,27 @@ public class StudentDashboardController(
 
             logger.LogInformation("Khalti payment successful: transaction_id={TransactionId}", khaltiTransactionId);
 
-            // Resolve / confirm which log to complete. Prefer the state-token log; if we
-            // could not resolve it (session lost / token expired), fall back to the pidx,
-            // invoice, or failing that, record a pending-verification orphan.
+            // The log was resolved (and bound to this pidx and student) above. If it
+            // could not be, the payment is recorded as a pending-verification orphan.
             int? completedLogId = resolvedLogId;
-            if (!completedLogId.HasValue)
-            {
-                var byReference = await dashboardService.GetPaymentLogByProviderReferenceAsync(pidx!);
-                if (byReference != null) completedLogId = byReference.Id;
-            }
 
             if (completedLogId.HasValue)
             {
-                await HandlePostPaymentRegistration(completedLogId.Value);
-                await dashboardService.UpdatePaymentRequestLogAsync(completedLogId.Value, khaltiTransactionId, true, responseData, "Payment verified via Khalti.");
-                await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
-                    $"Khalti payment verified (Transaction {khaltiTransactionId})",
-                    new { gateway = "khalti", pidx, transactionId = khaltiTransactionId, amount = lookup?.TotalAmount, verifiedByIdentity = User?.Identity?.IsAuthenticated == true ? "student" : "system" },
-                    entityName: "PaymentRequestLog", entityId: completedLogId.Value.ToString());
-                await CompleteExamFormSubmissionAsync(completedLogId.Value, khaltiTransactionId);
+                var paidLogId = completedLogId.Value;
+                var outcome = await dashboardService.CompletePaymentOnceAsync(paidLogId, khaltiTransactionId, responseData,
+                    "Payment verified via Khalti.", () => HandlePostPaymentRegistration(paidLogId));
+
+                if (outcome == PaymentCompletionOutcome.DuplicateGatewayTransaction)
+                    return await HoldDuplicateGatewayTransactionAsync("khalti", paidLogId, khaltiTransactionId, responseData);
+
+                if (outcome == PaymentCompletionOutcome.Completed)
+                {
+                    await auditLogWriter.LogAsync(ActivityTypes.PaymentVerified,
+                        $"Khalti payment verified (Transaction {khaltiTransactionId})",
+                        new { gateway = "khalti", pidx, transactionId = khaltiTransactionId, amount = lookup?.TotalAmount, verifiedByIdentity = User?.Identity?.IsAuthenticated == true ? "student" : "system" },
+                        entityName: "PaymentRequestLog", entityId: paidLogId.ToString());
+                    await CompleteExamFormSubmissionAsync(paidLogId, khaltiTransactionId);
+                }
             }
             else
             {
@@ -2100,6 +2182,59 @@ public class StudentDashboardController(
         }
     }
 
+    // Invoice numbers used to be the timestamp plus the registration id, so a double
+    // click inside one second produced two logs with the same invoice. The random
+    // suffix makes every payment attempt's invoice distinct.
+    private static string NewInvoiceNumber(int studentRegistrationId) =>
+        $"INV-{DateTime.Now:yyyyMMddHHmmss}-{studentRegistrationId}-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3))}";
+
+    private async Task<int?> GetOwnStudentRegistrationIdAsync()
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user == null) return null;
+
+        var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
+        return registration?.Id;
+    }
+
+    private static bool IsOwnPaymentLog(PaymentRequestLog? log, int? ownStudentRegistrationId) =>
+        log != null
+        && ownStudentRegistrationId.HasValue
+        && log.StudentRegistrationId == ownStudentRegistrationId.Value;
+
+    // Returns the success redirect when the log is already paid, otherwise null.
+    private async Task<IActionResult?> RedirectIfPaymentAlreadyCompletedAsync(int logId, string? gatewayReference)
+    {
+        var log = await dashboardService.GetPaymentLogByIdAsync(logId);
+        if (log == null || log.PaymentRequestLogStatus != 1)
+            return null;
+
+        logger.LogInformation("Payment logId={LogId} is already completed; ignoring duplicate callback.", logId);
+        TempData["ExamScheduleId"] = log.ExamScheduleId;
+        TempData["TransactionCode"] = log.ProviderTransactionId ?? log.TransactionId;
+        TempData["TransactionUuid"] = gatewayReference;
+        return RedirectToAction(nameof(PaymentSuccess));
+    }
+
+    // The gateway reference already settled a different payment log. The money for
+    // this log cannot be confirmed automatically, so it is parked for the exam office.
+    private async Task<IActionResult> HoldDuplicateGatewayTransactionAsync(string gateway, int logId, string reference, string responseData)
+    {
+        logger.LogWarning("Gateway reference {Reference} ({Gateway}) already settled another payment; logId={LogId} held for verification.",
+            reference, gateway, logId);
+        await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+            $"{gateway} transaction {reference} was already used to confirm another payment",
+            new { gateway, reference, logId, reason = "duplicate_gateway_transaction" }, AuditSeverity.Warning,
+            entityName: "PaymentRequestLog", entityId: logId.ToString());
+        await dashboardService.MarkPaymentLogPendingVerificationAsync(logId, responseData,
+            "Gateway transaction already settled another payment; held pending for exam office verification.");
+
+        TempData["PaymentUnderVerification"] = true;
+        TempData["SuccessMessage"] = PaymentUnderVerificationMessage;
+        TempData["TransactionUuid"] = reference;
+        return RedirectToAction(nameof(PaymentSuccess));
+    }
+
     private async Task HandlePostPaymentRegistration(int logId)
     {
         var user = await userManager.GetUserAsync(User);
@@ -2115,6 +2250,12 @@ public class StudentDashboardController(
             logger.LogWarning("HandlePostPaymentRegistration: PaymentLog not found for logId={LogId}", logId);
             return;
         }
+
+        // The registration below is created for the signed-in user from the log's data,
+        // so the log has to be theirs. Callers check this first; throwing here rolls the
+        // completion back if one ever forgets.
+        if (!IsOwnPaymentLog(paymentLog, await GetOwnStudentRegistrationIdAsync()))
+            throw new InvalidOperationException($"Payment log {logId} does not belong to the signed-in student.");
 
         // A confirmed payment while the form is rejected with an older confirmed
         // payment is a reapply top-up: revive the rejected registration with this
@@ -2424,27 +2565,21 @@ public class StudentDashboardController(
 
         if (examSubjectResultId.HasValue)
         {
-            var result = await context.ExamSubjectResults
-                .AsNoTracking()
-                .Include(esr => esr.SubjectOffering)
-                    .ThenInclude(so => so!.SubjectCatalog)
-                .Include(esr => esr.ExamRegistration)
-                .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId.Value);
+            // Only one of the student's own published results; any other id is not found.
+            var result = await dashboardService.GetOwnPublishedSubjectResultAsync(user.Id, examSubjectResultId.Value);
+            if (result == null) return NotFound();
 
-            if (result != null)
+            ViewBag.SubjectName = result.SubjectOffering?.SubjectCatalog?.SubjectName;
+            ViewBag.OriginalGrade = result.GradeLetter;
+            ViewBag.OriginalMarks = result.ObtainedMarks;
+
+            if (result.ExamRegistration != null)
             {
-                ViewBag.SubjectName = result.SubjectOffering?.SubjectCatalog?.SubjectName;
-                ViewBag.OriginalGrade = result.GradeLetter;
-                ViewBag.OriginalMarks = result.ObtainedMarks;
-
-                if (result.ExamRegistration != null)
-                {
-                    var schedule = await dashboardService.GetExamScheduleByIdAsync(result.ExamRegistration.ExamScheduleId);
-                    result.ExamRegistration.ExamSchedule = schedule;
-                }
-
-                ViewBag.ExamScheduleName = result.ExamRegistration?.ExamSchedule?.ExamScheduleName;
+                var schedule = await dashboardService.GetExamScheduleByIdAsync(result.ExamRegistration.ExamScheduleId);
+                result.ExamRegistration.ExamSchedule = schedule;
             }
+
+            ViewBag.ExamScheduleName = result.ExamRegistration?.ExamSchedule?.ExamScheduleName;
         }
 
         ViewBag.ExamSubjectResultId = examSubjectResultId;
@@ -2462,9 +2597,9 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return RedirectToAction(nameof(Profile));
 
-        var result = await context.ExamSubjectResults
-            .AsNoTracking()
-            .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId);
+        // A request can only be raised against the student's own published result. It
+        // copies the grade and marks, so anyone else's result must not be accepted.
+        var result = await dashboardService.GetOwnPublishedSubjectResultAsync(user.Id, examSubjectResultId);
 
         if (result == null) return NotFound();
 

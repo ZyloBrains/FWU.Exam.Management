@@ -2,11 +2,15 @@ using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Web.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
+// A backup holds every tenant's data and a restore replaces it, so this is for the
+// system administrator only, whatever permissions a tenant's roles have been given.
 [Area("Core")]
+[Authorize(Roles = Role.SuperAdmin)]
 [RequirePermission("backuprestore.manage")]
 public class BackupRestoreController(IBackupRestoreService backupRestoreService, IAuditLogWriter auditLogWriter) : Controller
 {
@@ -53,13 +57,21 @@ public class BackupRestoreController(IBackupRestoreService backupRestoreService,
 
     public IActionResult Download(string fileName)
     {
-        var backupDir = backupRestoreService.GetBackupDirectory();
-        var filePath = Path.Combine(backupDir, fileName);
+        string filePath;
+        try
+        {
+            filePath = backupRestoreService.ResolveBackupFile(fileName);
+        }
+        catch (InvalidOperationException)
+        {
+            return NotFound();
+        }
+
         if (!System.IO.File.Exists(filePath))
             return NotFound();
 
-        var fileBytes = System.IO.File.ReadAllBytes(filePath);
-        return File(fileBytes, "application/octet-stream", fileName);
+        // Streamed from disk: a backup can be far larger than the server's memory.
+        return PhysicalFile(filePath, "application/octet-stream", Path.GetFileName(filePath));
     }
 
     [HttpPost]
@@ -68,8 +80,7 @@ public class BackupRestoreController(IBackupRestoreService backupRestoreService,
     {
         try
         {
-            var backupDir = backupRestoreService.GetBackupDirectory();
-            var filePath = Path.Combine(backupDir, fileName);
+            var filePath = backupRestoreService.ResolveBackupFile(fileName);
             if (System.IO.File.Exists(filePath))
             {
                 System.IO.File.Delete(filePath);

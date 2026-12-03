@@ -208,7 +208,7 @@
         function resetSelect(selectId, placeholder) {
             var el = $(selectId);
             if (el.data('select2')) el.select2('destroy');
-            el.empty().append('<option value="">' + placeholder + '</option>');
+            el.empty().append('<option value="">' + esc(placeholder) + '</option>');
             el.prop('disabled', true).select2({ width: 'resolve' });
         }
 
@@ -220,7 +220,7 @@
             $.getJSON(tenantUrl("/Exams/ExamSchedules/GetSemestersByAcademicYear"), { academicYearId: academicYearId, programId: programId }, function (data) {
                 var el = $('#SemesterInstanceId');
                 $.each(data, function (i, s) {
-                    el.append('<option value="' + s.id + '">' + s.name + '</option>');
+                    el.append('<option value="' + s.id + '">' + esc(s.name) + '</option>');
                 });
                 el.prop('disabled', false).select2({ width: 'resolve' });
             });

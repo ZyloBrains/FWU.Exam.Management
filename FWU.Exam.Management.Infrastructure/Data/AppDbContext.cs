@@ -385,6 +385,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(er => er.SemesterEnrollmentId)
             .HasFilter("[SemesterEnrollmentId] IS NOT NULL");
 
+        // The student an exam form belongs to. Restrict: a student with exam forms
+        // cannot be deleted out from under their marks.
+        builder.Entity<ExamRegistration>()
+            .HasOne(er => er.StudentRegistration)
+            .WithMany()
+            .HasForeignKey(er => er.StudentRegistrationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ExamRegistration>()
+            .HasIndex(er => new { er.StudentRegistrationId, er.IsActive })
+            .HasFilter("[StudentRegistrationId] IS NOT NULL");
+
 
 
         builder.Entity<StudentRegistration>()
@@ -515,6 +527,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<ResultRecord>()
             .ToTable("ResultRecords")
             .HasKey(rr => rr.Id);
+
+        // A student's published results are looked up by registration number.
+        builder.Entity<ResultRecord>()
+            .HasIndex(rr => rr.RegistrationNumber);
 
         builder.Entity<ExamFee>()
             .HasOne(ef => ef.ExamSchedule)
@@ -650,9 +666,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(esr => new { esr.ExamScheduleId, esr.SubjectOfferingId, esr.IsActive })
             .HasFilter("[ExamScheduleId] IS NOT NULL");
 
+        // Marksheets, admit cards and the student dashboard look results up by
+        // registration alone. This index must stay unfiltered: with a filter on
+        // ExamScheduleId SQL Server cannot use it for those lookups and scans the
+        // whole table instead. The included columns cover the subject join and the
+        // tenant filter.
         builder.Entity<ExamSubjectResult>()
             .HasIndex(esr => new { esr.ExamRegistrationId, esr.ExamScheduleId, esr.IsActive })
-            .HasFilter("[ExamScheduleId] IS NOT NULL");
+            .IncludeProperties(esr => new { esr.SubjectOfferingId, esr.TenantId });
 
         builder.Entity<ExamSlot>()
             .HasOne(ess => ess.ExamSchedule)
@@ -797,6 +818,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<PaymentRequestLog>()
             .HasIndex(prl => new { prl.ExamScheduleId, prl.StudentRegistrationId, prl.PaymentRequestLogStatus });
 
+        // One gateway transaction settles one payment log. The key is only written when a
+        // gateway payment completes, so historical rows (null) never block the index.
+        builder.Entity<PaymentRequestLog>()
+            .HasIndex(prl => prl.GatewaySettlementKey)
+            .IsUnique()
+            .HasFilter("[GatewaySettlementKey] IS NOT NULL");
+
         builder.Entity<PaymentResponseLog>()
             .HasOne(prl => prl.PaymentRequestLog)
             .WithMany(pr => pr.PaymentResponseLog)
@@ -879,6 +907,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .WithMany(gs => gs.GradeDefinitions)
             .HasForeignKey(gd => gd.GradingSchemeId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A grade is the highest band whose floor a percentage reaches, so two bands of
+        // one scheme must never share a floor.
+        builder.Entity<GradeDefinition>()
+            .HasIndex(gd => new { gd.GradingSchemeId, gd.MinPercentage })
+            .IsUnique();
 
         builder.Entity<ApplicationVoucher>(e => e.Property(x => x.Amount).HasPrecision(18, 2));
         builder.Entity<College>(e => e.Property(x => x.AllocatedAmount).HasPrecision(18, 2));
@@ -1122,8 +1156,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<SemesterEnrollment>()
             .HasIndex(se => new { se.StudentAdmissionId, se.EnrollmentStatus });
 
+        // A registration number is unique across the whole system, not only within a
+        // tenant: it is the student's login name, and login accounts belong to no tenant.
         builder.Entity<StudentRegistration>()
-            .HasIndex(sr => new { sr.TenantId, sr.RegistrationNumber })
+            .HasIndex(sr => sr.RegistrationNumber)
             .IsUnique()
             .HasFilter("[RegistrationNumber] IS NOT NULL");
 

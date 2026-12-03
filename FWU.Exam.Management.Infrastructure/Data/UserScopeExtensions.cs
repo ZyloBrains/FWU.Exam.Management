@@ -1,6 +1,7 @@
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Exams;
+using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -141,6 +142,20 @@ public static class UserScopeExtensions
         return query.Where(er => false);
     }
 
+    /// <summary>
+    /// Entrance applications an admin may review: a college admin only those made to
+    /// their own college, a faculty admin only those for their faculty's programs.
+    /// </summary>
+    public static IQueryable<EntranceExamApplication> ApplyScope(this IQueryable<EntranceExamApplication> query, IUserContext user)
+    {
+        if (user.IsSuperAdmin) return query;
+        if (user.IsCollegeAdmin && user.CollegeId.HasValue)
+            return query.Where(a => a.CollegeId == user.CollegeId.Value);
+        if (user.IsFacultyAdmin && user.FacultyId.HasValue)
+            return query.Where(a => a.Program != null && a.Program.FacultyId == user.FacultyId.Value);
+        return query.Where(a => false);
+    }
+
     public static IQueryable<ExamSchedule> ApplyScope(this IQueryable<ExamSchedule> query, IUserContext user)
     {
         if (user.IsSuperAdmin) return query;
@@ -195,6 +210,23 @@ public static class UserScopeExtensions
             return query.Where(rr => rr.ExamRegistration != null &&
                 rr.ExamRegistration.Program != null && rr.ExamRegistration.Program.FacultyId == user.FacultyId.Value);
         return query.Where(rr => false);
+    }
+
+    /// <summary>
+    /// Payments a signed-in admin may see or act on: a college admin only their own
+    /// college's students, a faculty admin only their faculty's programs. A caller with
+    /// no admin role (or no signed-in user at all) gets nothing.
+    /// </summary>
+    public static IQueryable<PaymentRequestLog> ApplyScope(this IQueryable<PaymentRequestLog> query, IUserContext user)
+    {
+        if (user.IsSuperAdmin) return query;
+        if (user.IsCollegeAdmin && user.CollegeId.HasValue)
+            return query.Where(l => l.StudentRegistration != null && l.StudentRegistration.CollegeId == user.CollegeId.Value);
+        if (user.IsFacultyAdmin && user.FacultyId.HasValue)
+            return query.Where(l =>
+                (l.ExamSchedule != null && l.ExamSchedule.Program != null && l.ExamSchedule.Program.FacultyId == user.FacultyId.Value) ||
+                (l.StudentRegistration != null && l.StudentRegistration.Program != null && l.StudentRegistration.Program.FacultyId == user.FacultyId.Value));
+        return query.Where(l => false);
     }
 
     public static IQueryable<AppUser> ApplyScope(this IQueryable<AppUser> query, IUserContext user)

@@ -98,6 +98,36 @@ public class TenantAuthorizationMiddlewareTests
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
+    [Fact]
+    public async Task AllowedTenants_AreReloadedAfterFiveMinutes_EvenWhileTheUserKeepsWorking()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTenantData);
+        var clock = new TestClock(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+        using var cache = new MemoryCache(new MemoryCacheOptions { Clock = new TestCacheClock(clock) });
+
+        Assert.True(await IsLetIntoOtherTenantAsync(db, cache, CollegeAdminId));
+
+        // The admin is moved out of the college behind the cache.
+        var admin = db.Context.Users.Single(u => u.Id == CollegeAdminId);
+        admin.CollegeId = null;
+        admin.FacultyId = 1;
+        db.Context.SaveChanges();
+
+        // They keep working, a request every four minutes. An entry whose life is
+        // extended by each use would never expire.
+        clock.Advance(TimeSpan.FromMinutes(4));
+        Assert.True(await IsLetIntoOtherTenantAsync(db, cache, CollegeAdminId));
+        clock.Advance(TimeSpan.FromMinutes(4));
+        Assert.False(await IsLetIntoOtherTenantAsync(db, cache, CollegeAdminId));
+    }
+
+    private static async Task<bool> IsLetIntoOtherTenantAsync(TestDb db, IMemoryCache cache, string userId)
+    {
+        var nextCalled = false;
+        await InvokeAsync(CreateContext(userId, "/Dashboard/Index"), db, cache, OtherTenantContext(), () => nextCalled = true);
+        return nextCalled;
+    }
+
     private static async Task InvokeAsync(
         DefaultHttpContext context,
         TestDb db,

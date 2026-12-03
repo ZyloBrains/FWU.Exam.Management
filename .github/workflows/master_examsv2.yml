@@ -39,6 +39,11 @@ jobs:
       - name: Build with dotnet
         run: dotnet build --configuration Release
 
+      # A failing test stops the deploy. Tests marked KnownFailure are excluded here
+      # and reported by the CI workflow until someone decides what they should assert.
+      - name: Test
+        run: dotnet test tests/FWU.Exam.Management.Infrastructure.Tests --configuration Release --no-build --filter "Category!=KnownFailure"
+
       - name: dotnet publish
         run: dotnet publish FWU.Exam.Management.Web/FWU.Exam.Management.Web.csproj -c Release -o ${{env.DOTNET_ROOT}}/myapp
 
