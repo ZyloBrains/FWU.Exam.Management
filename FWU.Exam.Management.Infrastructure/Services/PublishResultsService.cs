@@ -33,6 +33,10 @@ public class PublishResultsService(
             .FirstOrDefaultAsync(c => c.Id == collegeId);
 
         var registrations = await LoadRegistrationsWithResults(examScheduleId, collegeId);
+        var notClearedCount = await context.ExamRegistrations
+            .AsNoTracking()
+            .CountAsync(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId && r.IsActive)
+            - registrations.Count;
 
         var gradingScheme = gradeCalculationService.ResolveSchemeForProgram(
             schedule.ProgramId,
@@ -192,6 +196,7 @@ public class PublishResultsService(
             AcademicYearName = schedule.SemesterInstance?.AcademicYear?.AcademicYearName,
             Students = students,
             TotalStudents = students.Count,
+            NotClearedCount = notClearedCount,
             SubjectsCount = subjectOfferings.Count
         };
     }
@@ -307,6 +312,9 @@ public class PublishResultsService(
                 .ThenInclude(se => se!.StudentAdmission)
             .Include(r => r.ApplicationVoucher)
             .Where(r => r.ExamScheduleId == examScheduleId && r.CollegeId == collegeId && r.IsActive)
+            // Only a cleared form is published. Pending, withheld and rejected forms are
+            // left out, and publishing again removes any result published for them before.
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .ToListAsync();
     }
 

@@ -341,8 +341,8 @@ public class SymbolNumberService(AppDbContext context) : ISymbolNumberService
             .Include(er => er.ApplicationVoucher)
                 .ThenInclude(v => v!.StudentRegistration)
             .Where(er => er.ExamScheduleId == examScheduleId
-                && er.IsActive
-                && er.Status >= RegistrationStatus.CollegeVerified)
+                && er.IsActive)
+            .Where(RegistrationStatusRules.Cleared)
             .AsQueryable();
 
         if (asNoTracking) query = query.AsNoTracking();

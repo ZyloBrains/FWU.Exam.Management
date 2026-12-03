@@ -86,6 +86,18 @@
             </div>
         </div>
 
+        @if (Model.NotClearedCount > 0)
+        {
+            <div role="status" class="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-900">
+                <i class="fas fa-info-circle mt-0.5" aria-hidden="true"></i>
+                <p>
+                    @Model.NotClearedCount exam form@(Model.NotClearedCount == 1 ? " is" : "s are") not included because
+                    @(Model.NotClearedCount == 1 ? "it is" : "they are") pending verification, withheld or rejected.
+                    Their results are not published, and publishing removes any result published for them before.
+                </p>
+            </div>
+        }
+
         <!-- Student Results -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-300 overflow-hidden">
             <div class="p-4 border-b bg-gray-50 flex items-center justify-between">

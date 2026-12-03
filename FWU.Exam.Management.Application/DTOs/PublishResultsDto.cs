@@ -11,6 +11,11 @@ public class PublishResultsPreviewDto
     public string? AcademicYearName { get; set; }
     public List<PublishResultsStudentDto> Students { get; set; } = [];
     public int TotalStudents { get; set; }
+    /// <summary>
+    /// Active exam forms in this schedule and college that are not published because
+    /// they are pending verification, withheld or rejected.
+    /// </summary>
+    public int NotClearedCount { get; set; }
     public int SubjectsCount { get; set; }
 }
 

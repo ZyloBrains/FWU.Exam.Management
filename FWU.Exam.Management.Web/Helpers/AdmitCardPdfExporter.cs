@@ -1,12 +1,41 @@
 using System.IO.Compression;
 using FWU.Exam.Management.Domain.Entities.Exams;
+using FWU.Exam.Management.Domain.Extensions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 namespace FWU.Exam.Management.Web.Helpers;
 
+/// <summary>
+/// Builds an admit card as a one-page A4 PDF. The layout follows the print page
+/// (Areas/Exams/Views/AdmitCards/PrintAdmitCard.cshtml). That page sizes things in CSS
+/// pixels; here they are in points, at 1px = 0.75pt.
+/// </summary>
 public static class AdmitCardPdfExporter
 {
+    private const string Navy = "#1a2a4a";
+    private const string NavySoft = "#2c3e6b";
+    private const string PanelBackground = "#f8fafc";
+    private const string PanelBorder = "#d0d7e2";
+    private const string RowDivider = "#d5dce6";
+    private const string TableBorder = "#b0b8c5";
+    private const string Ink = "#111111";
+
+    /// <summary>An em dash: the subject has no theory or no practical paper.</summary>
+    private static readonly string NoPaper = ((char)0x2014).ToString();
+
+    private const float BodyFontSize = 9.75f;
+    private const float RuleFontSize = 9.4f;
+
+    /// <summary>Width of the logo column and of the photo column, so the title stays centred.</summary>
+    private const float HeaderSideWidth = 90;
+
+    /// <summary>The grey head-and-shoulders shape shown when a card has no photo.</summary>
+    private const string PhotoPlaceholderSvg =
+        "<svg viewBox=\"0 0 100 100\" xmlns=\"http://www.w3.org/2000/svg\">" +
+        "<circle cx=\"50\" cy=\"30\" r=\"22\" fill=\"#b0b8c5\"/>" +
+        "<path d=\"M12 95 Q12 60 50 60 Q88 60 88 95 Z\" fill=\"#b0b8c5\"/></svg>";
+
     private static readonly string[] Rules =
     [
         "Students must keep the admit card with them during the entire period of the examination.",
@@ -23,166 +52,28 @@ public static class AdmitCardPdfExporter
 
     public static byte[] BuildPdf(AdmitCard card, string webRootPath)
     {
+        var logo = LoadImage("images/download.png", webRootPath);
+        var photo = LoadImage(card.PhotoPath, webRootPath);
+        var applicantSignature = LoadImage(card.SignaturePath, webRootPath);
+        var controllerSignature = LoadImage(card.ControllerSignaturePath, webRootPath);
+
         var document = Document.Create(container =>
         {
             container.Page(page =>
             {
                 page.Size(PageSizes.A4);
-                page.MarginVertical(15);
-                page.MarginHorizontal(20);
-                page.DefaultTextStyle(x => x.FontSize(10).FontColor(Colors.Grey.Darken3));
+                page.Margin(20);
+                page.DefaultTextStyle(x => x.FontSize(BodyFontSize).FontColor(Ink));
 
-                page.Header().Column(header =>
+                // The frame is as tall as the card, not the page.
+                page.Content().AlignTop().Border(1).BorderColor(Navy).Padding(14).Column(column =>
                 {
-                    header.Item().Row(row =>
-                    {
-                        row.RelativeItem(1).Column(left =>
-                        {
-                            var logoBytes = GetLogoBytes(webRootPath);
-                            if (logoBytes.Length > 0)
-                                left.Item().Width(80).Height(55).Image(logoBytes).FitArea();
-                        });
-
-                        row.RelativeItem(2).Column(center =>
-                        {
-                            center.Item().AlignCenter().Text("Far Western University")
-                                .FontSize(18).Bold().FontColor("#1a2a4a");
-                            center.Item().AlignCenter().Text("Office of the Controller of Examinations")
-                                .FontSize(11).SemiBold().FontColor("#2c3e6b");
-                            center.Item().AlignCenter().Text("Mahendranagar, Kanchanpur")
-                                .FontSize(10).FontColor(Colors.Grey.Darken1);
-                            center.Item().PaddingTop(4).AlignCenter().Text("ADMIT CARD")
-                                .FontSize(16).Bold().FontColor("#1a2a4a").Underline();
-                        });
-
-                        row.RelativeItem(1).Column(right =>
-                        {
-                            var photoBytes = GetPhotoBytes(card, webRootPath);
-                            if (photoBytes.Length > 0)
-                                right.Item().AlignRight().Width(60).Height(70)
-                                    .Border(1).BorderColor("#1a2a4a").Image(photoBytes).FitArea();
-                        });
-                    });
-
-                    header.Item().PaddingTop(6).LineHorizontal(2).LineColor("#1a2a4a");
-                });
-
-                page.Content().PaddingTop(8).Column(column =>
-                {
-                    // Student Info Grid
-                    var leftItems = new (string Label, string Value)[]
-                    {
-                        ("Symbol No", card.ExamRegistration?.SymbolNumber ?? "-"),
-                        ("Full Name", GetStudentName(card)),
-                        ("Campus", card.Campus ?? card.ExamRegistration?.College?.Name ?? "-"),
-                        ("Level", card.ExamSchedule?.Level?.LevelName ?? card.ExamSchedule?.Program?.Level?.LevelName ?? card.Level ?? "-"),
-                        ("Program", card.ExamSchedule?.Program?.ProgramName ?? card.Program ?? card.ExamRegistration?.Program?.ProgramName ?? "-")
-                    };
-
-                    var rightItems = new (string Label, string Value)[]
-                    {
-                        ("Regd. No", card.RegistrationNumber ?? card.StudentRegistration?.RegistrationNumber ?? "-"),
-                        ("Semester", card.ExamSchedule?.SemesterInstance?.Semester?.Name ?? card.Semester ?? "-"),
-                        ("Exam Type", card.ExamSchedule?.ExamType?.Name ?? card.ExamType ?? "-"),
-                        ("Year", card.ExamSchedule?.SemesterInstance?.AcademicYear?.AcademicYearCode ?? card.Year ?? "-")
-                    };
-
-                    column.Item().Background(Colors.Grey.Lighten5).Border(1).BorderColor(Colors.Grey.Lighten2)
-                        .Padding(8).Row(row =>
-                        {
-                            row.RelativeItem().Column(col =>
-                            {
-                                foreach (var item in leftItems)
-                                    AddInfoRow(col, item.Label, item.Value);
-                            });
-
-                            row.RelativeItem().Column(col =>
-                            {
-                                foreach (var item in rightItems)
-                                    AddInfoRow(col, item.Label, item.Value);
-                            });
-                        });
-
-                    column.Item().PaddingTop(6);
-
-                    // Subject Table
-                    var subjects = card.Subjects ?? [];
-                    if (subjects.Count > 0)
-                    {
-                        column.Item().Table(table =>
-                        {
-                            table.ColumnsDefinition(columns =>
-                            {
-                                columns.ConstantColumn(30);
-                                columns.RelativeColumn(1);
-                                columns.RelativeColumn(2.5f);
-                                columns.ConstantColumn(50);
-                                columns.ConstantColumn(50);
-                                columns.RelativeColumn(1);
-                            });
-
-                            table.Header(header =>
-                            {
-                                header.Cell().Background("#1a2a4a").Padding(4).Text("S.N.").Bold().FontColor(Colors.White).FontSize(9);
-                                header.Cell().Background("#1a2a4a").Padding(4).Text("Subject Code").Bold().FontColor(Colors.White).FontSize(9);
-                                header.Cell().Background("#1a2a4a").Padding(4).Text("Subject Name").Bold().FontColor(Colors.White).FontSize(9);
-                                header.Cell().Background("#1a2a4a").Padding(4).AlignCenter().Text("Theory").Bold().FontColor(Colors.White).FontSize(9);
-                                header.Cell().Background("#1a2a4a").Padding(4).AlignCenter().Text("Practical").Bold().FontColor(Colors.White).FontSize(9);
-                                header.Cell().Background("#1a2a4a").Padding(4).Text("Remarks").Bold().FontColor(Colors.White).FontSize(9);
-                            });
-
-                            int sn = 1;
-                            foreach (var sub in subjects)
-                            {
-                                table.Cell().Padding(4).Text(sn.ToString()).FontSize(9);
-                                table.Cell().Padding(4).Text(sub.Code ?? "-").FontSize(9);
-                                table.Cell().Padding(4).Text(sub.Name ?? "-").FontSize(9);
-                                table.Cell().Padding(4).AlignCenter().Text(sub.Theory ? "Y" : "-").FontSize(9);
-                                table.Cell().Padding(4).AlignCenter().Text(sub.Practical ? "Y" : "-").FontSize(9);
-                                table.Cell().Padding(4).Text(sub.Remarks ?? "").FontSize(9);
-                                sn++;
-                            }
-                        });
-                    }
-
-                    column.Item().PaddingTop(6);
-
-                    // Rules
-                    column.Item().BorderTop(2).BorderColor("#1a2a4a").PaddingTop(4).Column(rulesCol =>
-                    {
-                        rulesCol.Item().AlignCenter().Text("Important Instructions")
-                            .FontSize(11).Bold().FontColor("#1a2a4a");
-
-                        rulesCol.Item().PaddingTop(4).Column(list =>
-                        {
-                            for (int i = 0; i < Rules.Length; i++)
-                            {
-                                list.Item().PaddingBottom(2).Row(row =>
-                                {
-                                    row.ConstantItem(18).Text($"{i + 1}.").FontSize(8.5f).Bold().FontColor("#1a2a4a");
-                                    row.RelativeItem().Text(Rules[i]).FontSize(8.5f).FontColor(Colors.Grey.Darken2);
-                                });
-                            }
-                        });
-                    });
-
-                    column.Item().PaddingTop(6).BorderTop(2).BorderColor("#1a2a4a").PaddingTop(8).Row(row =>
-                    {
-                        row.RelativeItem().Column(col =>
-                        {
-                            var sigBytes = GetSignatureBytes(card.SignaturePath, webRootPath);
-                            if (sigBytes.Length > 0)
-                                col.Item().AlignCenter().Width(110).Height(40).Image(sigBytes).FitArea();
-                            col.Item().PaddingTop(8).AlignCenter().Text("Full Signature of Applicant").FontSize(9).FontColor("#1a2a4a");
-                        });
-                        row.RelativeItem().Column(col =>
-                        {
-                            var ctrlSigBytes = GetSignatureBytes(card.ControllerSignaturePath, webRootPath);
-                            if (ctrlSigBytes.Length > 0)
-                                col.Item().AlignCenter().Width(110).Height(40).Image(ctrlSigBytes).FitArea();
-                            col.Item().PaddingTop(8).AlignCenter().Text("Signature of Controller").FontSize(9).FontColor("#1a2a4a");
-                        });
-                    });
+                    column.Item().Element(c => ComposeHeader(c, logo, photo));
+                    column.Item().PaddingTop(9).Element(c => ComposeStudentInfo(c, card));
+                    column.Item().PaddingTop(8).Element(c => ComposeSubjects(c, card.Subjects ?? []));
+                    column.Item().PaddingTop(8).Element(ComposeRules);
+                    column.Item().PaddingTop(6).ShowEntire()
+                        .Element(c => ComposeSignatures(c, applicantSignature, controllerSignature));
                 });
             });
         });
@@ -207,52 +98,288 @@ public static class AdmitCardPdfExporter
         return memoryStream.ToArray();
     }
 
-    private static void AddInfoRow(ColumnDescriptor col, string label, string value)
+    /// <summary>
+    /// The download name for one admit card, e.g. "AdmitCard-2081-01-0001.pdf": the
+    /// registration number, else the symbol number, else the card number or id.
+    /// </summary>
+    public static string FileName(AdmitCard card)
     {
-        col.Item().PaddingBottom(2).Row(row =>
+        var key = FirstNonBlank(
+            card.RegistrationNumber,
+            card.StudentRegistration?.RegistrationNumber,
+            card.ExamRegistration?.SymbolNumber,
+            card.AdmitCardNumber) ?? card.Id.ToString();
+        return SanitizeFileName($"AdmitCard-{key}.pdf");
+    }
+
+    // ---- Header: logo, university name, photo ---------------------------------
+
+    private static void ComposeHeader(IContainer container, Image? logo, Image? photo)
+    {
+        container.Column(header =>
         {
-            row.ConstantItem(80).Text(label).FontSize(9.5f).Bold().FontColor("#1a2a4a");
-            row.ConstantItem(5).Text(":").FontSize(9.5f).FontColor("#1a2a4a");
-            row.RelativeItem().Text(value).FontSize(9.5f).FontColor(Colors.Grey.Darken3);
+            header.Item().MinHeight(84).Row(row =>
+            {
+                row.ConstantItem(HeaderSideWidth).AlignMiddle().AlignLeft().Width(HeaderSideWidth).Height(76)
+                    .AlignMiddle().AlignLeft().Element(c =>
+                    {
+                        if (logo != null) c.Image(logo).FitArea();
+                    });
+
+                row.RelativeItem().AlignMiddle().Column(center =>
+                {
+                    center.Item().Text("FAR WESTERN UNIVERSITY").AlignCenter()
+                        .FontSize(19.5f).Bold().FontColor(Navy).LetterSpacing(0.05f);
+                    center.Item().Text("Office of the Controller of Examinations").AlignCenter()
+                        .FontSize(11.25f).SemiBold().FontColor(NavySoft);
+                    center.Item().Text("Mahendranagar, Kanchanpur").AlignCenter()
+                        .FontSize(10.5f).FontColor("#444444");
+                    center.Item().PaddingTop(4).AlignCenter()
+                        .BorderTop(0.75f).BorderColor("#cccccc").PaddingTop(2).PaddingHorizontal(10)
+                        .Text("ADMIT CARD").FontSize(16.5f).Bold().FontColor(Navy).LetterSpacing(0.09f);
+                });
+
+                row.ConstantItem(HeaderSideWidth).AlignMiddle().AlignRight().Width(68).Height(80)
+                    .Border(1.5f).BorderColor(Navy).Background(PanelBackground).Padding(1.5f)
+                    .Element(c => ComposePhoto(c, photo));
+            });
+
+            // A double rule under the header.
+            header.Item().PaddingTop(8).LineHorizontal(0.9f).LineColor(Navy);
+            header.Item().PaddingTop(1.3f).LineHorizontal(0.9f).LineColor(Navy);
         });
     }
+
+    private static void ComposePhoto(IContainer container, Image? photo)
+    {
+        if (photo != null)
+        {
+            container.AlignCenter().AlignMiddle().Image(photo).FitArea();
+            return;
+        }
+
+        container.AlignMiddle().Column(col =>
+        {
+            col.Item().AlignCenter().Width(36).Height(36).Svg(PhotoPlaceholderSvg).FitArea();
+            col.Item().PaddingTop(2).Text("Photo").AlignCenter().FontSize(8.25f).SemiBold().FontColor(Navy);
+        });
+    }
+
+    // ---- Student details -------------------------------------------------------
+
+    private static void ComposeStudentInfo(IContainer container, AdmitCard card)
+    {
+        var schedule = card.ExamSchedule;
+
+        var left = new (string Label, string Value)[]
+        {
+            ("Symbol No", Show(card.ExamRegistration?.SymbolNumber)),
+            ("Full Name", GetStudentName(card)),
+            ("Campus", Show(card.Campus, card.ExamRegistration?.College?.Name)),
+            ("Level", Show(schedule?.Level?.LevelName, schedule?.Program?.Level?.LevelName, card.Level)),
+            ("Program", Show(schedule?.Program?.ProgramName, card.Program, card.ExamRegistration?.Program?.ProgramName))
+        };
+
+        var right = new (string Label, string Value)[]
+        {
+            ("Regd. No", Show(card.RegistrationNumber, card.StudentRegistration?.RegistrationNumber)),
+            ("Semester", Show(schedule?.SemesterInstance?.Semester?.Name, card.Semester)),
+            ("Exam Type", Show(schedule?.ExamType?.Name, card.ExamType)),
+            ("Year", Show(schedule?.SemesterInstance?.AcademicYear?.AcademicYearCode, card.Year))
+        };
+
+        container.Background(PanelBackground).Border(0.75f).BorderColor(PanelBorder)
+            .PaddingVertical(5).PaddingHorizontal(11).Row(row =>
+            {
+                row.Spacing(20);
+                row.RelativeItem().Element(c => ComposeInfoColumn(c, left));
+                row.RelativeItem().Element(c => ComposeInfoColumn(c, right));
+            });
+    }
+
+    private static void ComposeInfoColumn(IContainer container, (string Label, string Value)[] items)
+    {
+        container.Column(col =>
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                var (label, value) = items[i];
+
+                col.Item().PaddingVertical(2.5f).Row(row =>
+                {
+                    row.ConstantItem(72).Text(label).SemiBold().FontColor(Navy);
+                    row.RelativeItem().Text(value).Medium();
+                });
+
+                if (i < items.Length - 1)
+                    col.Item().LineHorizontal(0.6f).LineColor(RowDivider).LineDashPattern([2.5f, 2f]);
+            }
+        });
+    }
+
+    // ---- Subjects --------------------------------------------------------------
+
+    private static void ComposeSubjects(IContainer container, List<Subject> subjects)
+    {
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns =>
+            {
+                columns.ConstantColumn(34);
+                columns.RelativeColumn(1.3f);
+                columns.RelativeColumn(3.4f);
+                columns.ConstantColumn(54);
+                columns.ConstantColumn(58);
+                columns.RelativeColumn(1.3f);
+            });
+
+            table.Header(header =>
+            {
+                HeadCell(header.Cell(), "S.N.");
+                HeadCell(header.Cell(), "Subject Code");
+                HeadCell(header.Cell(), "Subject Name", alignLeft: true);
+                HeadCell(header.Cell(), "Theory");
+                HeadCell(header.Cell(), "Practical");
+                HeadCell(header.Cell(), "Remarks");
+            });
+
+            if (subjects.Count == 0)
+            {
+                BodyCell(table.Cell().ColumnSpan(6), "No subjects are listed on this admit card.");
+                return;
+            }
+
+            for (var i = 0; i < subjects.Count; i++)
+            {
+                var subject = subjects[i];
+                BodyCell(table.Cell(), (i + 1).ToString(), bold: true);
+                BodyCell(table.Cell(), Show(subject.Code));
+                BodyCell(table.Cell(), Show(subject.Name), alignLeft: true);
+                BodyCell(table.Cell(), subject.Theory ? "Y" : NoPaper);
+                BodyCell(table.Cell(), subject.Practical ? "Y" : NoPaper);
+                BodyCell(table.Cell(), subject.Remarks ?? "");
+            }
+        });
+    }
+
+    private static void HeadCell(IContainer cell, string text, bool alignLeft = false)
+    {
+        var block = cell.Border(0.75f).BorderColor(Navy).Background(Navy)
+            .PaddingVertical(4).PaddingHorizontal(7).AlignMiddle()
+            .Text(text).FontSize(9).SemiBold().FontColor(Colors.White);
+
+        if (!alignLeft) block.AlignCenter();
+    }
+
+    private static void BodyCell(IContainer cell, string text, bool alignLeft = false, bool bold = false)
+    {
+        var block = cell.Border(0.75f).BorderColor(TableBorder)
+            .PaddingVertical(3.5f).PaddingHorizontal(7).AlignMiddle()
+            .Text(text);
+
+        if (bold) block.SemiBold();
+        if (!alignLeft) block.AlignCenter();
+    }
+
+    // ---- Instructions ------------------------------------------------------------
+
+    private static void ComposeRules(IContainer container)
+    {
+        container.BorderTop(1.5f).BorderColor(Navy).PaddingTop(5).Column(col =>
+        {
+            col.Item().Text("IMPORTANT INSTRUCTIONS").AlignCenter()
+                .FontSize(11.25f).Bold().FontColor(Navy).LetterSpacing(0.04f);
+
+            col.Item().PaddingTop(4).Column(list =>
+            {
+                list.Spacing(1.5f);
+
+                for (var i = 0; i < Rules.Length; i++)
+                {
+                    var number = i + 1;
+                    var rule = Rules[i];
+
+                    list.Item().Row(row =>
+                    {
+                        row.ConstantItem(17).Text($"{number}.")
+                            .FontSize(RuleFontSize).LineHeight(1.3f).SemiBold().FontColor(Navy);
+                        row.RelativeItem().Text(rule).Justify()
+                            .FontSize(RuleFontSize).LineHeight(1.3f).FontColor("#222222");
+                    });
+                }
+            });
+        });
+    }
+
+    // ---- Signatures ----------------------------------------------------------------
+
+    private static void ComposeSignatures(IContainer container, Image? applicant, Image? controller)
+    {
+        container.BorderTop(1.5f).BorderColor(Navy).PaddingTop(6).Row(row =>
+        {
+            row.RelativeItem().Element(c => ComposeSignature(c, applicant, "Full Signature of Applicant"));
+            row.RelativeItem().Element(c => ComposeSignature(c, controller, "Signature of Controller"));
+        });
+    }
+
+    private static void ComposeSignature(IContainer container, Image? signature, string caption)
+    {
+        container.Column(col =>
+        {
+            // The space is kept when there is no image, so the card can be signed by hand.
+            col.Item().Height(40).AlignCenter().AlignBottom().MaxWidth(150).Element(c =>
+            {
+                if (signature != null) c.Image(signature).FitArea();
+            });
+
+            col.Item().PaddingTop(3).Row(line =>
+            {
+                line.RelativeItem(15);
+                line.RelativeItem(70).LineHorizontal(0.75f).LineColor("#333333");
+                line.RelativeItem(15);
+            });
+
+            col.Item().PaddingTop(3).Text(caption).AlignCenter().Medium().FontColor(Navy);
+        });
+    }
+
+    // ---- Helpers ---------------------------------------------------------------------
+
+    private static string? FirstNonBlank(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    /// <summary>The first value that is not blank, or a dash when there is none.</summary>
+    private static string Show(params string?[] values) => FirstNonBlank(values) ?? "-";
 
     private static string GetStudentName(AdmitCard card)
     {
         if (card.StudentRegistration == null) return "-";
-        return $"{card.StudentRegistration.FirstName} {card.StudentRegistration.MiddleName} {card.StudentRegistration.LastName}".Trim();
+        var name = card.StudentRegistration.FirstName.GetFullName(
+            card.StudentRegistration.MiddleName, card.StudentRegistration.LastName);
+        return string.IsNullOrWhiteSpace(name) ? "-" : name;
     }
 
-    private static byte[] GetLogoBytes(string webRootPath)
+    /// <summary>
+    /// Loads an image stored under wwwroot, e.g. "/uploads/photos/x.jpg". Returns null
+    /// when there is no path, no file, or the file is not an image the PDF can use: a
+    /// bad upload leaves a gap on the card instead of failing the download.
+    /// </summary>
+    private static Image? LoadImage(string? storedPath, string webRootPath)
     {
-        var logoPath = Path.Combine(webRootPath, "images", "download.png");
-        if (File.Exists(logoPath))
-            return File.ReadAllBytes(logoPath);
-        return [];
-    }
+        if (string.IsNullOrWhiteSpace(storedPath)) return null;
 
-    private static byte[] GetPhotoBytes(AdmitCard card, string webRootPath)
-    {
-        if (!string.IsNullOrEmpty(card.PhotoPath))
+        var relativePath = storedPath.Trim().TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.Combine(webRootPath, relativePath);
+        if (!File.Exists(fullPath)) return null;
+
+        try
         {
-            var relativePath = card.PhotoPath.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar);
-            var photoPath = Path.Combine(webRootPath, relativePath);
-            if (File.Exists(photoPath))
-                return File.ReadAllBytes(photoPath);
+            return Image.FromBinaryData(File.ReadAllBytes(fullPath));
         }
-        return [];
-    }
-
-    private static byte[] GetSignatureBytes(string? signaturePath, string webRootPath)
-    {
-        if (!string.IsNullOrEmpty(signaturePath))
+        catch (Exception)
         {
-            var relativePath = signaturePath.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar);
-            var fullPath = Path.Combine(webRootPath, relativePath);
-            if (File.Exists(fullPath))
-                return File.ReadAllBytes(fullPath);
+            return null;
         }
-        return [];
     }
 
     private static string SanitizeFileName(string fileName)

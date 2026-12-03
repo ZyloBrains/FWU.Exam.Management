@@ -79,8 +79,8 @@ public class AttendanceSheetService(AppDbContext context, IUserContext userConte
             .Include(er => er.ExamCenter)
             .Include(er => er.ApplicationVoucher)
             .Where(er => er.ExamScheduleId == examScheduleId
-                      && er.IsActive
-                      && er.Status >= RegistrationStatus.CollegeVerified)
+                      && er.IsActive)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .AsQueryable();
 
         if (collegeId.HasValue)
