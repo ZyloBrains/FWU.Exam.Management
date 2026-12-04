@@ -147,7 +147,8 @@ public class ResultImportsController(
         int? examScheduleId,
         int? subjectOfferingId,
         int? collegeId,
-        bool allowUpdate = false)
+        bool allowUpdate = false,
+        bool createMissingForms = false)
     {
         if (file == null || file.Length == 0)
             return Json(new { success = false, message = "Select an .xlsx workbook to upload." });
@@ -173,7 +174,8 @@ public class ResultImportsController(
                 examScheduleId,
                 subjectOfferingId,
                 collegeId,
-                allowUpdate);
+                allowUpdate,
+                createMissingForms: createMissingForms);
 
             return Json(result);
         }
@@ -212,7 +214,8 @@ public class ResultImportsController(
         int? examScheduleId,
         int? subjectOfferingId,
         int? collegeId,
-        bool allowUpdate = false)
+        bool allowUpdate = false,
+        bool createMissingForms = false)
     {
         Response.ContentType = "application/x-ndjson; charset=utf-8";
         Response.Headers.CacheControl = "no-store";
@@ -280,16 +283,21 @@ public class ResultImportsController(
                     stage = progress.Stage,
                     percent = progress.Percent,
                     message = progress.Message
-                }));
+                }),
+                createMissingForms);
 
             await WriteResultAsync(result);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
+            // The service says which rule refused the upload (for example, who may
+            // create exam forms); nothing in its messages is sensitive.
             await WriteLineAsync(new
             {
                 type = "error",
-                message = "You are not authorised to validate this workbook."
+                message = string.IsNullOrWhiteSpace(ex.Message)
+                    ? "You are not authorised to validate this workbook."
+                    : ex.Message
             });
         }
         catch (KeyNotFoundException ex)

@@ -1243,14 +1243,14 @@ public class ExamResultImportTests
     // Helpers
     // ------------------------------------------------------------------
 
-    private static TestDb CreateDb(Action<AppDbContext>? extra = null) =>
+    internal static TestDb CreateDb(Action<AppDbContext>? extra = null) =>
         new(TestTenantContext.Standard(), ctx =>
         {
             ResultImportSeed.Seed(ctx);
             extra?.Invoke(ctx);
         });
 
-    private static ExamResultImportService CreateService(
+    internal static ExamResultImportService CreateService(
         TestDb db,
         IMemoryCache cache,
         TestAuditLogWriter audit,
@@ -1263,7 +1263,7 @@ public class ExamResultImportTests
             audit,
             cache);
 
-    private static Task<ResultImportValidationResultDto> ValidateAsync(
+    internal static Task<ResultImportValidationResultDto> ValidateAsync(
         ExamResultImportService service,
         Stream workbook,
         bool allowUpdate = false,
@@ -1280,7 +1280,7 @@ public class ExamResultImportTests
             TestData.CollegeId,
             allowUpdate);
 
-    private static Dictionary<string, string> ValidRow(
+    internal static Dictionary<string, string> ValidRow(
         int admissionId = 1,
         string registrationNo = "REG1",
         string examRollNo = "R101") =>
@@ -1347,7 +1347,7 @@ public class ExamResultImportTests
         throw new InvalidOperationException($"Column '{header}' was not found.");
     }
 
-    private static MemoryStream BuildWorkbook(
+    internal static MemoryStream BuildWorkbook(
         IReadOnlyList<Dictionary<string, string>> rows,
         string[]? headers = null,
         Action<IXLWorksheet>? mutate = null)

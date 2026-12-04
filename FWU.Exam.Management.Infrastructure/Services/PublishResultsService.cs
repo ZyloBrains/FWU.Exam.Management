@@ -65,10 +65,30 @@ public class PublishResultsService(
         var subjectOfferingMap = subjectOfferings.ToDictionary(so => so.Id);
 
         // Pre-load lookup data once instead of issuing per-registration queries.
+        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
+        var studentRegistrationIds = registrations
+            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        var ownStudents = studentRegistrationIds.Count > 0
+            ? await context.StudentRegistrations
+                .AsNoTracking()
+                .Where(sr => studentRegistrationIds.Contains(sr.Id))
+                .Select(sr => new OwnStudent(
+                    sr.Id, sr.RegistrationNumber ?? "", sr.FirstName, sr.MiddleName, sr.LastName,
+                    sr.DateOfBirthBS, sr.GenderId))
+                .ToDictionaryAsync(x => x.Id)
+            : new Dictionary<int, OwnStudent>();
+
+        var regNumberByStudentRegistration = ownStudents.ToDictionary(x => x.Key, x => x.Value.RegistrationNumber);
+
         var genderIds = registrations
             .Select(r => r.SemesterEnrollment?.StudentAdmission?.GenderId)
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
+            .Concat(ownStudents.Values.Select(s => s.GenderId))
             .Distinct()
             .ToList();
 
@@ -95,21 +115,6 @@ public class PublishResultsService(
                 .ToDictionaryAsync(g => g.Key, g => g.First().RegistrationNumber ?? "")
             : new Dictionary<int, string>();
 
-        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
-        var studentRegistrationIds = registrations
-            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
-            .OfType<int>()
-            .Distinct()
-            .ToList();
-
-        var regNumberByStudentRegistration = studentRegistrationIds.Count > 0
-            ? await context.StudentRegistrations
-                .AsNoTracking()
-                .Where(sr => studentRegistrationIds.Contains(sr.Id))
-                .Select(sr => new { sr.Id, sr.RegistrationNumber })
-                .ToDictionaryAsync(x => x.Id, x => x.RegistrationNumber ?? "")
-            : new Dictionary<int, string>();
-
         var fallbackUserIds = registrations
             .Where(r => r.SemesterEnrollment?.StudentAdmission == null)
             .Select(r => r.SemesterEnrollment?.StudentAdmission?.AppUserId)
@@ -132,6 +137,22 @@ public class PublishResultsService(
             var studentName = GetStudentName(reg, userFullNameMap);
             var dob = GetStudentDobAsync(reg);
             var sex = GetStudentSex(reg, genderMap);
+
+            // A form with no semester enrolment, such as one created for a past exam
+            // by the result import, still names its student: take what is missing
+            // from that registration. Nothing found above is replaced.
+            var ownStudentId = reg.StudentRegistrationId ?? reg.ApplicationVoucher?.StudentRegistrationId;
+            if (ownStudentId.HasValue && ownStudents.TryGetValue(ownStudentId.Value, out var ownStudent))
+            {
+                if (string.IsNullOrWhiteSpace(studentName))
+                    studentName = ownStudent.FirstName.GetFullName(ownStudent.MiddleName, ownStudent.LastName);
+
+                if (string.IsNullOrWhiteSpace(dob) && !string.IsNullOrWhiteSpace(ownStudent.DateOfBirthBs))
+                    dob = ownStudent.DateOfBirthBs;
+
+                if (string.IsNullOrWhiteSpace(sex) && genderMap.TryGetValue(ownStudent.GenderId, out var ownSex))
+                    sex = ownSex;
+            }
 
             var subjectDtos = new List<PublishResultsSubjectDto>();
             decimal totalWeightedPoints = 0;
@@ -356,6 +377,16 @@ public class PublishResultsService(
             .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .ToListAsync();
     }
+
+    /// <summary>The student an exam form names, as far as a published result needs it.</summary>
+    private sealed record OwnStudent(
+        int Id,
+        string RegistrationNumber,
+        string FirstName,
+        string? MiddleName,
+        string LastName,
+        string? DateOfBirthBs,
+        int GenderId);
 
     private static string GetStudentName(Domain.Entities.Exams.ExamRegistration reg, IReadOnlyDictionary<string, string> userFullNameMap)
     {

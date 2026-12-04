@@ -64,6 +64,14 @@ public class ExamResultImportBatch : IAuditable, ITenantScoped
     [Display(Name = "Updated Rows")]
     public int UpdatedCount { get; set; }
 
+    /// <summary>Exam forms this import created for students who had none.</summary>
+    [Display(Name = "Exam Forms Created")]
+    public int FormsCreatedCount { get; set; }
+
+    /// <summary>Existing exam forms this import attached a student to.</summary>
+    [Display(Name = "Exam Forms Linked")]
+    public int FormsLinkedCount { get; set; }
+
     [MaxLength(32)]
     [Display(Name = "Status")]
     public string Status { get; set; } = "Completed";

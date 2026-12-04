@@ -142,6 +142,13 @@ public class ResultImportPageViewModel
     public bool IsSuperAdmin { get; set; }
     public bool IsFacultyAdmin { get; set; }
     public bool IsCollegeAdmin { get; set; }
+
+    /// <summary>
+    /// True when the user may ask the import to create exam forms for students
+    /// who have none on a finished exam (super admin and faculty admin only).
+    /// </summary>
+    public bool CanCreateExamForms { get; set; }
+
     public int? CollegeId { get; set; }
     public List<SelectOption> Faculties { get; set; } = [];
     public List<SelectOption> Colleges { get; set; } = [];
@@ -207,10 +214,27 @@ public class ResultImportRowDto
     public int? ProgramId { get; set; }
     public int? LevelId { get; set; }
 
+    /// <summary>
+    /// The exam form the row belongs to. Negative while the form does not exist
+    /// yet (see <see cref="CreatesExamForm"/>); the commit replaces it with the
+    /// id of the form it creates.
+    /// </summary>
     public int ExamRegistrationId { get; set; }
     public int ExamScheduleId { get; set; }
     public int SubjectOfferingId { get; set; }
     public bool ExistingResult { get; set; }
+
+    /// <summary>
+    /// The student the row belongs to, found by the registration number or the
+    /// admission id in the workbook. Null when the system has no such student.
+    /// </summary>
+    public int? StudentRegistrationId { get; set; }
+
+    /// <summary>True when the student has no exam form for this exam and the commit creates one.</summary>
+    public bool CreatesExamForm { get; set; }
+
+    /// <summary>True when the exam form exists but names no student, and the commit attaches the student to it.</summary>
+    public bool LinksStudent { get; set; }
 
     /// <summary>True when this row came from the wide per-student layout, which does not carry academic year / exam type columns.</summary>
     public bool IsWide { get; set; }
@@ -263,8 +287,63 @@ public class ResultImportValidationResultDto
     public int ExistingRows { get; set; }
     public bool AllowUpdate { get; set; }
 
+    /// <summary>True when the upload asked for missing exam forms to be created.</summary>
+    public bool CreateMissingForms { get; set; }
+
+    /// <summary>Students in the workbook that were found in the system.</summary>
+    public int StudentsMatched { get; set; }
+
+    /// <summary>Exam forms that already name their student.</summary>
+    public int FormsAlreadyLinked { get; set; }
+
+    /// <summary>Exam forms that name no student yet; the commit attaches the student.</summary>
+    public int FormsToLink { get; set; }
+
+    /// <summary>Exam forms the commit creates, each with its student attached.</summary>
+    public int FormsToCreate { get; set; }
+
+    /// <summary>Exam forms whose student could not be found, so they stay without a student.</summary>
+    public int FormsWithoutStudent { get; set; }
+
     public List<ResultImportRowErrorDto> Errors { get; set; } = [];
     public List<ResultImportRowDto> Rows { get; set; } = [];
+
+    /// <summary>
+    /// The exam forms the commit will create. Kept on the server; the page gets
+    /// the count in <see cref="FormsToCreate"/>.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<ResultImportNewFormDto> NewForms { get; set; } = [];
+
+    /// <summary>
+    /// Existing exam forms (by id) and the student each one gets attached to.
+    /// Kept on the server; the page gets the count in <see cref="FormsToLink"/>.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Dictionary<int, int> StudentLinks { get; set; } = [];
+}
+
+/// <summary>
+/// An exam form that does not exist yet and that the commit creates for a
+/// student, so the imported results belong to that student.
+/// </summary>
+public class ResultImportNewFormDto
+{
+    /// <summary>Negative placeholder used by the rows until the form has a real id.</summary>
+    public int TemporaryId { get; set; }
+
+    /// <summary>The office the exam belongs to; the form belongs to the same one.</summary>
+    public int TenantId { get; set; }
+
+    public int StudentRegistrationId { get; set; }
+    public int ExamScheduleId { get; set; }
+    public int CollegeId { get; set; }
+    public int AcademicYearId { get; set; }
+    public int ProgramId { get; set; }
+    public int? SemesterEnrollmentId { get; set; }
+    public string ExamRollNo { get; set; } = string.Empty;
+    public long? ExamRollNoCoding { get; set; }
+    public bool IsSupplementary { get; set; }
 }
 
 public class ResultImportCommitResultDto
@@ -272,6 +351,12 @@ public class ResultImportCommitResultDto
     public bool Success { get; set; }
     public int CreatedCount { get; set; }
     public int UpdatedCount { get; set; }
+
+    /// <summary>Exam forms created for students who had none.</summary>
+    public int FormsCreatedCount { get; set; }
+
+    /// <summary>Existing exam forms that got their student attached.</summary>
+    public int FormsLinkedCount { get; set; }
 
     /// <summary>Id of the dedicated import-history batch that stored this upload.</summary>
     public int? ImportBatchId { get; set; }

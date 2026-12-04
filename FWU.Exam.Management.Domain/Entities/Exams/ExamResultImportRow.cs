@@ -28,6 +28,14 @@ public class ExamResultImportRow : ITenantScoped
     [Display(Name = "Exam Registration")]
     public int ExamRegistrationId { get; set; }
 
+    /// <summary>The student the row was matched to; null when the system had no such student.</summary>
+    [Display(Name = "Student Registration")]
+    public int? StudentRegistrationId { get; set; }
+
+    /// <summary>True when this import created the exam form the row belongs to.</summary>
+    [Display(Name = "Created Exam Form")]
+    public bool CreatedExamForm { get; set; }
+
     [Range(1, int.MaxValue)]
     [Display(Name = "Exam Schedule")]
     public int ExamScheduleId { get; set; }

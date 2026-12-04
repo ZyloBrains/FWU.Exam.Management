@@ -23,7 +23,7 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 /// <see cref="ResultImportHeaders"/> contract; identity columns are validated
 /// against the database but are never trusted for writes.
 /// </summary>
-public class ExamResultImportService(
+public partial class ExamResultImportService(
     AppDbContext context,
     IUserContext userContext,
     IGradeCalculationService gradeCalculationService,
@@ -52,6 +52,7 @@ public class ExamResultImportService(
             IsSuperAdmin = userContext.IsSuperAdmin,
             IsFacultyAdmin = userContext.IsFacultyAdmin,
             IsCollegeAdmin = userContext.IsCollegeAdmin,
+            CanCreateExamForms = CanCreateExamForms,
             CollegeId = userContext.CollegeId
         };
 
@@ -232,12 +233,19 @@ public class ExamResultImportService(
         int? collegeId,
         bool allowUpdate,
         CancellationToken cancellationToken = default,
-        Func<ResultImportProgressDto, Task>? onProgress = null)
+        Func<ResultImportProgressDto, Task>? onProgress = null,
+        bool createMissingForms = false)
     {
         var hasSchedule = examScheduleId is > 0;
         var hasOffering = subjectOfferingId is > 0;
         if (hasSchedule != hasOffering)
             throw new ArgumentException("Select both an exam schedule and a subject offering, or neither.");
+
+        if (createMissingForms && !CanCreateExamForms)
+            throw new UnauthorizedAccessException("Only a super admin or a faculty admin can create exam forms from a result import.");
+
+        if (createMissingForms && hasSchedule)
+            throw new ArgumentException("Exam forms are created only when no exam schedule is selected, so every row names its own exam.");
 
         await ReportProgressAsync(onProgress, ResultImportStages.Columns, 3,
             "Reading the workbook and checking the 28 columns.");
@@ -265,6 +273,7 @@ public class ExamResultImportService(
             SubjectOfferingId = offering?.Id ?? 0,
             CollegeId = effectiveCollege,
             AllowUpdate = allowUpdate,
+            CreateMissingForms = createMissingForms,
             ContextSummary = autoResolved
                 ? "Schedule and subject resolved from each workbook row"
                 : ""
@@ -307,7 +316,7 @@ public class ExamResultImportService(
                 "Matching students, exam registrations, subjects and existing results.");
 
             if (autoResolved)
-                await ValidateAutoContextAsync(result, allowUpdate, cancellationToken);
+                await ValidateAutoContextAsync(result, allowUpdate, createMissingForms, cancellationToken);
             else
                 await ValidateSingleContextAsync(
                     result, schedule!, offering!, effectiveCollege!.Value, allowUpdate, cancellationToken);
@@ -330,7 +339,7 @@ public class ExamResultImportService(
             await ReportProgressAsync(onProgress, ResultImportStages.Data, 100, "Validation complete.");
         }
 
-        var payload = StoreToken(result, schedule, offering, effectiveCollege, allowUpdate, autoResolved, fileName, fileLength);
+        var payload = StoreToken(result, schedule, offering, effectiveCollege, allowUpdate, autoResolved, fileName, fileLength, createMissingForms);
         result.Token = payload.Token;
         result.ExpiresAtUtc = payload.ExpiresUtc;
 
@@ -349,7 +358,12 @@ public class ExamResultImportService(
                 validRows = result.ValidRows,
                 invalidRows = result.InvalidRows,
                 errorCount = result.Errors.Count,
-                allowUpdate
+                allowUpdate,
+                createMissingForms,
+                studentsMatched = result.StudentsMatched,
+                formsToCreate = result.FormsToCreate,
+                formsToLink = result.FormsToLink,
+                formsWithoutStudent = result.FormsWithoutStudent
             },
             severity: result.Success ? AuditSeverity.Info : AuditSeverity.Warning,
             entityName: nameof(ExamSubjectResult),
@@ -367,17 +381,21 @@ public class ExamResultImportService(
         bool allowUpdate,
         CancellationToken cancellationToken)
     {
+        var link = await LoadStudentLinkContextAsync(result.Rows, createMissingForms: false, cancellationToken);
+
         var registrations = await context.ExamRegistrations
             .AsNoTracking()
             .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
                 .ThenInclude(sa => sa!.StudentRegistration)
             .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
+            .Include(er => er.StudentRegistration)
             .Include(er => er.AcademicYear)
             .Where(er => er.ExamScheduleId == schedule.Id && er.IsActive)
             .ToListAsync(cancellationToken);
 
         var admissionMap = BuildAdmissionMap(registrations);
         var rollMap = BuildRollMap(registrations);
+        var studentMap = BuildStudentMap(registrations);
 
         var existingResults = await context.ExamSubjectResults
             .AsNoTracking()
@@ -400,7 +418,8 @@ public class ExamResultImportService(
         {
             var rowErrors = new List<ResultImportRowErrorDto>();
 
-            var candidates = CollectIdentityCandidates(row, admissionMap, rollMap);
+            var student = ResolveStudent(row, link);
+            var candidates = CollectIdentityCandidates(row, admissionMap, rollMap, studentMap);
             candidates = PreferRollMatches(candidates, row.ExamRollNo);
 
             ExamRegistration? registration = null;
@@ -442,6 +461,8 @@ public class ExamResultImportService(
 
                 if (row.IsWide)
                     ApplyWideOfferingDefaults(row, offering, scheme);
+
+                NoteStudentLink(row, registration, schedule, student, link, rowErrors);
 
                 if (registration.CollegeId != effectiveCollege)
                 {
@@ -520,6 +541,8 @@ public class ExamResultImportService(
             foreach (var error in rowErrors)
                 result.Errors.Add(error);
         }
+
+        FillStudentLinkSummary(result, link);
     }
 
     /// <summary>
@@ -530,8 +553,26 @@ public class ExamResultImportService(
     private async Task ValidateAutoContextAsync(
         ResultImportValidationResultDto result,
         bool allowUpdate,
+        bool createMissingForms,
         CancellationToken cancellationToken)
     {
+        // A second run over the same rows (the commit validates again) must not
+        // see the form, exam or subject an earlier run resolved.
+        foreach (var row in result.Rows)
+        {
+            row.ExamRegistrationId = 0;
+            row.ExamScheduleId = 0;
+            row.SubjectOfferingId = 0;
+            row.ExistingResult = false;
+        }
+
+        var link = await LoadStudentLinkContextAsync(result.Rows, createMissingForms, cancellationToken);
+        var studentIds = link.ByNumber.Values
+            .Concat(link.ByAdmission.Values)
+            .Select(student => student.Id)
+            .Distinct()
+            .ToList();
+
         var admissionIds = result.Rows
             .Where(r => r.StudentAdmissionId > 0)
             .Select(r => r.StudentAdmissionId)
@@ -549,6 +590,7 @@ public class ExamResultImportService(
             .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
                 .ThenInclude(sa => sa!.StudentRegistration)
             .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
+            .Include(er => er.StudentRegistration)
             .Include(er => er.AcademicYear)
             .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.Semester)
             .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.AcademicYear)
@@ -564,6 +606,31 @@ public class ExamResultImportService(
                         && admissionIds.Contains(er.ApplicationVoucher.StudentRegistration.StudentAdmissionId.Value))))
             .ToListAsync(cancellationToken);
 
+        // Forms that name their student directly: every form the student applied
+        // for online, and every form an earlier import created.
+        if (studentIds.Count > 0)
+        {
+            var studentRegistrations = await context.ExamRegistrations
+                .AsNoTracking()
+                .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
+                    .ThenInclude(sa => sa!.StudentRegistration)
+                .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
+                .Include(er => er.StudentRegistration)
+                .Include(er => er.AcademicYear)
+                .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.Semester)
+                .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.AcademicYear)
+                .Include(er => er.ExamSchedule).ThenInclude(es => es!.Program).ThenInclude(p => p!.Level)
+                .Include(er => er.ExamSchedule).ThenInclude(es => es!.ExamType)
+                .Where(er => er.IsActive
+                    && er.ExamSchedule != null
+                    && er.StudentRegistrationId != null
+                    && studentIds.Contains(er.StudentRegistrationId.Value))
+                .ToListAsync(cancellationToken);
+
+            var knownIds = registrations.Select(er => er.Id).ToHashSet();
+            registrations.AddRange(studentRegistrations.Where(er => !knownIds.Contains(er.Id)));
+        }
+
         // Registrations without a student link (legacy data) can only be found by roll.
         if (rollNumbers.Count > 0)
         {
@@ -572,6 +639,7 @@ public class ExamResultImportService(
                     .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
                         .ThenInclude(sa => sa!.StudentRegistration)
                     .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
+                    .Include(er => er.StudentRegistration)
                     .Include(er => er.AcademicYear)
                     .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.Semester)
                     .Include(er => er.ExamSchedule).ThenInclude(es => es!.SemesterInstance).ThenInclude(si => si!.AcademicYear)
@@ -589,6 +657,7 @@ public class ExamResultImportService(
 
         var admissionMap = BuildAdmissionMap(registrations);
         var rollMap = BuildRollMap(registrations);
+        var studentMap = BuildStudentMap(registrations);
 
         var offeringCache = new Dictionary<int, List<SubjectOffering>>();
         var schemeCache = new Dictionary<(int ProgramId, int? AcademicYearId), GradingScheme?>();
@@ -609,7 +678,8 @@ public class ExamResultImportService(
                     "Academic year is required when no exam schedule is selected.");
             }
 
-            var candidates = CollectIdentityCandidates(row, admissionMap, rollMap);
+            var student = ResolveStudent(row, link);
+            var candidates = CollectIdentityCandidates(row, admissionMap, rollMap, studentMap);
             candidates = PreferRollMatches(candidates, row.ExamRollNo);
 
             if (row.PreferredScheduleId > 0)
@@ -621,32 +691,70 @@ public class ExamResultImportService(
                     candidates = preferred;
             }
 
+            // Find the student's exam form for the exam the row names. When there
+            // is none, the reason is kept: it is reported unless a form is created.
+            ExamRegistration? registration = null;
+            SubjectOffering? offering = null;
+            string? missingColumn;
+            string missingReason;
+            var hasNoFormForExam = true;
+
             if (candidates.Count == 0)
             {
-                AddRowError(result.Errors, row.ExcelRow, MissingIdentityColumn(row),
-                    MissingIdentityMessage(row, "was not found."));
-                continue;
+                missingColumn = MissingIdentityColumn(row);
+                missingReason = MissingIdentityMessage(row, "was not found.");
             }
-
-            var matches = candidates.Where(er => MatchesRow(er, row)).ToList();
-            if (matches.Count == 0)
+            else
             {
-                AddRowError(result.Errors, row.ExcelRow, MissingIdentityColumn(row),
-                    MissingIdentityMessage(row,
-                        $"has no exam registration for exam type {row.ExamTypeId} in academic year {row.AcademicYearId} for the supplied program/college/level."));
-                continue;
+                var matches = candidates.Where(er => MatchesRow(er, row)).ToList();
+                if (matches.Count == 0)
+                {
+                    missingColumn = MissingIdentityColumn(row);
+                    missingReason = MissingIdentityMessage(row,
+                        $"has no exam registration for exam type {row.ExamTypeId} in academic year {row.AcademicYearId} for the supplied program/college/level.");
+                }
+                else
+                {
+                    var resolution = await ResolveOfferingForRowAsync(matches, row, offeringCache, cancellationToken);
+                    registration = resolution.Registration;
+                    offering = resolution.Offering;
+                    missingColumn = resolution.Column;
+                    missingReason = resolution.Error ?? "";
+                    hasNoFormForExam = resolution.SubjectNotOffered;
+                }
             }
 
-            var resolution = await ResolveOfferingForRowAsync(matches, row, offeringCache, cancellationToken);
-            if (resolution.Error != null)
+            if (registration == null && link.CreateMissingForms && hasNoFormForExam)
             {
-                AddRowError(result.Errors, row.ExcelRow, resolution.Column, resolution.Error);
+                var studentForms = student != null && studentMap.TryGetValue(student.Id, out var ownForms)
+                    ? ownForms
+                    : [];
+
+                var plan = await PlanNewFormAsync(
+                    row, student, studentForms, link, offeringCache, result.Rows, cancellationToken);
+
+                if (plan.Registration != null)
+                {
+                    registration = plan.Registration;
+                    offering = plan.Offering;
+
+                    if (registrations.All(known => known.Id != registration.Id))
+                        registrations.Add(registration);
+                }
+                else if (plan.Error != null)
+                {
+                    missingColumn = plan.Column;
+                    missingReason = plan.Error;
+                }
+            }
+
+            if (registration == null || offering == null)
+            {
+                AddRowError(result.Errors, row.ExcelRow, missingColumn, missingReason);
                 continue;
             }
 
-            var registration = resolution.Registration!;
             var schedule = registration.ExamSchedule!;
-            var offering = resolution.Offering!;
 
             if (row.IsWide)
                 ApplyWideOfferingDefaults(row, offering, null);
@@ -674,6 +782,8 @@ public class ExamResultImportService(
             row.ExamScheduleId = schedule.Id;
             row.SubjectOfferingId = offering.Id;
 
+            NoteStudentLink(row, registration, schedule, student, link, result.Errors);
+
             var duplicateKey = $"{registration.Id}:{offering.Id}";
             if (!seenKeys.Add(duplicateKey))
             {
@@ -683,8 +793,9 @@ public class ExamResultImportService(
         }
 
         // Pass 2: batch-load existing results for every resolved row.
+        // A form this upload creates has a negative placeholder id until the commit.
         var resolvedRows = result.Rows
-            .Where(r => r.ExamRegistrationId > 0 && r.SubjectOfferingId > 0 && r.ExamScheduleId > 0)
+            .Where(r => r.ExamRegistrationId != 0 && r.SubjectOfferingId > 0 && r.ExamScheduleId > 0)
             .ToList();
         var resolvedRegistrations = resolvedRows.Select(r => r.ExamRegistrationId).Distinct().ToList();
         var resolvedOfferings = resolvedRows.Select(r => r.SubjectOfferingId).Distinct().ToList();
@@ -752,6 +863,8 @@ public class ExamResultImportService(
 
             result.Errors.AddRange(rowErrors);
         }
+
+        FillStudentLinkSummary(result, link);
     }
 
     private static bool MatchesRow(ExamRegistration registration, ResultImportRowDto row)
@@ -858,18 +971,24 @@ public class ExamResultImportService(
     /// <summary>
     /// Resolves the registrations a row can belong to. A supplied admission id is
     /// authoritative: the roll is only used to narrow those candidates (legacy
-    /// vouchers share one admission across several rolls). The roll becomes the
-    /// sole key only when the admission lookup finds nothing.
+    /// vouchers share one admission across several rolls). Next come the forms of
+    /// the student the row's registration number names. The roll becomes the sole
+    /// key only when neither lookup finds anything.
     /// </summary>
     private static List<ExamRegistration> CollectIdentityCandidates(
         ResultImportRowDto row,
         IReadOnlyDictionary<int, List<ExamRegistration>> admissionMap,
-        IReadOnlyDictionary<string, List<ExamRegistration>> rollMap)
+        IReadOnlyDictionary<string, List<ExamRegistration>> rollMap,
+        IReadOnlyDictionary<int, List<ExamRegistration>> studentMap)
     {
         List<ExamRegistration> candidates = [];
 
         if (row.StudentAdmissionId > 0)
             candidates.AddRange(admissionMap.GetValueOrDefault(row.StudentAdmissionId) ?? []);
+
+        // The forms known to belong to the row's student, found by registration number.
+        if (candidates.Count == 0 && row.StudentRegistrationId is int studentId)
+            candidates.AddRange(studentMap.GetValueOrDefault(studentId) ?? []);
 
         if (candidates.Count == 0)
         {
@@ -936,6 +1055,12 @@ public class ExamResultImportService(
         string? Column,
         string? Error)
     {
+        /// <summary>
+        /// True when none of the student's matched exams offers the row's subject,
+        /// so the row may belong to an exam the student has no form for.
+        /// </summary>
+        public bool SubjectNotOffered { get; init; }
+
         public static OfferingResolution Resolved(ExamRegistration registration, SubjectOffering offering) =>
             new(registration, offering, null, null);
 
@@ -985,8 +1110,9 @@ public class ExamResultImportService(
                 .Distinct(StringComparer.OrdinalIgnoreCase));
 
             return OfferingResolution.Failed(
-                ResultImportHeaders.SubjectCode,
-                $"Subject code '{row.SubjectCode}' is not offered for the matched exam schedule(s): {scheduleNames}.");
+                    ResultImportHeaders.SubjectCode,
+                    $"Subject code '{row.SubjectCode}' is not offered for the matched exam schedule(s): {scheduleNames}.")
+                with { SubjectNotOffered = true };
         }
 
         if (resolved.Count > 1)
@@ -1357,6 +1483,9 @@ public class ExamResultImportService(
         if (payload.AllowUpdate && payload.Rows.Any(r => r.ExistingResult) && !allowUpdate)
             return FailedCommit("Existing results must be re-confirmed for update before committing. Validate the workbook again.");
 
+        if (payload.CreateMissingForms && !CanCreateExamForms)
+            throw new UnauthorizedAccessException("Only a super admin or a faculty admin can create exam forms from a result import.");
+
         var revalidation = new ResultImportValidationResultDto
         {
             AutoResolved = payload.AutoResolved,
@@ -1372,7 +1501,8 @@ public class ExamResultImportService(
 
         if (payload.AutoResolved)
         {
-            await ValidateAutoContextAsync(revalidation, payload.AllowUpdate, cancellationToken);
+            await ValidateAutoContextAsync(
+                revalidation, payload.AllowUpdate, payload.CreateMissingForms, cancellationToken);
         }
         else
         {
@@ -1406,12 +1536,20 @@ public class ExamResultImportService(
 
         var created = 0;
         var updated = 0;
+        var formsCreated = 0;
+        var formsLinked = 0;
         var written = new Dictionary<ResultImportRowDto, (ExamSubjectResult Entity, bool WasUpdate)>();
         ExamResultImportBatch? batch = null;
+        var batchReference = BuildBatchReference();
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            // The exam forms planned during validation come first: the results
+            // written below need the real ids of the forms they belong to.
+            formsCreated = await CreatePlannedFormsAsync(
+                revalidation.NewForms, payload.Rows, batchReference, cancellationToken);
+
             var scheduleIds = payload.Rows.Select(r => r.ExamScheduleId).Distinct().ToList();
             var offeringIds = payload.Rows.Select(r => r.SubjectOfferingId).Distinct().ToList();
             var registrationIds = payload.Rows.Select(r => r.ExamRegistrationId).Distinct().ToList();
@@ -1448,6 +1586,17 @@ public class ExamResultImportService(
             var registrations = await context.ExamRegistrations
                 .Where(er => registrationIds.Contains(er.Id))
                 .ToDictionaryAsync(er => er.Id, cancellationToken);
+
+            // Attach the student to every form that names none. A form that got a
+            // student since validation keeps the one it has.
+            foreach (var (formId, studentId) in revalidation.StudentLinks)
+            {
+                if (registrations.TryGetValue(formId, out var form) && !form.StudentRegistrationId.HasValue)
+                {
+                    form.StudentRegistrationId = studentId;
+                    formsLinked++;
+                }
+            }
 
             var schemeIds = new Dictionary<int, int?>();
 
@@ -1528,7 +1677,7 @@ public class ExamResultImportService(
             batch = new ExamResultImportBatch
             {
                 TenantId = schedules.Values.Select(es => es.TenantId).Distinct().FirstOrDefault(),
-                BatchReference = BuildBatchReference(),
+                BatchReference = batchReference,
                 FileName = payload.FileName,
                 FileSizeBytes = payload.FileSizeBytes,
                 AutoResolved = payload.AutoResolved,
@@ -1542,6 +1691,8 @@ public class ExamResultImportService(
                 RowCount = written.Count,
                 CreatedCount = created,
                 UpdatedCount = updated,
+                FormsCreatedCount = formsCreated,
+                FormsLinkedCount = formsLinked,
                 Status = "Completed",
                 ImportedByUserId = userContext.UserId ?? string.Empty,
                 ImportedAtUtc = DateTime.UtcNow
@@ -1561,6 +1712,8 @@ public class ExamResultImportService(
                     ExamResultImportBatchId = batch.Id,
                     ExamSubjectResultId = entry.Entity.Id,
                     ExamRegistrationId = row.ExamRegistrationId,
+                    StudentRegistrationId = row.StudentRegistrationId,
+                    CreatedExamForm = row.CreatesExamForm,
                     ExamScheduleId = row.ExamScheduleId,
                     SubjectOfferingId = row.SubjectOfferingId,
                     ExamTypeId = rowSchedule.ExamTypeId,
@@ -1618,7 +1771,7 @@ public class ExamResultImportService(
 
         await auditLogWriter.LogAsync(
             ActivityTypes.ResultImportCompleted,
-            $"Imported results for {ScopeLabel(contextSchedule, contextOffering, payload.AutoResolved)}: {created} created, {updated} updated.",
+            $"Imported results for {ScopeLabel(contextSchedule, contextOffering, payload.AutoResolved)}: {created} created, {updated} updated, {formsCreated} exam form(s) created, {formsLinked} exam form(s) linked to their student.",
             new
             {
                 examScheduleId = contextSchedule?.Id,
@@ -1627,6 +1780,8 @@ public class ExamResultImportService(
                 autoResolved = payload.AutoResolved,
                 created,
                 updated,
+                formsCreated,
+                formsLinked,
                 importBatchId = batch?.Id,
                 batchReference = batch?.BatchReference
             },
@@ -1641,9 +1796,13 @@ public class ExamResultImportService(
             Success = true,
             CreatedCount = created,
             UpdatedCount = updated,
+            FormsCreatedCount = formsCreated,
+            FormsLinkedCount = formsLinked,
             ImportBatchId = batch?.Id,
             BatchReference = batch?.BatchReference,
             Message = $"Import complete: {created} created and {updated} updated result row(s)."
+                + (formsCreated > 0 ? $" {formsCreated} exam form(s) were created with their student attached." : "")
+                + (formsLinked > 0 ? $" {formsLinked} existing exam form(s) were linked to their student." : "")
         };
     }
 
@@ -2810,7 +2969,8 @@ public class ExamResultImportService(
         bool allowUpdate,
         bool autoResolved,
         string? fileName,
-        long? fileSizeBytes)
+        long? fileSizeBytes,
+        bool createMissingForms = false)
     {
         var token = Guid.NewGuid().ToString("N");
         var payload = new TokenPayload
@@ -2822,6 +2982,7 @@ public class ExamResultImportService(
             SubjectOfferingId = offering?.Id ?? 0,
             CollegeId = effectiveCollege,
             AllowUpdate = allowUpdate,
+            CreateMissingForms = createMissingForms,
             Valid = result.Success,
             ExpiresUtc = DateTime.UtcNow.Add(TokenLifetime),
             Rows = result.Rows,
@@ -3027,6 +3188,7 @@ public class ExamResultImportService(
         public int SubjectOfferingId { get; set; }
         public int? CollegeId { get; set; }
         public bool AllowUpdate { get; set; }
+        public bool CreateMissingForms { get; set; }
         public bool Valid { get; set; }
         public DateTime ExpiresUtc { get; set; }
         public string ExamScheduleName { get; set; } = "";

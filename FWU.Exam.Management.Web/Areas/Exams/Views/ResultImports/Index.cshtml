@@ -19,7 +19,8 @@
             <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Result Import / Export</h1>
             <p class="text-xs text-gray-500 mt-0.5">
                 Upload a result workbook and validate it. The exam schedule and subject are resolved from every row,
-                so no selection is required.
+                so no selection is required. Each row is also matched to its student by registration number,
+                so the imported results belong to that student.
             </p>
         </div>
     </div>
@@ -59,6 +60,22 @@
             </span>
             <span id="selectedFileName" class="block text-xs text-gray-600 mt-3 hidden"></span>
         </label>
+
+        @if (Model.CanCreateExamForms)
+        {
+            <label for="CreateMissingForms"
+                   class="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 cursor-pointer">
+                <input type="checkbox" id="CreateMissingForms" class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600">
+                <span>
+                    <span class="block text-sm font-semibold text-gray-800">Create exam forms for students who have none</span>
+                    <span class="block text-xs text-gray-600 mt-0.5">
+                        For results of past exams. When a student in the workbook has no exam form for a finished exam,
+                        one is created with the student attached, the ExamRollNo as its symbol number, and no fee.
+                        The exam schedule must already exist. Leave this off for a running exam: there the students apply themselves.
+                    </span>
+                </span>
+            </label>
+        }
 
         <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button type="button" id="btnValidate" disabled
@@ -107,7 +124,7 @@
                 </span>
                 <div>
                     <p class="text-sm font-semibold text-gray-800">Data</p>
-                    <p class="stage-detail text-xs text-gray-500">Registrations, subjects, marks and grades.</p>
+                    <p class="stage-detail text-xs text-gray-500">Students, exam forms, subjects, marks and grades.</p>
                 </div>
             </li>
         </ol>
@@ -149,6 +166,35 @@
                 <p class="text-xs text-gray-500">Existing results</p>
                 <p id="statExisting" class="text-2xl font-bold text-amber-600">0</p>
             </div>
+        </div>
+
+        <div id="studentLinkBlock" class="hidden border-b border-gray-100">
+            <div class="px-5 py-3 bg-gray-50 border-b border-gray-100">
+                <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Students and exam forms</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 divide-x divide-gray-100">
+                <div class="p-4">
+                    <p class="text-xs text-gray-500">Students found</p>
+                    <p id="statStudents" class="text-xl font-bold text-gray-800">0</p>
+                </div>
+                <div class="p-4">
+                    <p class="text-xs text-gray-500">Forms already linked</p>
+                    <p id="statFormsLinked" class="text-xl font-bold text-emerald-600">0</p>
+                </div>
+                <div class="p-4">
+                    <p class="text-xs text-gray-500">Forms to link to a student</p>
+                    <p id="statFormsToLink" class="text-xl font-bold text-emerald-600">0</p>
+                </div>
+                <div class="p-4">
+                    <p class="text-xs text-gray-500">Forms to create</p>
+                    <p id="statFormsToCreate" class="text-xl font-bold text-amber-600">0</p>
+                </div>
+                <div class="p-4">
+                    <p class="text-xs text-gray-500">Forms without a student</p>
+                    <p id="statFormsNoStudent" class="text-xl font-bold text-red-600">0</p>
+                </div>
+            </div>
+            <p id="studentLinkNote" class="hidden px-5 py-3 text-xs text-red-700 bg-red-50"></p>
         </div>
 
         <div id="validationAlert" class="hidden px-5 py-3 text-sm"></div>
@@ -225,6 +271,7 @@
                 You are about to commit <span id="confirmRowCount" class="font-semibold text-gray-900">0</span> validated row(s).
                 This will write the marks to the database and cannot be undone.
             </p>
+            <p id="confirmFormsNote" class="hidden text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3"></p>
             <div class="mt-5 flex justify-end gap-2">
                 <button type="button" id="btnCancelConfirm"
                         class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
@@ -272,6 +319,7 @@
                 $('#confirmImportModal').addClass('hidden');
                 $('#errorsBlock').addClass('hidden');
                 $('#rowsReportBlock').addClass('hidden');
+                $('#studentLinkBlock').addClass('hidden');
                 $('#btnDownloadErrors').addClass('hidden');
                 $('#btnCommit').prop('disabled', true);
                 $('#stageReport').empty();
@@ -320,7 +368,7 @@
                 $('#progressMessage').text('Starting validation...');
                 setStageState('Columns', 'pending', 'Worksheet, required columns, duplicates.');
                 setStageState('Rows', 'pending', 'Required values, data types, ranges.');
-                setStageState('Data', 'pending', 'Registrations, subjects, marks and grades.');
+                setStageState('Data', 'pending', 'Students, exam forms, subjects, marks and grades.');
             }
 
             function showProgress() {
@@ -439,6 +487,8 @@
                 $.each(rows, function (i, row) {
                     var rowErrors = errorsByRow[row.excelRow] || [];
                     var status = rowErrors.length ? 'Invalid' : (row.existingResult ? 'Existing' : 'Valid');
+                    var formNote = row.createsExamForm ? 'A new exam form is created for this student.'
+                        : (row.linksStudent ? 'The exam form gets its student attached.' : '');
                     var seenIssues = {};
                     var uniqueIssues = [];
                     $.each(rowErrors, function (i, e) {
@@ -450,7 +500,7 @@
                     var issues = uniqueIssues.join('  \u2022  ');
                     if (!issues) issues = row.existingResult
                         ? 'A result already exists for this student and subject.'
-                        : '\u2014';
+                        : (formNote || '\u2014');
 
                     var tr = $('<tr class="hover:bg-gray-50"></tr>');
                     tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(row.excelRow) + '</td>');
@@ -464,6 +514,24 @@
 
                 $('#rowsReportCount').text(rows.length + ' row(s)');
                 $('#rowsReportBlock').removeClass('hidden');
+            }
+
+            function renderStudentLink(result) {
+                var hasRows = (result.rows || []).length > 0;
+                $('#studentLinkBlock').toggleClass('hidden', !hasRows);
+                if (!hasRows) return;
+
+                var withoutStudent = result.formsWithoutStudent || 0;
+                $('#statStudents').text(result.studentsMatched || 0);
+                $('#statFormsLinked').text(result.formsAlreadyLinked || 0);
+                $('#statFormsToLink').text(result.formsToLink || 0);
+                $('#statFormsToCreate').text(result.formsToCreate || 0);
+                $('#statFormsNoStudent').text(withoutStudent);
+
+                $('#studentLinkNote').toggleClass('hidden', withoutStudent === 0).text(withoutStudent === 0 ? '' :
+                    withoutStudent + ' exam form(s) stay without a student: the registration number in the workbook ' +
+                    'is not a registered student, or that student is registered at another college or program. ' +
+                    'Their results are imported, but the students will not see them until the form names them.');
             }
 
             function renderValidation(result) {
@@ -483,6 +551,8 @@
                 $('#statValid').text(result.validRows || 0);
                 $('#statInvalid').text(result.invalidRows || 0);
                 $('#statExisting').text(result.existingRows || 0);
+
+                renderStudentLink(result);
 
                 var alertBox = $('#validationAlert').removeClass('hidden bg-emerald-50 text-emerald-800 bg-red-50 text-red-800');
                 if (result.success) {
@@ -536,6 +606,7 @@
 
                 var form = new FormData();
                 form.append('file', file);
+                form.append('createMissingForms', $('#CreateMissingForms').is(':checked') ? 'true' : 'false');
                 form.append('__RequestVerificationToken', antiforgeryToken());
 
                 var btn = $('#btnValidate');
@@ -638,6 +709,14 @@
                 if (!state.token) return;
                 var total = (state.validation && state.validation.totalRows) ? state.validation.totalRows : 0;
                 $('#confirmRowCount').text(total);
+
+                var toCreate = (state.validation && state.validation.formsToCreate) || 0;
+                var toLink = (state.validation && state.validation.formsToLink) || 0;
+                var notes = [];
+                if (toCreate) notes.push(toCreate + ' exam form(s) will be created, each with its student attached.');
+                if (toLink) notes.push(toLink + ' existing exam form(s) will get their student attached.');
+                $('#confirmFormsNote').toggleClass('hidden', notes.length === 0).text(notes.join(' '));
+
                 $('#confirmImportModal').removeClass('hidden');
             }
 
@@ -682,6 +761,12 @@
             }
 
             function init() {
+                // The option changes what validation plans, so an earlier result no longer applies.
+                $('#CreateMissingForms').on('change', function () {
+                    resetValidation();
+                    refreshActions();
+                });
+
                 $('#ResultFile').on('change', function () {
                     if (state.validating) {
                         this.value = '';

@@ -22,7 +22,8 @@ public interface IExamResultImportService
         int? collegeId,
         bool allowUpdate,
         CancellationToken cancellationToken = default,
-        Func<ResultImportProgressDto, Task>? onProgress = null);
+        Func<ResultImportProgressDto, Task>? onProgress = null,
+        bool createMissingForms = false);
 
     Task<ResultImportCommitResultDto> CommitAsync(
         string token,

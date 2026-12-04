@@ -718,6 +718,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             entity.HasIndex(r => r.ExamResultImportBatchId);
             entity.HasIndex(r => new { r.ExamScheduleId, r.SubjectOfferingId });
             entity.HasIndex(r => r.ExamRegistrationId);
+            entity.HasIndex(r => r.StudentRegistrationId);
         });
 
         builder.Entity<ExamSlot>()
