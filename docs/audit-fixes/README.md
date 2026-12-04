@@ -49,11 +49,12 @@ These come from the product review of 3 December 2026, not from the audit, and u
 
 ## Interface fixes
 
-These come from interface problems reported on 3 December 2026, and use ids starting with U. U1 is on the branch `fix/ui-toasts-top-right`.
+These come from interface problems reported from 3 December 2026, and use ids starting with U. U1 is on the branch `fix/ui-toasts-top-right`, U3 on `fix/edit-registered-subjects-list`.
 
 | # | Item | Document |
 | --- | --- | --- |
 | 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
+| 2 | U3 | [Edit Registered Subjects lists every subject the student can take](U3-edit-registered-subjects-list.md) |
 
 ## Deploying the branch
 

@@ -483,35 +483,28 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                           && so.Semester != null && so.Semester.Number == semesterNumber
                           && (so.CurriculumVersionId == null
                               || (so.CurriculumVersionId != null && versionedLegs.Contains(so.CurriculumVersionId.Value))))
-                .OrderBy(so => so.DisplayOrder)
                 .ToListAsync();
 
-            offerings = [];
-            foreach (var leg in candidateLegs)
-            {
-                var legRows = pool.Where(so => so.CurriculumVersionId == leg).ToList();
-                if (legRows.Count == 0) continue;
-                if (selectedIds.Count == 0 || legRows.Any(so => selectedIds.Contains(so.Id)))
-                {
-                    offerings = legRows;
-                    break;
-                }
-                if (offerings.Count == 0)
-                {
-                    offerings = legRows;
-                }
-            }
+            offerings = PickEditableOfferings(pool, candidateLegs, selectedIds);
         }
         else if (semesterNumber > 0)
         {
-            offerings = await context.SubjectOfferings
+            // Regular forms: the schedule year's curriculum version, else the
+            // unversioned subjects - the same list the student chose from when
+            // applying (StudentDashboardService.GetSubjectOfferingsForScheduleAsync).
+            var candidateLegs = new List<int?>();
+            if (resolvedVersion.HasValue) candidateLegs.Add(resolvedVersion);
+            candidateLegs.Add(null);
+
+            var pool = await context.SubjectOfferings
                 .AsNoTracking()
                 .Include(so => so.SubjectCatalog)
                 .Where(so => so.ProgramId == schedule.ProgramId
                           && so.Semester != null && so.Semester.Number == semesterNumber
                           && (resolvedVersion == null || so.CurriculumVersionId == resolvedVersion.Value || so.CurriculumVersionId == null))
-                .OrderBy(so => so.DisplayOrder)
                 .ToListAsync();
+
+            offerings = PickEditableOfferings(pool, candidateLegs, selectedIds);
         }
         else
         {
@@ -538,6 +531,34 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .ToList();
 
         return dto;
+    }
+
+    // The subjects an exam form can be edited to. A "leg" is the set of offerings
+    // of one curriculum version (null = unversioned). The form keeps the leg it
+    // already uses (first candidate holding a registered subject), else the first
+    // candidate with active subjects. Only active subjects are offered, as on the
+    // student's apply page: old copies of a subject are kept inactive, and listing
+    // them repeated each subject many times. A subject the form already has stays
+    // listed even if inactive or from another leg, so saving never drops it unseen.
+    private static List<SubjectOffering> PickEditableOfferings(
+        List<SubjectOffering> pool, List<int?> candidateLegs, HashSet<int> selectedIds)
+    {
+        var legIndex = candidateLegs.FindIndex(leg =>
+            pool.Any(so => so.CurriculumVersionId == leg && selectedIds.Contains(so.Id)));
+        if (legIndex < 0)
+        {
+            legIndex = candidateLegs.FindIndex(leg =>
+                pool.Any(so => so.CurriculumVersionId == leg && so.IsActive));
+        }
+        var hasLeg = legIndex >= 0;
+        var chosenLeg = hasLeg ? candidateLegs[legIndex] : null;
+
+        return pool
+            .Where(so => selectedIds.Contains(so.Id)
+                      || (hasLeg && so.CurriculumVersionId == chosenLeg && so.IsActive))
+            .OrderBy(so => so.DisplayOrder)
+            .ThenBy(so => so.Id)
+            .ToList();
     }
 
     public async Task<(bool Success, string Message)> UpdateRegistrationSubjectsAsync(
