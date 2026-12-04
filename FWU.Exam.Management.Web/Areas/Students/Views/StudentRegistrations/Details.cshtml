@@ -438,12 +438,12 @@
                             badge.textContent = 'Registration Generated';
                         }
                     } else {
-                        alert('Error: ' + result.message);
+                        appToast.error(result.message);
                         btn.disabled = false;
                     }
                 })
                 .fail(function () {
-                    alert('An unexpected error occurred.');
+                    appToast.error('An unexpected error occurred.');
                     btn.disabled = false;
                     spinner.classList.add('hidden');
                 });

@@ -221,11 +221,11 @@
                     if (response.success) {
                         location.reload();
                     } else {
-                        alert('Error: ' + response.message);
+                        appToast.error(response.message);
                     }
                 },
                 error: function () {
-                    alert('An error occurred while archiving.');
+                    appToast.error('An error occurred while archiving.');
                 }
             });
         }

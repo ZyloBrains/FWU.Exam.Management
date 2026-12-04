@@ -284,7 +284,7 @@
                 addProgram(program) {
                     if (this.selectedPrograms.some(p => p.id === program.id)) return;
                     if (this.existingProgramIds.includes(program.id)) {
-                        alert(`Already exists: "${program.code} - ${program.name}" is already associated with this college.`);
+                        appToast.warning(`Already exists: "${program.code} - ${program.name}" is already associated with this college.`);
                         this.search = '';
                         this.showDropdown = false;
                         return;
@@ -308,14 +308,14 @@
 
                 submitForm() {
                     if (this.selectedPrograms.length === 0) {
-                        alert('Please add at least one program.');
+                        appToast.error('Please add at least one program.');
                         return;
                     }
                     // x-data sits on the wrapper div, so $el is the div and has no
                     // submit() method. Reference the form directly instead.
                     const form = this.$refs.cpForm;
                     if (!form) {
-                        alert('Could not locate the form. Please reload the page and try again.');
+                        appToast.error('Could not locate the form. Please reload the page and try again.');
                         return;
                     }
                     form.submit();

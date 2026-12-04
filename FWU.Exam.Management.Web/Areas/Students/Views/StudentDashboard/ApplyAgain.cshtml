@@ -363,7 +363,7 @@
                 updateTotals();
                 if (!document.getElementById('hfSelectedSubjectIds').value) {
                     e.preventDefault();
-                    alert('Please select at least one exam paper (theory or practical).');
+                    appToast.error('Please select at least one exam paper (theory or practical).');
                     return;
                 }
 
@@ -371,7 +371,7 @@
                 var topUpDue = !isFeeExempt && !document.getElementById('topupWarning').classList.contains('hidden');
                 if (topUpDue && !document.getElementById('hfPaymentMethod').value) {
                     e.preventDefault();
-                    alert('Your selection adds an extra charge. Please choose a payment method for the additional amount.');
+                    appToast.error('Your selection adds an extra charge. Please choose a payment method for the additional amount.');
                 }
             });
         });

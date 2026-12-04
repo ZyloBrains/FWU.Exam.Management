@@ -130,14 +130,14 @@
                 data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
                     if (response.success) {
-                        alert(response.message);
+                        appToast.afterReload(response.message, 'success');
                         location.reload();
                     } else {
-                        alert('Error: ' + response.message);
+                        appToast.error(response.message);
                     }
                 },
                 error: function () {
-                    alert('An error occurred while deleting.');
+                    appToast.error('An error occurred while deleting.');
                 }
             });
         }
