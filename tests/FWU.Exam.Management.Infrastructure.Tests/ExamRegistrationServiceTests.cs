@@ -400,6 +400,97 @@ public class ExamRegistrationServiceTests
         Assert.Contains("final approval", model.NotEditableReason);
     }
 
+    // A regular form whose schedule year resolves to curriculum version 50, with
+    // the shape seen on the EEO BE Civil 8th semester form: the version's own
+    // subjects (one of them deactivated) next to old unversioned copies of the
+    // same subjects, most of them inactive.
+    private static void SeedRegularFormWithCurriculumVersion(AppDbContext ctx, string selectedSubjectIds)
+    {
+        SeedForms(ctx);
+
+        ctx.CurriculumVersions.Add(new CurriculumVersion
+        {
+            Id = 50,
+            TenantId = TestData.TenantId,
+            Name = "Batch 2081",
+            ProgramId = TestData.ProgramId,
+            EffectiveAcademicYearId = TestData.AcademicYearId,
+            IsActive = true
+        });
+        ctx.SubjectCatalogs.Add(new SubjectCatalog { Id = 3, TenantId = TestData.TenantId, SubjectCode = "SUB3", SubjectName = "Subject 3", SubjectTypeId = 1, IsActive = true });
+
+        SubjectOffering Versioned(int id, int catalogId, int displayOrder, bool isActive)
+        {
+            var offering = TestData.Offering(id, 1, TestData.ProgramId);
+            offering.SubjectCatalogId = catalogId;
+            offering.CurriculumVersionId = 50;
+            offering.DisplayOrder = displayOrder;
+            offering.IsActive = isActive;
+            return offering;
+        }
+
+        ctx.SubjectOfferings.Add(Versioned(501, 1, 1, isActive: true));
+        ctx.SubjectOfferings.Add(Versioned(502, 2, 2, isActive: true));
+        ctx.SubjectOfferings.Add(Versioned(503, 3, 3, isActive: false));
+
+        // Old unversioned copies of SUB1, kept inactive.
+        for (var id = 601; id <= 603; id++)
+        {
+            var copy = TestData.Offering(id, 1, TestData.ProgramId);
+            copy.IsActive = false;
+            ctx.SubjectOfferings.Add(copy);
+        }
+
+        ctx.PaymentRequestLogs.Local.Single(l => l.InvoiceNumber == "INV-1").SelectedSubjectIds = selectedSubjectIds;
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_ListsActiveSubjectsOfResolvedVersionOnly()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "501"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        Assert.True(model!.CanEdit);
+        // No unversioned copies (101, 301, 601-603) and no deactivated subject (503).
+        Assert.Equal(new[] { 501, 502 }, model.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 501).IsSelected);
+        Assert.False(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 502).IsSelected);
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_KeepsRegisteredSubjectThatWasDeactivated()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "501,503"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        Assert.Equal(new[] { 501, 502, 503 }, model!.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 503).IsSelected);
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_StaysOnUnversionedList_WhenFormUsesIt()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "101"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        // The form's subject is unversioned, so the active unversioned subjects are
+        // listed and the inactive copies are not.
+        Assert.Equal(new[] { 101, 301 }, model!.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 101).IsSelected);
+    }
+
     [Fact]
     public async Task UpdateRegistrationSubjectsAsync_SwapsSubjects_UpdatesPaymentLogAndResultRows()
     {
