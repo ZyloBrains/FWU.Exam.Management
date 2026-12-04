@@ -148,17 +148,17 @@
 
             if (start && end && start > end) {
                 e.preventDefault();
-                alert('Start date cannot be after end date.');
+                appToast.error('Start date cannot be after end date.');
                 return;
             }
             if (start && (!isEdit || start !== originalStart) && start < todayStr) {
                 e.preventDefault();
-                alert('Start date cannot be in the past.');
+                appToast.error('Start date cannot be in the past.');
                 return;
             }
             if (end && (!isEdit || end !== originalEnd) && end < todayStr) {
                 e.preventDefault();
-                alert('End date cannot be in the past.');
+                appToast.error('End date cannot be in the past.');
                 return;
             }
         });

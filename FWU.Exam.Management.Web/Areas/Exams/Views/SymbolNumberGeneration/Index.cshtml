@@ -446,7 +446,7 @@
             });
             if (ids.length === 0) {
                 e.preventDefault();
-                alert('No assigned students are visible on this page.');
+                appToast.warning('No assigned students are visible on this page.');
                 return;
             }
             if (!confirm('Unassign all ' + ids.length + ' symbol number(s) shown on this page? They can be regenerated anytime.')) {

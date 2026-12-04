@@ -727,7 +727,7 @@
             };
 
             if (!payload.CollegeId || !payload.ExamScheduleId || !payload.SubjectOfferingId) {
-                alert('Please select the exam schedule and subject first.');
+                appToast.error('Please select the exam schedule and subject first.');
                 return;
             }
 
@@ -753,7 +753,7 @@
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
             }).catch(function () {
-                alert('Download failed. Please try again.');
+                appToast.error('Download failed. Please try again.');
             }).finally(function () {
                 $btn.prop('disabled', false);
             });
@@ -770,12 +770,12 @@
             };
 
             if (!payload.CollegeId || !payload.ExamScheduleId || !payload.SubjectOfferingId) {
-                alert('Please select the exam schedule and subject first.');
+                appToast.error('Please select the exam schedule and subject first.');
                 return;
             }
 
             if ($('#wizardStudentsBody tr').filter(function () { return rowMarksInfo($(this)).over; }).length > 0) {
-                alert('Some marks exceed the full marks. Please correct them before saving.');
+                appToast.warning('Some marks exceed the full marks. Please correct them before saving.');
                 return;
             }
 
@@ -785,13 +785,13 @@
 
             $.post(tenant(config.baseUrl + '/' + config.saveAction), payload, function (res) {
                 if (res.success) {
-                    alert(res.message);
+                    appToast.success(res.message);
                     loadStudents(state.subjectId);
                 } else {
-                    alert(res.message);
+                    appToast.error(res.message);
                 }
             }).fail(function () {
-                alert('Save failed. Please try again.');
+                appToast.error('Save failed. Please try again.');
             });
         }
 
