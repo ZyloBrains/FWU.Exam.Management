@@ -1,0 +1,745 @@
+@model ResultImportPageViewModel
+
+@{
+    ViewData["Title"] = "Result Import / Export";
+    var config = new
+    {
+        baseUrl = "/Exams/ResultImports"
+    };
+}
+
+<div id="resultImportPage" class="space-y-6">
+    @Html.AntiForgeryToken()
+
+    <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center shrink-0">
+            <i class="fas fa-file-excel text-emerald-600"></i>
+        </div>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Result Import / Export</h1>
+            <p class="text-xs text-gray-500 mt-0.5">
+                Upload a result workbook and validate it. The exam schedule and subject are resolved from every row,
+                so no selection is required.
+            </p>
+        </div>
+    </div>
+
+    <!-- Workbook -->
+    <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+                <h2 class="text-base font-bold text-gray-900">Workbook</h2>
+                <p class="text-xs text-gray-500 mt-0.5">
+                    Download the template, fill in the marks and result columns, then upload it for validation.
+                </p>
+            </div>
+            <span class="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Upload &amp; validate</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-5">
+            <button type="button" id="btnDownloadTemplate"
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-download text-xs"></i> Download Template
+            </button>
+            <button type="button" id="btnExport" disabled
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-file-export text-xs"></i> Export Validated Upload
+            </button>
+        </div>
+
+        <label for="ResultFile" id="uploadDropZone"
+               class="block cursor-pointer rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-5 py-8 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40">
+            <i class="fas fa-cloud-upload-alt text-3xl text-gray-300"></i>
+            <p class="mt-2 text-sm font-medium text-gray-700">Choose an .xlsx workbook</p>
+            <p class="text-xs text-gray-500 mt-1">Maximum size 20 MB. Exactly one worksheet is required; use the Download Template button for the exact columns.</p>
+            <p class="text-xs text-emerald-700 mt-1">One row per student with SUB1..SUB12 subject blocks. Each block is matched to the student's exam registration and subject.</p>
+            <input type="file" id="ResultFile" accept=".xlsx" class="hidden">
+            <span class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100 transition-colors">
+                <i class="fas fa-folder-open text-xs"></i> Choose File
+            </span>
+            <span id="selectedFileName" class="block text-xs text-gray-600 mt-3 hidden"></span>
+        </label>
+
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" id="btnValidate" disabled
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-shield-alt text-xs"></i> Validate Workbook
+            </button>
+        </div>
+    </section>
+
+    <!-- Validation Progress -->
+    <section id="validationProgressCard" class="hidden bg-white rounded-xl shadow-sm border border-emerald-200 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-bold text-gray-900">Validating workbook</h2>
+                <p id="progressMessage" class="text-xs text-gray-500 mt-0.5">Starting validation...</p>
+            </div>
+            <span id="progressPercent" class="text-sm font-bold text-emerald-700">0%</span>
+        </div>
+
+        <div class="mt-4 h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+            <div id="progressBar" class="h-full w-0 bg-emerald-500 transition-all duration-300"></div>
+        </div>
+
+        <ol class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <li data-stage="Columns" class="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3">
+                <span class="stage-icon w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 shrink-0">
+                    <i class="fas fa-circle-notch"></i>
+                </span>
+                <div>
+                    <p class="text-sm font-semibold text-gray-800">Workbook &amp; columns</p>
+                    <p class="stage-detail text-xs text-gray-500">Worksheet, required columns, duplicates.</p>
+                </div>
+            </li>
+            <li data-stage="Rows" class="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3">
+                <span class="stage-icon w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 shrink-0">
+                    <i class="fas fa-circle-notch"></i>
+                </span>
+                <div>
+                    <p class="text-sm font-semibold text-gray-800">Rows</p>
+                    <p class="stage-detail text-xs text-gray-500">Required values, data types, ranges.</p>
+                </div>
+            </li>
+            <li data-stage="Data" class="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3">
+                <span class="stage-icon w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 shrink-0">
+                    <i class="fas fa-circle-notch"></i>
+                </span>
+                <div>
+                    <p class="text-sm font-semibold text-gray-800">Data</p>
+                    <p class="stage-detail text-xs text-gray-500">Registrations, subjects, marks and grades.</p>
+                </div>
+            </li>
+        </ol>
+    </section>
+
+    <!-- Validation Result -->
+    <section id="validationCard" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-bold text-gray-900" id="validationTitle">Validation Summary</h2>
+                <p id="validationContext" class="text-xs text-gray-500 mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="btnDownloadErrors"
+                        class="hidden inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
+                    <i class="fas fa-file-download text-xs"></i> Download Error Report
+                </button>
+                <button type="button" id="btnCommit" disabled
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fas fa-check-double text-xs"></i> Commit Import
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 divide-x divide-gray-100 border-b border-gray-100">
+            <div class="p-4">
+                <p class="text-xs text-gray-500">Total rows</p>
+                <p id="statTotal" class="text-2xl font-bold text-gray-800">0</p>
+            </div>
+            <div class="p-4">
+                <p class="text-xs text-gray-500">Valid rows</p>
+                <p id="statValid" class="text-2xl font-bold text-emerald-600">0</p>
+            </div>
+            <div class="p-4">
+                <p class="text-xs text-gray-500">Invalid rows</p>
+                <p id="statInvalid" class="text-2xl font-bold text-red-600">0</p>
+            </div>
+            <div class="p-4">
+                <p class="text-xs text-gray-500">Existing results</p>
+                <p id="statExisting" class="text-2xl font-bold text-amber-600">0</p>
+            </div>
+        </div>
+
+        <div id="validationAlert" class="hidden px-5 py-3 text-sm"></div>
+
+        <div class="px-5 py-4 border-b border-gray-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Validation report</p>
+                <p class="text-[11px] text-gray-400">Column, row and data checks</p>
+            </div>
+            <div id="stageReport" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div id="rowsReportBlock" class="hidden border-b border-gray-100">
+            <div class="px-5 py-3 bg-gray-50 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Row report</p>
+                <span id="rowsReportCount" class="text-[11px] text-gray-500"></span>
+            </div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Excel Row</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Registration</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Student</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Subject</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Issues</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rowsReportBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="errorsBlock" class="hidden">
+            <div class="px-5 py-3 bg-gray-50 border-y border-gray-100">
+                <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Row errors</p>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Stage</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Excel Row</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Column</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Value</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="errorsBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Commit Result -->
+    <section id="commitCard" class="hidden bg-white rounded-xl shadow-sm border border-emerald-200 p-5">
+        <div class="flex items-start gap-3">
+            <div class="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
+                <i class="fas fa-check text-emerald-600"></i>
+            </div>
+            <div>
+                <h2 class="text-base font-bold text-gray-900">Import Complete</h2>
+                <p id="commitMessage" class="text-sm text-gray-600 mt-1"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Commit confirmation modal -->
+    <div id="confirmImportModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+            <h3 class="text-base font-bold text-gray-900">Confirm import</h3>
+            <p class="text-sm text-gray-600 mt-2">
+                You are about to commit <span id="confirmRowCount" class="font-semibold text-gray-900">0</span> validated row(s).
+                This will write the marks to the database and cannot be undone.
+            </p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" id="btnCancelConfirm"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button type="button" id="btnConfirmCommit"
+                        class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                    <i class="fas fa-check-double text-xs"></i> Confirm Import
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="resultImportConfig">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(config))</script>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var config = JSON.parse(document.getElementById('resultImportConfig').textContent);
+            var state = { token: null, validation: null, validating: false };
+            var STAGES = ['Columns', 'Rows', 'Data'];
+
+            function tenant(path) {
+                return (typeof window.tenantUrl === 'function') ? tenantUrl(path) : path;
+            }
+
+            function antiforgeryToken() {
+                return $('input[name="__RequestVerificationToken"]').first().val();
+            }
+
+            function refreshActions() {
+                var fileChosen = $('#ResultFile')[0].files.length > 0;
+                $('#btnValidate').prop('disabled', state.validating || !fileChosen);
+                $('#btnExport').prop('disabled', state.validating || !state.token);
+                $('#btnCommit').prop('disabled', state.validating || !(state.validation && state.validation.success));
+            }
+
+            function resetValidation() {
+                state.token = null;
+                state.validation = null;
+                $('#validationCard').addClass('hidden');
+                $('#commitCard').addClass('hidden');
+                $('#validationProgressCard').addClass('hidden');
+                $('#confirmImportModal').addClass('hidden');
+                $('#errorsBlock').addClass('hidden');
+                $('#rowsReportBlock').addClass('hidden');
+                $('#btnDownloadErrors').addClass('hidden');
+                $('#btnCommit').prop('disabled', true);
+                $('#stageReport').empty();
+            }
+
+            function esc(value) {
+                return $('<div>').text(value == null ? '' : value).html();
+            }
+
+            function setDropZoneBusy(busy) {
+                $('#uploadDropZone').toggleClass('pointer-events-none opacity-60', busy);
+            }
+
+            function setStageState(stage, stateName, detail) {
+                var item = $('#validationProgressCard li[data-stage="' + stage + '"]');
+                if (!item.length) return;
+
+                item.removeClass('border-gray-200 bg-gray-50 border-emerald-300 bg-emerald-50 border-emerald-200 border-red-200 bg-red-50');
+
+                var icon = item.find('.stage-icon');
+                icon.removeClass('text-gray-400 text-emerald-600 text-red-600');
+
+                if (stateName === 'active') {
+                    item.addClass('border-emerald-300 bg-emerald-50');
+                    icon.addClass('text-emerald-600').html('<i class="fas fa-circle-notch fa-spin"></i>');
+                } else if (stateName === 'done') {
+                    item.addClass('border-emerald-200 bg-emerald-50');
+                    icon.addClass('text-emerald-600').html('<i class="fas fa-check"></i>');
+                } else if (stateName === 'failed') {
+                    item.addClass('border-red-200 bg-red-50');
+                    icon.addClass('text-red-600').html('<i class="fas fa-times"></i>');
+                } else if (stateName === 'skipped') {
+                    item.addClass('border-gray-200 bg-gray-50');
+                    icon.addClass('text-gray-400').html('<i class="fas fa-minus"></i>');
+                } else {
+                    item.addClass('border-gray-200 bg-gray-50');
+                    icon.addClass('text-gray-400').html('<i class="fas fa-circle-notch"></i>');
+                }
+
+                if (detail) item.find('.stage-detail').text(detail);
+            }
+
+            function resetProgress() {
+                $('#progressBar').css('width', '0%');
+                $('#progressPercent').text('0%');
+                $('#progressMessage').text('Starting validation...');
+                setStageState('Columns', 'pending', 'Worksheet, required columns, duplicates.');
+                setStageState('Rows', 'pending', 'Required values, data types, ranges.');
+                setStageState('Data', 'pending', 'Registrations, subjects, marks and grades.');
+            }
+
+            function showProgress() {
+                resetProgress();
+                $('#validationCard').addClass('hidden');
+                $('#commitCard').addClass('hidden');
+                $('#validationProgressCard').removeClass('hidden');
+                setDropZoneBusy(true);
+            }
+
+            function hideProgress() {
+                $('#validationProgressCard').addClass('hidden');
+                setDropZoneBusy(false);
+            }
+
+            function updateProgress(progress) {
+                var percent = Math.max(0, Math.min(100, parseInt(progress.percent, 10) || 0));
+                $('#progressBar').css('width', percent + '%');
+                $('#progressPercent').text(percent + '%');
+                if (progress.message) $('#progressMessage').text(progress.message);
+
+                var current = STAGES.indexOf(progress.stage);
+                if (current < 0) current = 0;
+
+                $.each(STAGES, function (index, stage) {
+                    if (index < current) setStageState(stage, 'done');
+                    else if (index === current) setStageState(stage, 'active');
+                    else setStageState(stage, 'pending');
+                });
+            }
+
+            function stageBadge(status) {
+                if (status === 'passed') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Passed</span>';
+                if (status === 'failed') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Failed</span>';
+                return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Skipped</span>';
+            }
+
+            function stageCard(title, status, detail) {
+                var accent = status === 'passed' ? 'border-emerald-200 bg-emerald-50/50'
+                    : status === 'failed' ? 'border-red-200 bg-red-50/50' : 'border-gray-200 bg-gray-50';
+                var icon = status === 'passed' ? 'fa-check text-emerald-600'
+                    : status === 'failed' ? 'fa-times text-red-600' : 'fa-minus text-gray-400';
+
+                return '<div class="rounded-lg border ' + accent + ' px-3 py-3">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<p class="text-sm font-semibold text-gray-800"><i class="fas ' + icon + ' mr-1"></i>' + esc(title) + '</p>' +
+                        stageBadge(status) +
+                    '</div>' +
+                    '<p class="text-xs text-gray-600 mt-1">' + esc(detail) + '</p>' +
+                '</div>';
+            }
+
+            function renderStageReport(result, stageErrors) {
+                var rows = result.rows || [];
+                var errors = result.errors || [];
+
+                if (!rows.length && !errors.length) {
+                    $('#stageReport').html(
+                        stageCard('Workbook & columns', 'skipped', 'Validation did not run.') +
+                        stageCard('Rows', 'skipped', 'Validation did not run.') +
+                        stageCard('Data', 'skipped', 'Validation did not run.'));
+                    return;
+                }
+
+                var columnsFailed = stageErrors.Columns.length > 0;
+                var rowsFailed = stageErrors.Rows.length > 0;
+                var dataFailed = stageErrors.Data.length > 0;
+
+                var columnsStatus = columnsFailed ? 'failed' : 'passed';
+                var rowsStatus = columnsFailed ? 'skipped' : (rowsFailed ? 'failed' : (rows.length ? 'passed' : 'skipped'));
+                var dataStatus = (columnsFailed || rowsFailed) ? 'skipped' : (dataFailed ? 'failed' : (rows.length ? 'passed' : 'skipped'));
+
+                var columnsDetail = columnsFailed
+                    ? stageErrors.Columns.length + ' column issue(s) found.'
+                    : 'Workbook structure and all required columns checked.';
+                var rowsDetail = columnsFailed
+                     ? 'Not run - fix the column issues first.'
+                    : (rowsFailed
+                        ? (rows.length
+                            ? stageErrors.Rows.length + ' issue(s) found across ' + rows.length + ' row(s).'
+                            : 'No usable data rows were found.')
+                        : rows.length + ' row(s) checked.');
+                var dataDetail = (columnsFailed || rowsFailed)
+                        ? 'Not run - fix the earlier issues first.'
+                    : (dataFailed
+                        ? stageErrors.Data.length + ' data issue(s) found.'
+                        : 'Students, registrations, subjects, marks and grades checked.');
+
+                $('#stageReport').html(
+                    stageCard('Workbook & columns', columnsStatus, columnsDetail) +
+                    stageCard('Rows', rowsStatus, rowsDetail) +
+                    stageCard('Data', dataStatus, dataDetail));
+            }
+
+            function statusBadge(status) {
+                if (status === 'Valid') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Valid</span>';
+                if (status === 'Existing') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Existing</span>';
+                return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Invalid</span>';
+            }
+
+            function renderRowReport(result, errors) {
+                var rows = result.rows || [];
+                var body = $('#rowsReportBody').empty();
+
+                if (!rows.length) {
+                    $('#rowsReportBlock').addClass('hidden');
+                    return;
+                }
+
+                var errorsByRow = {};
+                $.each(errors, function (i, e) {
+                    if (e.row == null) return;
+                    (errorsByRow[e.row] = errorsByRow[e.row] || []).push(e);
+                });
+
+                $.each(rows, function (i, row) {
+                    var rowErrors = errorsByRow[row.excelRow] || [];
+                    var status = rowErrors.length ? 'Invalid' : (row.existingResult ? 'Existing' : 'Valid');
+                    var seenIssues = {};
+                    var uniqueIssues = [];
+                    $.each(rowErrors, function (i, e) {
+                        var key = (e.column ? e.column + ': ' : '') + (e.message || '');
+                        if (seenIssues[key]) return;
+                        seenIssues[key] = true;
+                        uniqueIssues.push(key);
+                    });
+                    var issues = uniqueIssues.join('  \u2022  ');
+                    if (!issues) issues = row.existingResult
+                        ? 'A result already exists for this student and subject.'
+                        : '\u2014';
+
+                    var tr = $('<tr class="hover:bg-gray-50"></tr>');
+                    tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(row.excelRow) + '</td>');
+                    tr.append('<td class="px-4 py-2.5 font-medium text-gray-700">' + esc(row.registrationNo || '-') + '</td>');
+                    tr.append('<td class="px-4 py-2.5 text-gray-700">' + esc(row.fullName || '-') + '</td>');
+                    tr.append('<td class="px-4 py-2.5 text-gray-700">' + esc(row.subjectCode ? row.subjectCode + ' - ' + (row.subjectName || '') : (row.subjectName || '-')) + '</td>');
+                    tr.append('<td class="px-4 py-2.5">' + statusBadge(status) + '</td>');
+                    tr.append('<td class="px-4 py-2.5 text-gray-600">' + esc(issues) + '</td>');
+                    body.append(tr);
+                });
+
+                $('#rowsReportCount').text(rows.length + ' row(s)');
+                $('#rowsReportBlock').removeClass('hidden');
+            }
+
+            function renderValidation(result) {
+                state.validation = result || {};
+                state.token = (result && result.token) || null;
+
+                $('#validationCard').removeClass('hidden');
+                $('#commitCard').addClass('hidden');
+                $('#validationTitle').text(result.success ? 'Validation Passed' : 'Validation Failed');
+                $('#validationContext').text(result.contextSummary || [
+                    result.examScheduleName, result.academicYearName, result.programName,
+                    result.levelName, result.semesterName, result.examTypeName,
+                    result.subjectCode ? result.subjectCode + ' - ' + result.subjectName : result.subjectName
+                ].filter(function (v) { return !!v; }).join('  \u00b7  '));
+
+                $('#statTotal').text(result.totalRows || 0);
+                $('#statValid').text(result.validRows || 0);
+                $('#statInvalid').text(result.invalidRows || 0);
+                $('#statExisting').text(result.existingRows || 0);
+
+                var alertBox = $('#validationAlert').removeClass('hidden bg-emerald-50 text-emerald-800 bg-red-50 text-red-800');
+                if (result.success) {
+                    alertBox.addClass('bg-emerald-50 text-emerald-800')
+                        .html('<i class="fas fa-check-circle mr-1"></i> All rows passed validation. Review the report and commit the import.');
+                } else if (result.message) {
+                    alertBox.addClass('bg-red-50 text-red-800')
+                        .html('<i class="fas fa-exclamation-triangle mr-1"></i> ' + esc(result.message));
+                } else {
+                    alertBox.addClass('bg-red-50 text-red-800')
+                        .html('<i class="fas fa-exclamation-triangle mr-1"></i> Fix the errors below, then upload the corrected workbook.');
+                }
+
+                var errors = result.errors || [];
+                var stageErrors = { Columns: [], Rows: [], Data: [] };
+                $.each(errors, function (i, e) {
+                    var key = e.stage === 'Columns' ? 'Columns' : (e.stage === 'Rows' ? 'Rows' : 'Data');
+                    stageErrors[key].push(e);
+                });
+
+                renderStageReport(result, stageErrors);
+                renderRowReport(result, errors);
+
+                var tbody = $('#errorsBody').empty();
+                if (errors.length) {
+                    $('#errorsBlock').removeClass('hidden');
+                    $('#btnDownloadErrors').removeClass('hidden');
+                    $.each(errors, function (i, e) {
+                        var tr = $('<tr class="hover:bg-gray-50"></tr>');
+                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(e.stage || '-') + '</td>');
+                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + (e.row == null ? '-' : e.row) + '</td>');
+                        tr.append('<td class="px-4 py-2.5 font-medium text-gray-700">' + esc(e.column || '-') + '</td>');
+                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(e.value || '-') + '</td>');
+                        tr.append('<td class="px-4 py-2.5 text-red-700">' + esc(e.message || '') + '</td>');
+                        tbody.append(tr);
+                    });
+                } else {
+                    $('#errorsBlock').addClass('hidden');
+                    $('#btnDownloadErrors').addClass('hidden');
+                }
+
+                $('#btnCommit').prop('disabled', !result.success);
+                refreshActions();
+            }
+
+            function validateFile() {
+                if (state.validating) return;
+
+                var file = $('#ResultFile')[0].files[0];
+                if (!file) return;
+
+                var form = new FormData();
+                form.append('file', file);
+                form.append('__RequestVerificationToken', antiforgeryToken());
+
+                var btn = $('#btnValidate');
+                var btnHtml = btn.html();
+
+                state.validating = true;
+                state.token = null;
+                state.validation = null;
+                btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin text-xs"></i> Validating...');
+                showProgress();
+
+                var finalResult = null;
+                var errorMessage = null;
+
+                function handleMessage(payload) {
+                    if (!payload) return;
+                    if (payload.type === 'progress') {
+                        updateProgress(payload);
+                    } else if (payload.type === 'result') {
+                        finalResult = payload.result || payload;
+                    } else if (payload.type === 'error') {
+                        errorMessage = payload.message || 'Validation failed.';
+                    } else {
+                        finalResult = payload;
+                    }
+                }
+
+                fetch(tenant(config.baseUrl + '/ValidateProgress'), {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/x-ndjson' },
+                    body: form
+                })
+                    .then(function (res) {
+                        if (res.status === 403) throw new Error('You are not authorised to validate this workbook.');
+                        if (!res.ok) throw new Error('Validation failed (' + res.status + ').');
+
+                        if (!res.body || !res.body.getReader) {
+                            return res.json().then(function (data) {
+                                if (data && (data.type || data.result)) handleMessage(data);
+                                else handleMessage({ type: 'result', result: data });
+                            });
+                        }
+
+                        var reader = res.body.getReader();
+                        var decoder = new TextDecoder();
+                        var buffer = '';
+
+                        function drainLines() {
+                            var index;
+                            while ((index = buffer.indexOf('\n')) >= 0) {
+                                var line = buffer.slice(0, index).trim();
+                                buffer = buffer.slice(index + 1);
+                                if (!line) continue;
+                                try {
+                                    handleMessage(JSON.parse(line));
+                                } catch (e) {
+                                    // A partial or malformed line must not abort the stream.
+                                }
+                            }
+                        }
+
+                        function pump() {
+                            return reader.read().then(function (chunk) {
+                                if (chunk.done) {
+                                    buffer += decoder.decode();
+                                    drainLines();
+                                    return;
+                                }
+                                buffer += decoder.decode(chunk.value, { stream: true });
+                                drainLines();
+                                return pump();
+                            });
+                        }
+
+                        return pump();
+                    })
+                    .then(function () {
+                        if (errorMessage) throw new Error(errorMessage);
+                        if (!finalResult) throw new Error('The server did not return a validation result.');
+
+                        if (finalResult.message && !finalResult.token) {
+                            renderValidation({ success: false, message: finalResult.message, errors: [] });
+                            return;
+                        }
+
+                        renderValidation(finalResult);
+                    })
+                    .catch(function (err) {
+                        renderValidation({ success: false, message: err.message, errors: [] });
+                    })
+                    .finally(function () {
+                        hideProgress();
+                        state.validating = false;
+                        btn.html(btnHtml);
+                        refreshActions();
+                    });
+            }
+
+            function commitImport() {
+                if (!state.token) return;
+                var total = (state.validation && state.validation.totalRows) ? state.validation.totalRows : 0;
+                $('#confirmRowCount').text(total);
+                $('#confirmImportModal').removeClass('hidden');
+            }
+
+            function confirmCommit() {
+                if (!state.token) return;
+
+                var form = new FormData();
+                form.append('token', state.token);
+                form.append('__RequestVerificationToken', antiforgeryToken());
+
+                var btn = $('#btnCommit').prop('disabled', true);
+                btn.html('<i class="fas fa-spinner fa-spin text-xs"></i> Committing...');
+
+                fetch(tenant(config.baseUrl + '/Commit'), { method: 'POST', body: form })
+                    .then(function (res) {
+                        if (res.status === 403) throw new Error('You are not authorised to commit this import.');
+                        return res.json();
+                    })
+                    .then(function (data) {
+                        if (data.success) {
+                            $('#commitCard').removeClass('hidden');
+                            var batchInfo = data.batchReference
+                                ? ' Import batch ' + data.batchReference + ' was saved to the import history table.'
+                                : '';
+                            $('#commitMessage').text((data.message || 'Import completed successfully.') + batchInfo +
+                                ' Use "Export Validated Upload" to download the saved rows.');
+                            $('#validationCard').addClass('hidden');
+                            // Keep the validation token so Export can target the same upload.
+                            $('#ResultFile').val('');
+                            $('#selectedFileName').addClass('hidden').text('');
+                            refreshActions();
+                        } else {
+                            renderValidation(data);
+                        }
+                    })
+                    .catch(function (err) {
+                        renderValidation({ success: false, message: err.message, errors: [] });
+                    })
+                    .finally(function () {
+                        btn.prop('disabled', false).html('<i class="fas fa-check-double text-xs"></i> Commit Import');
+                    });
+            }
+
+            function init() {
+                $('#ResultFile').on('change', function () {
+                    if (state.validating) {
+                        this.value = '';
+                        return;
+                    }
+
+                    var file = this.files[0];
+                    $('#selectedFileName').toggleClass('hidden', !file).text(file ? file.name : '');
+                    resetValidation();
+                    refreshActions();
+                });
+
+                var dropZone = $('#uploadDropZone');
+                dropZone.on('dragover', function (e) {
+                    e.preventDefault();
+                    $(this).addClass('border-emerald-400 bg-emerald-50');
+                }).on('dragleave drop', function () {
+                    $(this).removeClass('border-emerald-400 bg-emerald-50');
+                }).on('drop', function (e) {
+                    e.preventDefault();
+                    if (state.validating) return;
+
+                    var files = e.originalEvent.dataTransfer.files;
+                    if (files && files.length) {
+                        $('#ResultFile')[0].files = files;
+                        $('#selectedFileName').removeClass('hidden').text(files[0].name);
+                        resetValidation();
+                        refreshActions();
+                    }
+                });
+
+                $('#btnValidate').on('click', validateFile);
+
+                $('#btnDownloadTemplate').on('click', function () {
+                    window.location = tenant(config.baseUrl + '/DownloadTemplate');
+                });
+
+                $('#btnExport').on('click', function () {
+                    if (!state.token) return;
+                    window.location = tenant(config.baseUrl + '/Export?token=' + encodeURIComponent(state.token));
+                });
+
+                $('#btnDownloadErrors').on('click', function () {
+                    if (!state.token) return;
+                    window.location = tenant(config.baseUrl + '/DownloadErrorReport?token=' + encodeURIComponent(state.token));
+                });
+
+                $('#btnCommit').on('click', commitImport);
+
+                $('#btnCancelConfirm').on('click', function () {
+                    $('#confirmImportModal').addClass('hidden');
+                });
+                $('#btnConfirmCommit').on('click', confirmCommit);
+
+                refreshActions();
+            }
+
+            init();
+        });
+    </script>
+}

@@ -67,6 +67,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<ExamRollNumberSetup> ExamRollNumberSetup { get; set; } = null!;
     public DbSet<ExamSchedule> ExamSchedules { get; set; } = null!;
     public DbSet<ExamSubjectResult> ExamSubjectResults { get; set; } = null!;
+    public DbSet<ExamResultImportBatch> ExamResultImportBatches { get; set; } = null!;
+    public DbSet<ExamResultImportRow> ExamResultImportRows { get; set; } = null!;
     public DbSet<ExamSlot> ExamSlots { get; set; } = null!;
     public DbSet<ExamType> ExamTypes { get; set; } = null!;
     public DbSet<AdmitCard> AdmitCards { get; set; } = null!;
@@ -674,6 +676,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<ExamSubjectResult>()
             .HasIndex(esr => new { esr.ExamRegistrationId, esr.ExamScheduleId, esr.IsActive })
             .IncludeProperties(esr => new { esr.SubjectOfferingId, esr.TenantId });
+
+        builder.Entity<ExamResultImportBatch>(entity =>
+        {
+            entity.ToTable("ExamResultImportBatches");
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.BatchReference).HasMaxLength(64);
+            entity.Property(b => b.FileName).HasMaxLength(260);
+            entity.Property(b => b.ExamScheduleName).HasMaxLength(255);
+            entity.Property(b => b.SubjectCode).HasMaxLength(50);
+            entity.Property(b => b.SubjectName).HasMaxLength(255);
+            entity.Property(b => b.Status).HasMaxLength(32);
+            entity.Property(b => b.ImportedByUserId).HasMaxLength(128);
+            entity.HasIndex(b => b.BatchReference).IsUnique();
+            entity.HasIndex(b => new { b.ExamScheduleId, b.SubjectOfferingId });
+            entity.HasIndex(b => b.ImportedAtUtc);
+        });
+
+        builder.Entity<ExamResultImportRow>(entity =>
+        {
+            entity.ToTable("ExamResultImportRows");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.RegistrationNo).HasMaxLength(64);
+            entity.Property(r => r.StudentName).HasMaxLength(255);
+            entity.Property(r => r.ExamRollNo).HasMaxLength(50);
+            entity.Property(r => r.SubjectCode).HasMaxLength(50);
+            entity.Property(r => r.SubjectName).HasMaxLength(255);
+            entity.Property(r => r.GradeLetter).HasMaxLength(5);
+            entity.Property(r => r.ResultStatus).HasMaxLength(255);
+
+            entity.HasOne(r => r.ExamResultImportBatch)
+                .WithMany(b => b.Rows)
+                .HasForeignKey(r => r.ExamResultImportBatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.ExamSubjectResult)
+                .WithMany()
+                .HasForeignKey(r => r.ExamSubjectResultId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(r => r.ExamResultImportBatchId);
+            entity.HasIndex(r => new { r.ExamScheduleId, r.SubjectOfferingId });
+            entity.HasIndex(r => r.ExamRegistrationId);
+        });
 
         builder.Entity<ExamSlot>()
             .HasOne(ess => ess.ExamSchedule)
