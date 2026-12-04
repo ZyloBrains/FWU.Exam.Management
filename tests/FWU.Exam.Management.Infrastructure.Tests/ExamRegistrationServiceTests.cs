@@ -275,6 +275,112 @@ public class ExamRegistrationServiceTests
     }
 
     [Fact]
+    public async Task GetStudentExamFormsAsync_StatusNarrowsTheList_AndTabsCountEveryStatus()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
+        var service = CreateService(db);
+
+        var pending = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25, RegistrationStatus.Pending);
+
+        Assert.Equal(1, pending.TotalCount);
+        Assert.Equal(1, Assert.Single(pending.Forms).ExamRegistrationId);
+        // The tab numbers are counted before the status narrows the list (college 1 only).
+        Assert.Equal(1, pending.StatusCounts[RegistrationStatus.Pending]);
+        Assert.Equal(1, pending.StatusCounts[RegistrationStatus.CollegeVerified]);
+        Assert.False(pending.StatusCounts.ContainsKey(RegistrationStatus.Rejected));
+
+        var approved = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25, RegistrationStatus.CollegeVerified);
+        Assert.Equal(3, Assert.Single(approved.Forms).ExamRegistrationId);
+    }
+
+    [Fact]
+    public async Task GetStudentExamFormsAsync_FindsStudentsByName()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedMasterLevelForm(ctx);
+            var sr = ctx.StudentRegistrations.Local.Single(r => r.Id == 3);
+            sr.FirstName = "Sita";
+            sr.LastName = "Sharma";
+            ctx.ApplicationVouchers.Local.Single(v => v.Id == 3).StudentName = "Sita Kumari Sharma";
+        });
+        var service = CreateService(db);
+
+        var byFirstName = await service.GetStudentExamFormsAsync(null, null, null, "Sita", 1, 25);
+        Assert.Equal(5, Assert.Single(byFirstName.Forms).ExamRegistrationId);
+
+        var byLastName = await service.GetStudentExamFormsAsync(null, null, null, "Sharma", 1, 25);
+        Assert.Equal(5, Assert.Single(byLastName.Forms).ExamRegistrationId);
+
+        // The full name as the voucher holds it, with spaces around it.
+        var byVoucherName = await service.GetStudentExamFormsAsync(null, null, null, "  Kumari Sharma ", 1, 25);
+        Assert.Equal(5, Assert.Single(byVoucherName.Forms).ExamRegistrationId);
+    }
+
+    [Fact]
+    public async Task GetStudentExamFormsAsync_PaymentAndAdmitCardCounts_FollowTheChosenExam()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedMasterLevelForm);
+        var service = CreateService(db);
+
+        // Forms 1 and 3 (schedule 21) share the confirmed payment log INV-1; form 5
+        // (schedule 22) has none.
+        var schedule21 = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25);
+        Assert.Equal(2, schedule21.PaymentConfirmedCount);
+
+        var schedule22 = await service.GetStudentExamFormsAsync(null, null, 22, null, 1, 25);
+        Assert.Equal(0, schedule22.PaymentConfirmedCount);
+        Assert.Equal(0, schedule22.AdmitCardGeneratedCount);
+    }
+
+    [Fact]
+    public async Task GetStudentExamFormsAsync_PageBeyondTheLast_ShowsTheLastPage()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
+        var service = CreateService(db);
+
+        var result = await service.GetStudentExamFormsAsync(null, null, 21, null, 9, 1);
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(2, result.Page);
+        Assert.Single(result.Forms);
+    }
+
+    [Fact]
+    public async Task GetPendingFormsByScheduleAsync_GivesWhatIsNeededToOpenTheExam()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
+        var service = CreateService(db);
+
+        var waiting = Assert.Single(await service.GetPendingFormsByScheduleAsync());
+
+        // Only college 1's pending form (er1); er2 belongs to college 2.
+        Assert.Equal(21, waiting.ExamScheduleId);
+        Assert.Equal("Schedule 21", waiting.ScheduleName);
+        Assert.Equal(TestData.AcademicYearId, waiting.AcademicYearId);
+        Assert.Equal("2081", waiting.AcademicYearName);
+        Assert.Equal(TestData.LevelId, waiting.LevelId);
+        Assert.Equal("Bachelor", waiting.LevelName);
+        Assert.Equal(1, waiting.PendingCount);
+    }
+
+    [Fact]
+    public async Task GetStudentExamFormDetailAsync_CarriesTheRejectionReason()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
+        var service = CreateService(db);
+
+        var (success, message) = await service.RejectExamRegistrationAsync(1, "Photo is missing or unclear.");
+        Assert.True(success, message);
+
+        var detail = await service.GetStudentExamFormDetailAsync(1);
+
+        Assert.NotNull(detail);
+        Assert.Equal(RegistrationStatus.Rejected, detail!.Status);
+        Assert.Contains("Photo is missing or unclear.", detail.Remarks);
+    }
+
+    [Fact]
     public async Task GetStudentExamFormDetailAsync_ReturnsEnrichedDetail_AndNullsOutOfScope()
     {
         using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
@@ -398,6 +504,19 @@ public class ExamRegistrationServiceTests
         Assert.NotNull(model);
         Assert.False(model!.CanEdit);
         Assert.Contains("final approval", model.NotEditableReason);
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_NamesTheStudent()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        Assert.Equal("Test Student", model!.StudentName);
+        Assert.Equal("REG1", model.RegistrationNumber);
     }
 
     [Fact]

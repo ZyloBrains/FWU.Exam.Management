@@ -262,12 +262,9 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         };
     }
 
-    public async Task<ExamFormsAdminResult> GetStudentExamFormsAsync(int? academicYearId, int? levelId, int? examScheduleId, string? search, int page, int pageSize)
+    public async Task<ExamFormsAdminResult> GetStudentExamFormsAsync(int? academicYearId, int? levelId, int? examScheduleId, string? search, int page, int pageSize, RegistrationStatus? status = null)
     {
-        var scopedQuery = context.ExamRegistrations
-            .AsNoTracking()
-            .Where(er => er.IsAppliedByStudent == true && er.IsActive)
-            .ApplyScope(userContext);
+        var scopedQuery = StudentFormsInScope();
 
         var query = scopedQuery;
 
@@ -280,21 +277,43 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         if (examScheduleId.HasValue)
             query = query.Where(er => er.ExamScheduleId == examScheduleId.Value);
 
+        search = search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
+            // Registration number, roll number, remarks, or the student's name as
+            // the voucher or the student registration has it.
             query = query.Where(er =>
                 (er.ExamRollNumber != null && er.ExamRollNumber.Contains(search)) ||
                 (er.Remarks != null && er.Remarks.Contains(search)) ||
-                (er.ApplicationVoucher != null && er.ApplicationVoucher.StudentRegistration != null && er.ApplicationVoucher.StudentRegistration.RegistrationNumber != null && er.ApplicationVoucher.StudentRegistration.RegistrationNumber.Contains(search)));
+                (er.ApplicationVoucher != null && er.ApplicationVoucher.StudentName.Contains(search)) ||
+                (er.ApplicationVoucher != null && er.ApplicationVoucher.StudentRegistration != null
+                    && ((er.ApplicationVoucher.StudentRegistration.RegistrationNumber != null && er.ApplicationVoucher.StudentRegistration.RegistrationNumber.Contains(search))
+                        || er.ApplicationVoucher.StudentRegistration.FirstName.Contains(search)
+                        || er.ApplicationVoucher.StudentRegistration.LastName.Contains(search))));
         }
 
-        var pendingBySchedule = await scopedQuery
-            .Where(er => er.Status == RegistrationStatus.Pending)
-            .GroupBy(er => er.ExamSchedule!.ExamScheduleName)
-            .Select(g => new SchedulePendingCountDto { ScheduleName = g.Key, PendingCount = g.Count() })
-            .ToListAsync();
+        // The status tabs count the forms of the chosen exam and search, before the
+        // status itself narrows the list.
+        var statusCounts = await query
+            .GroupBy(er => er.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Status, g => g.Count);
+
+        // Payment and admit-card numbers describe the same forms as the tabs.
+        var stats = await ComputeStatsAsync(query);
+
+        if (status.HasValue)
+            query = query.Where(er => er.Status == status.Value);
+
+        var pendingBySchedule = await GetPendingFormsByScheduleAsync(scopedQuery);
 
         var totalCount = await query.CountAsync();
+
+        // Stay on a page that exists, e.g. after the last form of the last page
+        // left the Pending tab.
+        pageSize = Math.Clamp(pageSize, 1, 200);
+        var lastPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        page = Math.Clamp(page, 1, lastPage);
 
         var items = await query
             .Include(er => er.ExamSchedule)
@@ -318,33 +337,63 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .Take(pageSize)
             .ToListAsync();
 
-        if (items.Count == 0)
-        {
-            return new ExamFormsAdminResult
-            {
-                Forms = [],
-                TotalCount = totalCount,
-                PaymentConfirmedCount = 0,
-                AdmitCardGeneratedCount = 0,
-                PendingAdmitCardCount = 0,
-                PendingApprovalCount = pendingBySchedule.Sum(g => g.PendingCount),
-                PendingBySchedule = pendingBySchedule
-            };
-        }
-
-        var stats = await ComputeStatsAsync(scopedQuery);
-        var forms = await BuildFormsAsync(items);
+        var forms = items.Count == 0 ? [] : await BuildFormsAsync(items);
+        var formsBeforeStatus = statusCounts.Values.Sum();
 
         return new ExamFormsAdminResult
         {
             Forms = forms,
             TotalCount = totalCount,
+            Page = page,
+            StatusCounts = statusCounts,
             PaymentConfirmedCount = stats.PaymentConfirmedCount,
             AdmitCardGeneratedCount = stats.AdmitCardGeneratedCount,
-            PendingAdmitCardCount = Math.Max(0, totalCount - stats.AdmitCardGeneratedCount),
+            PendingAdmitCardCount = Math.Max(0, formsBeforeStatus - stats.AdmitCardGeneratedCount),
             PendingApprovalCount = pendingBySchedule.Sum(g => g.PendingCount),
             PendingBySchedule = pendingBySchedule
         };
+    }
+
+    public Task<List<SchedulePendingCountDto>> GetPendingFormsByScheduleAsync()
+        => GetPendingFormsByScheduleAsync(StudentFormsInScope());
+
+    private IQueryable<ExamRegistration> StudentFormsInScope() => context.ExamRegistrations
+        .AsNoTracking()
+        .Where(er => er.IsAppliedByStudent == true && er.IsActive)
+        .ApplyScope(userContext);
+
+    // Pending forms per exam, keyed the way the page filters (the form's academic
+    // year, the program's level, the exam), so each row can open exactly those forms.
+    private static async Task<List<SchedulePendingCountDto>> GetPendingFormsByScheduleAsync(IQueryable<ExamRegistration> scopedQuery)
+    {
+        var rows = await scopedQuery
+            .Where(er => er.Status == RegistrationStatus.Pending
+                      && er.ExamSchedule != null && er.ExamSchedule.Program != null)
+            .GroupBy(er => new
+            {
+                er.ExamScheduleId,
+                er.ExamSchedule!.ExamScheduleName,
+                er.AcademicYearId,
+                AcademicYearName = er.AcademicYear != null ? er.AcademicYear.AcademicYearName : null,
+                er.ExamSchedule.Program!.LevelId,
+                LevelName = er.ExamSchedule.Program.Level != null ? er.ExamSchedule.Program.Level.LevelName : null
+            })
+            .Select(g => new SchedulePendingCountDto
+            {
+                ExamScheduleId = g.Key.ExamScheduleId,
+                ScheduleName = g.Key.ExamScheduleName,
+                AcademicYearId = g.Key.AcademicYearId,
+                AcademicYearName = g.Key.AcademicYearName,
+                LevelId = g.Key.LevelId,
+                LevelName = g.Key.LevelName,
+                PendingCount = g.Count()
+            })
+            .ToListAsync();
+
+        return rows
+            .OrderByDescending(r => r.PendingCount)
+            .ThenBy(r => r.ScheduleName)
+            .ToList();
     }
 
     public async Task<ExamFormAdminDto?> GetStudentExamFormDetailAsync(int id)
@@ -400,6 +449,22 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             ExamTypeName = er.ExamSchedule.ExamType?.Name,
             IsReExamForm = IsReExamForm(er)
         };
+
+        // Who the form belongs to, for the dialog's title.
+        if (er.ApplicationVoucherId.HasValue)
+        {
+            var student = await context.ApplicationVouchers!
+                .AsNoTracking()
+                .Where(v => v.Id == er.ApplicationVoucherId.Value)
+                .Select(v => new
+                {
+                    v.StudentName,
+                    RegistrationNumber = v.StudentRegistration != null ? v.StudentRegistration.RegistrationNumber : null
+                })
+                .FirstOrDefaultAsync();
+            dto.StudentName = string.IsNullOrWhiteSpace(student?.StudentName) ? null : student.StudentName;
+            dto.RegistrationNumber = student?.RegistrationNumber;
+        }
 
         var matchedLog = await FindConfirmedPaymentLogAsync(er);
         var hasAdmitCard = await context.AdmitCards!
@@ -1210,7 +1275,8 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                 VerifiedByUsername = er.VerifiedByUsername,
                 VerifiedDate = er.VerifiedDate,
                 CanApprove = er.Status == RegistrationStatus.Pending,
-                CanEditSubjects = canEditSubjects
+                CanEditSubjects = canEditSubjects,
+                Remarks = er.Remarks
             };
         }).ToList();
 

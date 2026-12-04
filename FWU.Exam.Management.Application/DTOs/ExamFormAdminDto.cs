@@ -31,6 +31,9 @@ public class ExamFormAdminDto
     public DateTime? VerifiedDate { get; set; }
     public bool CanApprove { get; set; }
     public bool CanEditSubjects { get; set; }
+
+    /// <summary>The form's remarks. A rejected form carries who rejected it, when and why.</summary>
+    public string? Remarks { get; set; }
 }
 
 public class ExamFormSubjectDto
@@ -81,17 +84,73 @@ public class ExamFormSelectableSubjectDto
 
 public class ExamFormsAdminResult
 {
+    /// <summary>One page of the forms that match the exam, the search and the status.</summary>
     public List<ExamFormAdminDto> Forms { get; set; } = new();
+
+    /// <summary>How many forms match the exam, the search and the status (all pages).</summary>
     public int TotalCount { get; set; }
+
+    /// <summary>The page shown: the one asked for, moved back to the last page when it no longer exists.</summary>
+    public int Page { get; set; } = 1;
+
+    /// <summary>
+    /// Forms per status that match the exam and the search, before the status is applied.
+    /// These are the numbers on the status tabs; a status with no forms has no entry.
+    /// </summary>
+    public Dictionary<RegistrationStatus, int> StatusCounts { get; set; } = new();
+
+    /// <summary>Of the forms that match the exam and the search (any status), how many have a confirmed payment.</summary>
     public int PaymentConfirmedCount { get; set; }
+
+    /// <summary>Of the forms that match the exam and the search (any status), how many have an admit card.</summary>
     public int AdmitCardGeneratedCount { get; set; }
+
     public int PendingAdmitCardCount { get; set; }
+
+    /// <summary>Pending forms in everything the user can see, whatever is chosen on the page.</summary>
     public int PendingApprovalCount { get; set; }
     public List<SchedulePendingCountDto> PendingBySchedule { get; set; } = new();
 }
 
+/// <summary>An exam that has forms waiting for approval, with what the page needs to open it.</summary>
 public class SchedulePendingCountDto
 {
+    public int ExamScheduleId { get; set; }
     public string ScheduleName { get; set; } = string.Empty;
+    public int AcademicYearId { get; set; }
+    public string? AcademicYearName { get; set; }
+    public int LevelId { get; set; }
+    public string? LevelName { get; set; }
     public int PendingCount { get; set; }
+}
+
+/// <summary>Everything the Student Exam Forms page shows.</summary>
+public class StudentFormsPageViewModel
+{
+    /// <summary>The list. Null until an exam is chosen or a search is typed.</summary>
+    public ExamFormsAdminResult? Result { get; set; }
+
+    /// <summary>Exams with forms waiting for approval, shown before anything is chosen.</summary>
+    public List<SchedulePendingCountDto> WaitingForApproval { get; set; } = new();
+
+    public int? AcademicYearId { get; set; }
+    public int? LevelId { get; set; }
+    public int? ExamScheduleId { get; set; }
+    public string? Search { get; set; }
+    public RegistrationStatus? Status { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 25;
+
+    public List<SelectOption> AcademicYearOptions { get; set; } = new();
+    public List<SelectOption> LevelOptions { get; set; } = new();
+    public List<SelectOption> ExamScheduleOptions { get; set; } = new();
+
+    /// <summary>May approve and reject forms (examregistration.verify).</summary>
+    public bool CanVerify { get; set; }
+    public bool CanGenerateAdmitCards { get; set; }
+
+    /// <summary>False for a college admin, who only ever sees one college.</summary>
+    public bool ShowCollege { get; set; } = true;
+
+    public int TotalPages => Result == null ? 0 : (int)Math.Ceiling(Result.TotalCount / (double)PageSize);
 }

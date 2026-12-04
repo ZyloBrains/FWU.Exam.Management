@@ -1,255 +1,285 @@
 @model FWU.Exam.Management.Application.DTOs.ExamFormAdminDto
+@using FWU.Exam.Management.Domain.Enums
+
+@*
+    One student's exam form, shown in the review drawer of Student Exam Forms. The
+    buttons are wired up in wwwroot/js/student-forms.js: previous/next (.sf-prev,
+    .sf-next), close ([data-sf-close]), approve (.sf-approve), reject (.sf-reject)
+    and Edit Subjects (.edit-subjects-btn).
+*@
 
 @{
-    var showActions = ViewBag.ShowActions as bool? ?? true;
+    var canVerify = ViewBag.CanVerify as bool? ?? false;
     var canEditSubjects = (ViewBag.CanEditSubjects as bool? ?? false) && Model.CanEditSubjects;
-    var canReject = ViewBag.CanReject as bool? ?? false;
-    var academicYearId = ViewBag.AcademicYearId as int?;
-    var levelId = ViewBag.LevelId as int?;
-    var examScheduleId = ViewBag.ExamScheduleId as int?;
-    var search = ViewBag.Search as string ?? "";
-    var page = ViewBag.Page as int? ?? 1;
-    var isPending = Model.Status == FWU.Exam.Management.Domain.Enums.RegistrationStatus.Pending;
-    var isCollegeVerified = Model.Status == FWU.Exam.Management.Domain.Enums.RegistrationStatus.CollegeVerified;
+    var isPending = Model.Status == RegistrationStatus.Pending;
+    var isApproved = Model.Status == RegistrationStatus.CollegeVerified;
+    var canApprove = canVerify && isPending;
+    // The server refuses to reject a form that already has an admit card.
+    var canReject = canVerify && !Model.HasAdmitCard && (isPending || isApproved);
+    var hasPhoto = !string.IsNullOrEmpty(Model.PhotoPath);
+    var hasSignature = !string.IsNullOrEmpty(Model.SignaturePath);
+    var subjectCount = Model.Subjects.Count;
 }
 
-<div class="bg-white rounded-xl shadow-lg border border-blue-200 overflow-hidden">
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-blue-600 border-b-4 border-blue-400 px-5 py-4">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 bg-white/20 rounded-lg flex items-center justify-center">
-                <i class="fas fa-clipboard-check text-white"></i>
-            </div>
-            <div>
-                <h2 class="text-white font-bold text-base">Review Exam Form</h2>
-                <p class="text-blue-100 text-xs">@(Model.StudentName ?? "N/A") &middot; @(Model.RegistrationNumber ?? "-")</p>
+<div class="sf-form flex flex-col flex-1 min-h-0"
+     data-id="@Model.ExamRegistrationId" data-status="@Model.Status"
+     data-name="@Model.StudentName" data-regno="@Model.RegistrationNumber">
+
+    <!-- Who -->
+    <header class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-200">
+        <div class="flex items-center gap-3 min-w-0">
+            @if (hasPhoto)
+            {
+                <img src="@Model.PhotoPath" alt="" class="w-12 h-12 rounded-lg object-cover border border-gray-200 shrink-0" />
+            }
+            else
+            {
+                <div class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 shrink-0"><i class="fas fa-user"></i></div>
+            }
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="sfFormTitle" class="text-base font-bold text-gray-900">@(Model.StudentName ?? "N/A")</h2>
+                    @await Html.PartialAsync("_StatusBadge", Model.Status)
+                </div>
+                <p class="text-xs text-gray-500 truncate">
+                    @(Model.RegistrationNumber ?? "-")@(string.IsNullOrEmpty(Model.CollegeName) ? null : $" · {Model.CollegeName}")
+                </p>
             </div>
         </div>
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-            @if (showActions && isPending)
-            {
-                <form asp-action="Verify" asp-area="Exams" method="post" class="flex-1 sm:flex-none" onsubmit="return confirm('Approve this student exam form?');">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@Model.ExamRegistrationId" />
-                    <input type="hidden" name="academicYearId" value="@academicYearId" />
-                    <input type="hidden" name="levelId" value="@levelId" />
-                    <input type="hidden" name="examScheduleId" value="@examScheduleId" />
-                    <input type="hidden" name="search" value="@search" />
-                    <input type="hidden" name="page" value="@(page)" />
-                    <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg shadow transition-colors">
-                        <i class="fas fa-check text-xs"></i> Approve
-                    </button>
-                </form>
-            }
-            @if (showActions && canReject && (isPending || isCollegeVerified))
-            {
-                <button type="button" class="reject-btn w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold rounded-lg shadow transition-colors"
-                        data-id="@Model.ExamRegistrationId" title="Reject this exam form">
-                    <i class="fas fa-ban text-xs"></i> Reject
-                </button>
-            }
-            <button type="button" class="close-review-panel w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors" title="Close">
+        <div class="flex items-center gap-1 shrink-0">
+            <span class="sf-position hidden sm:inline text-xs text-gray-500 mr-1"></span>
+            <button type="button" class="sf-prev w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent" title="Previous form (Left arrow)" aria-label="Previous form">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button type="button" class="sf-next w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent" title="Next form (Right arrow)" aria-label="Next form">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+            <button type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" data-sf-close title="Close (Esc)" aria-label="Close">
                 <i class="fas fa-times"></i>
             </button>
         </div>
-    </div>
+    </header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 p-6">
-        <div class="lg:col-span-2 space-y-8">
-            <div>
-                <h3 class="text-sm font-bold text-gray-800 mb-4 border-b border-gray-100 pb-2.5">
-                    <i class="fas fa-id-card text-blue-600 mr-2"></i>Student Registration Details
-                </h3>
-                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Academic Year</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.AcademicYearName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Registration No</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.RegistrationNumber ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">College</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.CollegeName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Name</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.StudentName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Program</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.ProgramName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Date of Birth</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.DateOfBirthAD ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Semester</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.SemesterName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Contact No</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.ContactNumber ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Exam Type</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.ExamTypeName ?? "-")</dd>
-                    </div>
-                    <div class="flex justify-between gap-3 border-b border-gray-50 pb-2.5">
-                        <dt class="text-gray-500">Paid Amount</dt>
-                        <dd class="text-gray-800 font-medium text-right">@(Model.PaidAmount?.ToString("N2") ?? "-")</dd>
-                    </div>
-                </dl>
+    <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5">
+
+        <!-- Where the form stands -->
+        @if (isPending)
+        {
+            <div class="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                <i class="fas fa-clock text-amber-600 mt-0.5"></i>
+                <div class="text-sm">
+                    <p class="font-semibold text-amber-900">Waiting for approval</p>
+                    <p class="text-amber-800 text-xs mt-0.5">Check the details, subjects, photo and signature below, then approve or reject the form.</p>
+                </div>
             </div>
-
-            <div>
-                <div class="flex items-center justify-between mb-4 border-b border-gray-100 pb-2.5">
-                    <h3 class="text-sm font-bold text-gray-800">
-                        <i class="fas fa-book text-blue-600 mr-2"></i>Subject Details
-                    </h3>
-                    @if (showActions && canEditSubjects)
+        }
+        else if (isApproved)
+        {
+            <div class="flex gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <i class="fas fa-check-circle text-emerald-600 mt-0.5"></i>
+                <div class="text-sm">
+                    <p class="font-semibold text-emerald-900">Approved</p>
+                    @if (!string.IsNullOrEmpty(Model.VerifiedByUsername) || Model.VerifiedDate.HasValue)
                     {
-                        <button type="button" class="edit-subjects-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
-                                data-id="@Model.ExamRegistrationId" title="Correct the registered subjects for this form">
-                            <i class="fas fa-pen text-[10px]"></i> Edit Subjects
-                        </button>
+                        <p class="text-emerald-800 text-xs mt-0.5">
+                            @(string.IsNullOrEmpty(Model.VerifiedByUsername) ? null : $"By {Model.VerifiedByUsername}")@(Model.VerifiedDate.HasValue ? $"{(string.IsNullOrEmpty(Model.VerifiedByUsername) ? "On" : " on")} {Model.VerifiedDate.Value:d MMM yyyy}" : null)
+                        </p>
                     }
                 </div>
-                <div class="overflow-x-auto rounded-lg border border-gray-200">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase w-12">S.N</th>
-                                <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Subject Code</th>
-                                <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Subject Name</th>
-                                <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase text-center">Theory</th>
-                                <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase text-center">Practical</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            @if (Model.Subjects.Any())
+            </div>
+        }
+        else if (Model.Status == RegistrationStatus.Rejected)
+        {
+            <div class="flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+                <i class="fas fa-ban text-red-600 mt-0.5"></i>
+                <div class="text-sm min-w-0">
+                    <p class="font-semibold text-red-900">Rejected</p>
+                    @if (!string.IsNullOrEmpty(Model.Remarks))
+                    {
+                        <p class="text-red-800 text-xs mt-0.5 break-words">@Model.Remarks</p>
+                    }
+                </div>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.Remarks) && Model.Status != RegistrationStatus.Rejected)
+        {
+            <p class="text-xs text-gray-600"><span class="font-semibold text-gray-700">Remarks:</span> @Model.Remarks</p>
+        }
+
+        <!-- What to check -->
+        <ul class="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Checks">
+            <li class="rounded-lg border px-3 py-2 @(Model.PaymentConfirmed ? "border-emerald-200 bg-emerald-50/50" : "border-red-200 bg-red-50")">
+                <p class="text-xs font-semibold @(Model.PaymentConfirmed ? "text-emerald-800" : "text-red-700")">
+                    <i class="fas @(Model.PaymentConfirmed ? "fa-check-circle" : "fa-exclamation-circle") mr-1"></i>@(Model.PaymentConfirmed ? "Payment confirmed" : "Payment not confirmed")
+                </p>
+                <p class="text-[11px] text-gray-600 mt-0.5 truncate">@(Model.PaidAmount.HasValue ? $"Rs {Model.PaidAmount.Value:N2}" : "-")</p>
+            </li>
+            <li class="rounded-lg border px-3 py-2 @(hasPhoto ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50")">
+                <p class="text-xs font-semibold @(hasPhoto ? "text-emerald-800" : "text-amber-800")">
+                    <i class="fas @(hasPhoto ? "fa-check-circle" : "fa-exclamation-triangle") mr-1"></i>@(hasPhoto ? "Photo" : "No photo")
+                </p>
+                <p class="text-[11px] text-gray-600 mt-0.5">@(hasPhoto ? "Check it below" : "Not uploaded")</p>
+            </li>
+            <li class="rounded-lg border px-3 py-2 @(hasSignature ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50")">
+                <p class="text-xs font-semibold @(hasSignature ? "text-emerald-800" : "text-amber-800")">
+                    <i class="fas @(hasSignature ? "fa-check-circle" : "fa-exclamation-triangle") mr-1"></i>@(hasSignature ? "Signature" : "No signature")
+                </p>
+                <p class="text-[11px] text-gray-600 mt-0.5">@(hasSignature ? "Check it below" : "Not uploaded")</p>
+            </li>
+            <li class="rounded-lg border px-3 py-2 @(subjectCount > 0 ? "border-emerald-200 bg-emerald-50/50" : "border-red-200 bg-red-50")">
+                <p class="text-xs font-semibold @(subjectCount > 0 ? "text-emerald-800" : "text-red-700")">
+                    <i class="fas @(subjectCount > 0 ? "fa-check-circle" : "fa-exclamation-circle") mr-1"></i>@subjectCount @(subjectCount == 1 ? "subject" : "subjects")
+                </p>
+                <p class="text-[11px] text-gray-600 mt-0.5">@(Model.HasAdmitCard ? "Admit card generated" : "No admit card yet")</p>
+            </li>
+        </ul>
+
+        <!-- Details -->
+        <section aria-labelledby="sfDetailsTitle">
+            <h3 id="sfDetailsTitle" class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Details</h3>
+            <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
+                <div><dt class="text-xs text-gray-500">Program</dt><dd class="font-medium text-gray-800">@(Model.ProgramName ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Semester</dt><dd class="font-medium text-gray-800">@(Model.SemesterName ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Exam type</dt><dd class="font-medium text-gray-800">@(Model.ExamTypeName ?? "-")</dd></div>
+                <div class="col-span-2 sm:col-span-3"><dt class="text-xs text-gray-500">Exam</dt><dd class="font-medium text-gray-800">@(Model.ExamScheduleName ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Academic year</dt><dd class="font-medium text-gray-800">@(Model.AcademicYearName ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Date of birth</dt><dd class="font-medium text-gray-800">@(Model.DateOfBirthAD ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Contact number</dt><dd class="font-medium text-gray-800">@(Model.ContactNumber ?? "-")</dd></div>
+                <div class="col-span-2 sm:col-span-1"><dt class="text-xs text-gray-500">College</dt><dd class="font-medium text-gray-800">@(Model.CollegeName ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Applied on</dt><dd class="font-medium text-gray-800">@(Model.RegistrationDate?.ToString("d MMM yyyy") ?? "-")</dd></div>
+                <div><dt class="text-xs text-gray-500">Invoice</dt><dd class="font-medium text-gray-800 break-all">@(Model.InvoiceNumber ?? "-")</dd></div>
+            </dl>
+        </section>
+
+        <!-- Subjects -->
+        <section aria-labelledby="sfSubjectsTitle">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 id="sfSubjectsTitle" class="text-xs font-bold uppercase tracking-wide text-gray-500">Subjects <span class="text-gray-400">(@subjectCount)</span></h3>
+                @if (canEditSubjects)
+                {
+                    <button type="button" class="edit-subjects-btn inline-flex items-center gap-1.5 px-3 py-1.5 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg transition-colors"
+                            data-id="@Model.ExamRegistrationId" title="Correct the registered subjects for this form">
+                        <i class="fas fa-pen text-[10px]"></i> Edit Subjects
+                    </button>
+                }
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold text-gray-500 uppercase w-10">#</th>
+                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold text-gray-500 uppercase">Code</th>
+                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold text-gray-500 uppercase">Subject</th>
+                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold text-gray-500 uppercase text-center">Theory</th>
+                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold text-gray-500 uppercase text-center">Practical</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @if (subjectCount > 0)
+                        {
+                            var sn = 0;
+                            foreach (var subject in Model.Subjects)
                             {
-                                var sn = 0;
-                                foreach (var subject in Model.Subjects)
-                                {
-                                    sn++;
-                                    <tr class="hover:bg-gray-50">
-                                        <td class="px-4 py-2.5 text-gray-500">@sn</td>
-                                        <td class="px-4 py-2.5 text-gray-700">@(subject.Code ?? "-")</td>
-                                        <td class="px-4 py-2.5 text-gray-800">@(subject.Name ?? "-")</td>
-                                        <td class="px-4 py-2.5 text-center">
-                                            @if (subject.RegisteredTheory)
-                                            {
-                                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-blue-600"><i class="fas fa-check text-[10px]"></i></span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-gray-300">-</span>
-                                            }
-                                        </td>
-                                        <td class="px-4 py-2.5 text-center">
-                                            @if (subject.RegisteredPractical)
-                                            {
-                                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-600"><i class="fas fa-check text-[10px]"></i></span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-gray-300">-</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                            else
-                            {
+                                sn++;
                                 <tr>
-                                    <td colspan="5" class="px-4 py-8 text-center text-gray-400 text-sm">No subjects selected for this form.</td>
+                                    <td class="px-3 py-2 text-xs text-gray-400">@sn</td>
+                                    <td class="px-3 py-2 text-gray-600 whitespace-nowrap">@(subject.Code ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-800">@(subject.Name ?? "-")</td>
+                                    <td class="px-3 py-2 text-center">
+                                        @if (subject.RegisteredTheory)
+                                        {
+                                            <i class="fas fa-check text-emerald-600 text-xs" title="Theory"></i><span class="sr-only">Theory</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-gray-300">-</span>
+                                        }
+                                    </td>
+                                    <td class="px-3 py-2 text-center">
+                                        @if (subject.RegisteredPractical)
+                                        {
+                                            <i class="fas fa-check text-amber-600 text-xs" title="Practical"></i><span class="sr-only">Practical</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-gray-300">-</span>
+                                        }
+                                    </td>
                                 </tr>
                             }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="px-3 py-6 text-center text-sm text-gray-400">No subjects are registered on this form.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </section>
 
-        <div>
-            <h3 class="text-sm font-bold text-gray-800 mb-3 border-b border-gray-100 pb-2">
-                <i class="fas fa-folder text-blue-600 mr-2"></i>Document
-            </h3>
-            <div class="space-y-5">
-                <div class="rounded-lg border border-gray-200 p-4">
-                    <p class="text-xs font-semibold text-gray-500 mb-2">Student Photo</p>
-                    @if (!string.IsNullOrEmpty(Model.PhotoPath))
+        <!-- Photo and signature -->
+        <section aria-labelledby="sfDocumentsTitle">
+            <h3 id="sfDocumentsTitle" class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Photo and signature</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="rounded-lg border border-gray-200 p-3">
+                    <p class="text-xs font-semibold text-gray-500 mb-2">Photo</p>
+                    @if (hasPhoto)
                     {
-                        <img src="@Model.PhotoPath" alt="Student Photo" class="w-full h-auto max-h-96 object-contain rounded-lg border border-gray-100 bg-white" />
+                        <a href="@Model.PhotoPath" target="_blank" rel="noopener" title="Open the photo at full size">
+                            <img src="@Model.PhotoPath" alt="Photo of @(Model.StudentName ?? "the student")" class="w-full h-56 object-contain rounded bg-gray-50" />
+                        </a>
                     }
                     else
                     {
-                        <div class="w-full h-48 flex flex-col items-center justify-center rounded-lg bg-gray-50 border border-dashed border-gray-200 text-gray-400">
-                            <i class="fas fa-user text-3xl mb-2"></i>
-                            <span class="text-xs">No photo</span>
+                        <div class="w-full h-56 flex flex-col items-center justify-center rounded bg-gray-50 border border-dashed border-gray-200 text-gray-400">
+                            <i class="fas fa-user text-2xl mb-1"></i><span class="text-xs">No photo</span>
                         </div>
                     }
                 </div>
-                <div class="rounded-lg border border-gray-200 p-4">
-                    <p class="text-xs font-semibold text-gray-500 mb-2">Student Signature</p>
-                    @if (!string.IsNullOrEmpty(Model.SignaturePath))
+                <div class="rounded-lg border border-gray-200 p-3">
+                    <p class="text-xs font-semibold text-gray-500 mb-2">Signature</p>
+                    @if (hasSignature)
                     {
-                        <img src="@Model.SignaturePath" alt="Student Signature" class="w-full h-24 object-contain rounded-lg border border-gray-100 bg-white" />
+                        <a href="@Model.SignaturePath" target="_blank" rel="noopener" title="Open the signature at full size">
+                            <img src="@Model.SignaturePath" alt="Signature of @(Model.StudentName ?? "the student")" class="w-full h-56 object-contain rounded bg-gray-50" />
+                        </a>
                     }
                     else
                     {
-                        <div class="w-full h-24 flex flex-col items-center justify-center rounded-lg bg-gray-50 border border-dashed border-gray-200 text-gray-400">
-                            <i class="fas fa-pen-nib text-xl mb-2"></i>
-                            <span class="text-xs">No signature</span>
+                        <div class="w-full h-56 flex flex-col items-center justify-center rounded bg-gray-50 border border-dashed border-gray-200 text-gray-400">
+                            <i class="fas fa-pen-nib text-2xl mb-1"></i><span class="text-xs">No signature</span>
                         </div>
                     }
                 </div>
             </div>
-        </div>
+        </section>
     </div>
+
+    <!-- Decide -->
+    @if (canApprove || canReject)
+    {
+        <footer class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50">
+            <div>
+                @if (canReject)
+                {
+                    <button type="button" class="sf-reject inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50">
+                        <i class="fas fa-ban text-xs"></i> Reject
+                    </button>
+                }
+            </div>
+            @if (canApprove)
+            {
+                <div class="flex items-center gap-2">
+                    <button type="button" class="sf-approve inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-emerald-700 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-50 disabled:opacity-50" data-next="false">
+                        <i class="fas fa-check text-xs"></i> Approve
+                    </button>
+                    <button type="button" class="sf-approve inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm disabled:opacity-50" data-next="true" title="Approve this form and open the next pending one">
+                        Approve &amp; next <i class="fas fa-arrow-right text-xs"></i>
+                    </button>
+                </div>
+            }
+        </footer>
+    }
 </div>
-
-@if (showActions && canReject && (isPending || isCollegeVerified))
-{
-    <div id="rejectFormModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div class="absolute inset-0 bg-gray-900/60" data-close-reject-modal></div>
-        <div class="relative bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md">
-            <div class="flex items-center justify-between gap-3 bg-red-600 border-b-4 border-red-400 px-5 py-4 rounded-t-xl">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 bg-white/20 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-ban text-white"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-white font-bold text-base">Reject Exam Form</h2>
-                        <p class="text-red-100 text-xs">@(Model.StudentName ?? "N/A") &middot; @(Model.RegistrationNumber ?? "-")</p>
-                    </div>
-                </div>
-                <button type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors" data-close-reject-modal title="Close">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <form class="reject-form" asp-action="Reject" asp-area="Exams" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.ExamRegistrationId" />
-                <div class="px-5 py-4">
-                    <div class="reject-error hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600"></div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Rejection reason <span class="text-red-500">*</span></label>
-                    <textarea name="reason" rows="3" required
-                              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none"
-                              placeholder="e.g. Invalid documents, wrong student details, payment issue..."></textarea>
-                    <p class="text-xs text-gray-500 mt-2">The student will be able to apply again for this schedule after rejection.</p>
-                </div>
-                <div class="flex items-center justify-end gap-2 px-5 py-4 border-t border-gray-100 bg-gray-50 rounded-b-xl">
-                    <button type="button" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors" data-close-reject-modal>
-                        Cancel
-                    </button>
-                    <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold rounded-lg shadow transition-colors">
-                        <i class="fas fa-ban text-xs"></i> Reject Form
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-}

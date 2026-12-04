@@ -49,11 +49,12 @@ These come from the product review of 3 December 2026, not from the audit, and u
 
 ## Interface fixes
 
-These come from interface problems reported on 3 December 2026, and use ids starting with U. U1 is on the branch `fix/ui-toasts-top-right`.
+These come from interface problems reported from 3 December 2026, and use ids starting with U. U1 is on the branch `fix/ui-toasts-top-right`, U4 on `feat/student-forms-redesign`.
 
 | # | Item | Document |
 | --- | --- | --- |
 | 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
+| 2 | U4 | [Student Exam Forms: find the waiting forms, review each in a drawer, approve without reloading](U4-student-forms-redesign.md) |
 
 ## Deploying the branch
 
