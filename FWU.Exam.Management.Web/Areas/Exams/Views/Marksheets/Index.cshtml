@@ -1,0 +1,214 @@
+@model FWU.Exam.Management.Web.ViewModels.MarksheetListViewModel
+@using System.Globalization
+@using FWU.Exam.Management.Application.DTOs
+
+@{
+    ViewData["Title"] = "Marksheets";
+    var preview = Model.Preview;
+    var students = preview?.Students ?? [];
+    var publishedCount = students.Count(s => s.IsPublished);
+    var differingCount = students.Count(s => s.GradesDifferingFromCalculation > 0);
+}
+
+@functions {
+    /// <summary>The GPA the marksheet shows: the published one, else the one publishing will write.</summary>
+    private static string ShownGpa(PublishResultsStudentDto student) =>
+        student.IsPublished
+            ? (string.IsNullOrWhiteSpace(student.PublishedGpa) ? "-" : student.PublishedGpa!)
+            : (student.GPA?.ToString("0.00", CultureInfo.InvariantCulture) ?? "-");
+
+    private static string ShownResult(PublishResultsStudentDto student) =>
+        student.IsPublished
+            ? (string.IsNullOrWhiteSpace(student.PublishedResult) ? "-" : student.PublishedResult!)
+            : (student.Result ?? "-");
+}
+
+<div class="space-y-6">
+    <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center shrink-0">
+            <i class="fas fa-file-alt text-indigo-600"></i>
+        </div>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Marksheets</h1>
+            <p class="text-xs text-gray-500 mt-0.5">
+                Choose a college and an exam to view or print each student's marksheet.
+                Marksheets can be checked before the results are published.
+            </p>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Index" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="collegeId" class="block text-xs font-medium text-gray-600 mb-1">College</label>
+                <select id="collegeId" name="collegeId"
+                        onchange="var exam = this.form.elements['examScheduleId']; if (exam) { exam.value = ''; } this.form.submit();"
+                        class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                    <option value="">-- Select College --</option>
+                    @foreach (var college in Model.Colleges)
+                    {
+                        <option value="@college.Value" selected="@(college.Value == Model.CollegeId?.ToString(CultureInfo.InvariantCulture))">@college.Text</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="examScheduleId" class="block text-xs font-medium text-gray-600 mb-1">Exam</label>
+                <select id="examScheduleId" name="examScheduleId" onchange="this.form.submit();" disabled="@(!Model.CollegeId.HasValue)"
+                        class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed">
+                    <option value="">-- Select Exam --</option>
+                    @foreach (var exam in Model.Exams)
+                    {
+                        <option value="@exam.Value" selected="@(exam.Value == Model.ExamScheduleId?.ToString(CultureInfo.InvariantCulture))">@exam.Text</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <noscript>
+            <button type="submit" class="mt-4 px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg">Show</button>
+        </noscript>
+    </form>
+
+    @if (Model.Colleges.Count == 0)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+            <i class="fas fa-university text-4xl text-gray-300 mb-3"></i>
+            <p>No college in your scope has exam forms.</p>
+        </div>
+    }
+    else if (!Model.CollegeId.HasValue)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+            <i class="fas fa-hand-pointer text-4xl text-gray-300 mb-3"></i>
+            <p>Select a college.</p>
+        </div>
+    }
+    else if (Model.Exams.Count == 0)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+            <i class="fas fa-calendar-times text-4xl text-gray-300 mb-3"></i>
+            <p>This college has no exam forms for any exam in your scope.</p>
+        </div>
+    }
+    else if (preview == null)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+            <i class="fas fa-hand-pointer text-4xl text-gray-300 mb-3"></i>
+            <p>Select an exam.</p>
+        </div>
+    }
+    else
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="p-4 border-b border-gray-100 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-gray-800">@preview.ExamScheduleName</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                        @(string.Join("  ·  ", new[] { preview.CollegeName, preview.ProgramName, preview.SemesterName, preview.AcademicYearName }.Where(v => !string.IsNullOrWhiteSpace(v))))
+                    </p>
+                    <p class="text-xs text-gray-600 mt-1">
+                        @students.Count student@(students.Count == 1 ? "" : "s") · @publishedCount published
+                        @if (differingCount > 0)
+                        {
+                            <span class="text-amber-700"> · @differingCount with a grade marked *</span>
+                        }
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (students.Count > 0)
+                    {
+                        <a asp-controller="PublishResults" asp-action="Marksheets"
+                           asp-route-examScheduleId="@preview.ExamScheduleId" asp-route-collegeId="@preview.CollegeId"
+                           target="_blank" rel="noopener"
+                           class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                            <i class="fas fa-print mr-1"></i> All Marksheets
+                        </a>
+                    }
+                    <a asp-controller="PublishResults" asp-action="Preview"
+                       asp-route-examScheduleId="@preview.ExamScheduleId" asp-route-collegeId="@preview.CollegeId"
+                       class="px-4 py-2 bg-white border border-green-200 text-green-700 text-sm font-semibold rounded-lg hover:bg-green-50 transition shadow-sm">
+                        <i class="fas fa-cloud-upload-alt mr-1"></i> Publish Results
+                    </a>
+                </div>
+            </div>
+
+            @if (preview.NotClearedCount > 0)
+            {
+                <p class="px-4 py-2 text-xs text-amber-900 bg-amber-50 border-b border-amber-100">
+                    @preview.NotClearedCount exam form@(preview.NotClearedCount == 1 ? " is" : "s are") left out:
+                    awaiting college approval, withheld or rejected.
+                </p>
+            }
+
+            @if (students.Count == 0)
+            {
+                <div class="p-8 text-center text-gray-500 text-sm">
+                    No cleared exam forms with results were found for this exam and college.
+                </div>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 border-b text-xs">
+                                <th class="px-3 py-2 text-left font-semibold text-gray-600">S.N.</th>
+                                <th class="px-3 py-2 text-left font-semibold text-gray-600">Roll No.</th>
+                                <th class="px-3 py-2 text-left font-semibold text-gray-600">Reg. No.</th>
+                                <th class="px-3 py-2 text-left font-semibold text-gray-600">Student Name</th>
+                                <th class="px-3 py-2 text-center font-semibold text-gray-600">Subjects</th>
+                                <th class="px-3 py-2 text-center font-semibold text-gray-600">GPA</th>
+                                <th class="px-3 py-2 text-center font-semibold text-gray-600">Result</th>
+                                <th class="px-3 py-2 text-center font-semibold text-gray-600">Published</th>
+                                <th class="px-3 py-2 text-center font-semibold text-gray-600">Marksheet</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @for (var i = 0; i < students.Count; i++)
+                            {
+                                var student = students[i];
+                                var result = ShownResult(student);
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-3 py-2 text-gray-500">@(i + 1)</td>
+                                    <td class="px-3 py-2 font-medium text-gray-800">@(student.SymbolNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(student.RegistrationNumber ?? "-")</td>
+                                    <td class="px-3 py-2 font-medium text-gray-800">@(string.IsNullOrWhiteSpace(student.StudentName) ? "-" : student.StudentName)</td>
+                                    <td class="px-3 py-2 text-center text-gray-600">@student.Subjects.Count</td>
+                                    <td class="px-3 py-2 text-center font-semibold text-gray-800">@ShownGpa(student)</td>
+                                    <td class="px-3 py-2 text-center">
+                                        <span class="px-2 py-0.5 text-xs font-semibold rounded-full @(result == "Pass" ? "bg-green-100 text-green-700" : result == "Fail" ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-600")">@result</span>
+                                    </td>
+                                    <td class="px-3 py-2 text-center text-xs">
+                                        @if (student.IsPublished)
+                                        {
+                                            <span class="px-2 py-0.5 font-semibold bg-sky-100 text-sky-700 rounded-full">Yes</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-gray-400">No</span>
+                                        }
+                                    </td>
+                                    <td class="px-3 py-2 text-center whitespace-nowrap">
+                                        <a asp-controller="PublishResults" asp-action="Marksheets"
+                                           asp-route-examScheduleId="@preview.ExamScheduleId" asp-route-collegeId="@preview.CollegeId"
+                                           asp-route-examRegistrationId="@student.ExamRegistrationId" target="_blank" rel="noopener"
+                                           class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-md hover:bg-indigo-100 border border-indigo-200/50">
+                                            <i class="fas fa-file-alt text-[10px]"></i> View
+                                        </a>
+                                        @if (student.GradesDifferingFromCalculation > 0)
+                                        {
+                                            <i class="fas fa-exclamation-triangle text-amber-500 ml-1"
+                                               title="@student.GradesDifferingFromCalculation stored grade(s) differ from the grade publishing calculates from the marks."></i>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-4 py-3 text-xs text-gray-500 border-t border-gray-100">
+                    Until a result is published, its GPA and result are the ones publishing will write. Students see nothing before publishing.
+                </p>
+            }
+        </div>
+    }
+</div>

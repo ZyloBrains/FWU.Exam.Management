@@ -63,6 +63,14 @@ These come from the first upload of the old Agriculture results through the Resu
 | --- | --- | --- |
 | 1 | I1 | [A result that is already stored counts as already imported, not as an error](I1-already-imported-results.md) |
 
+## Result publishing
+
+These change the step that publishes results, and use ids starting with P. P1 was asked for on 4 December 2026 and is on the branch `feat/result-import-students`.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | P1 | [Marksheets to check and print before results are published](P1-marksheets-before-publishing.md) |
+
 ## Deploying the branch
 
 **Before the deploy**

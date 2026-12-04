@@ -1,0 +1,365 @@
+@model FWU.Exam.Management.Application.DTOs.PublishResultsPreviewDto
+@using System.Globalization
+@using FWU.Exam.Management.Application.DTOs
+
+@{
+    ViewData["Title"] = "Marksheets";
+    var singleStudent = ViewBag.SingleStudent as bool? ?? false;
+    var unpublishedCount = Model.Students.Count(s => !s.IsPublished);
+}
+
+@functions {
+    private static string Marks(float? marks) =>
+        marks.HasValue ? marks.Value.ToString("0.##", CultureInfo.InvariantCulture) : "-";
+
+    private static string Point(decimal? point) =>
+        point.HasValue ? point.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+
+    private static decimal? WeightedPoint(PublishResultsSubjectDto subject) =>
+        subject.StoredGradePoint.HasValue && subject.CreditHours is > 0
+            ? subject.StoredGradePoint.Value * subject.CreditHours.Value
+            : null;
+
+    private static string SubjectRemark(PublishResultsSubjectDto subject) =>
+        subject.StoredGradeIsPass switch
+        {
+            true => "Pass",
+            false => "Fail",
+            _ => "-"
+        };
+
+    /// <summary>The GPA the student sees: the published one, else the one publishing will write.</summary>
+    private static string ShownGpa(PublishResultsStudentDto student) =>
+        student.IsPublished
+            ? (string.IsNullOrWhiteSpace(student.PublishedGpa) ? "-" : student.PublishedGpa!)
+            : Point(student.GPA);
+
+    private static string ShownResult(PublishResultsStudentDto student) =>
+        student.IsPublished
+            ? (string.IsNullOrWhiteSpace(student.PublishedResult) ? "-" : student.PublishedResult!)
+            : (student.Result ?? "-");
+
+    /// <summary>True when the published GPA and result are not what the marks give now.</summary>
+    private static bool PublishedDiffersFromMarks(PublishResultsStudentDto student)
+    {
+        if (!student.IsPublished) return false;
+
+        var sameResult = string.Equals(student.PublishedResult?.Trim(), student.Result, StringComparison.OrdinalIgnoreCase);
+        var sameGpa = string.IsNullOrWhiteSpace(student.PublishedGpa)
+            ? !student.GPA.HasValue
+            : decimal.TryParse(student.PublishedGpa, NumberStyles.Number, CultureInfo.InvariantCulture, out var published)
+              && student.GPA.HasValue
+              && Math.Round(published, 2) == Math.Round(student.GPA.Value, 2);
+
+        return !(sameResult && sameGpa);
+    }
+
+    private static string DifferenceText(PublishResultsSubjectDto subject) =>
+        $"{subject.SubjectCode} {subject.GradeLetter ?? "no grade"} (stored {subject.StoredGradeLetter ?? "none"})";
+}
+
+<!-- Screen toolbar -->
+<div class="no-print space-y-4 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <a asp-action="Preview" asp-route-examScheduleId="@Model.ExamScheduleId" asp-route-collegeId="@Model.CollegeId"
+               class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" title="Back to Publish Results">
+                <i class="fas fa-arrow-left text-gray-600"></i>
+            </a>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">@(singleStudent ? "Marksheet" : "Marksheets")</h1>
+                <p class="text-xs text-gray-500 mt-0.5">
+                    @Model.ExamScheduleName &middot; @Model.CollegeName &middot;
+                    @Model.Students.Count student@(Model.Students.Count == 1 ? "" : "s")
+                </p>
+            </div>
+        </div>
+        <button type="button" onclick="window.print()"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+            <i class="fas fa-print text-xs"></i> Print @(singleStudent ? "Marksheet" : "All")
+        </button>
+    </div>
+
+    <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p>
+            Each marksheet shows the student's stored marks and grades for this exam.
+            @if (unpublishedCount > 0)
+            {
+                <span>
+                    @unpublishedCount of @Model.Students.Count result@(Model.Students.Count == 1 ? " is" : "s are") not published:
+                    students cannot see them yet, and the GPA and result shown are the ones publishing will write.
+                </span>
+            }
+            else
+            {
+                <span>Every result here is published; the GPA and result shown are the published ones.</span>
+            }
+        </p>
+        <p class="mt-1">
+            A grade marked <span class="font-semibold">*</span> differs from the grade publishing calculates from the marks;
+            the GPA and result are worked out with the calculated grade. The note under the table names it.
+        </p>
+    </div>
+</div>
+
+@if (Model.Students.Count == 0)
+{
+    <div class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+        <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
+        <p>No cleared exam forms with results were found for this exam and college.</p>
+    </div>
+}
+
+@foreach (var student in Model.Students)
+{
+    var subjects = student.Subjects
+        .OrderBy(s => s.SubjectCode, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(s => s.SubjectName, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var totalCredits = subjects.Sum(s => s.CreditHours ?? 0);
+    var weighted = subjects.Select(WeightedPoint).Where(p => p.HasValue).Select(p => p!.Value).ToList();
+    var differing = subjects.Where(s => s.StoredGradeDiffers).ToList();
+    var shownResult = ShownResult(student);
+    var calculatedDiffers = PublishedDiffersFromMarks(student);
+
+    <section class="ms-page">
+        <div class="ms-status @(student.IsPublished ? "ms-status-published" : "ms-status-draft")">
+            @(student.IsPublished ? "Published" : "Not published - for checking only")
+        </div>
+
+        <div class="ms-header">
+            <div class="ms-logo"><img src="~/images/download.png" alt="Far Western University Logo" /></div>
+            <div class="ms-header-center">
+                <div class="ms-univ">Far Western University</div>
+                <div class="ms-office">Office of the Controller of Examinations</div>
+                <div class="ms-address">Mahendranagar, Kanchanpur</div>
+                <div class="ms-title">Academic Record</div>
+            </div>
+            <div class="ms-logo"><img src="~/images/download.png" alt="Far Western University Logo" /></div>
+        </div>
+
+        <div class="ms-info">
+            <div><span class="ms-label">Name:</span> <span class="ms-value">@(string.IsNullOrWhiteSpace(student.StudentName) ? "-" : student.StudentName)</span></div>
+            <div><span class="ms-label">Roll No:</span> <span class="ms-value">@(student.SymbolNumber ?? "-")</span></div>
+            <div><span class="ms-label">Regd No:</span> <span class="ms-value">@(student.RegistrationNumber ?? "-")</span></div>
+            <div><span class="ms-label">College:</span> <span class="ms-value">@(Model.CollegeName ?? "-")</span></div>
+            <div><span class="ms-label">Program:</span> <span class="ms-value">@(Model.ProgramName ?? "-")</span></div>
+            <div><span class="ms-label">Faculty:</span> <span class="ms-value">@(Model.FacultyName ?? "-")</span></div>
+            <div><span class="ms-label">Exam:</span> <span class="ms-value">@(Model.ExamScheduleName ?? "-")</span></div>
+            <div><span class="ms-label">Exam Type:</span> <span class="ms-value">@(Model.ExamTypeName ?? "-")</span></div>
+            <div><span class="ms-label">Semester:</span> <span class="ms-value">@(Model.SemesterName ?? "-")</span></div>
+            <div><span class="ms-label">Academic Year:</span> <span class="ms-value">@(Model.AcademicYearName ?? "-")</span></div>
+        </div>
+
+        @if (string.IsNullOrEmpty(student.RegistrationNumber))
+        {
+            <p class="ms-warning">
+                This exam form names no registration number, so the student cannot see this result after publishing.
+            </p>
+        }
+
+        @if (subjects.Count == 0)
+        {
+            <p class="ms-empty">No subject results for this exam.</p>
+        }
+        else
+        {
+            <table class="ms-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2" class="ms-left">Course Code</th>
+                        <th rowspan="2" class="ms-left">Course Title</th>
+                        <th rowspan="2">Credit Hrs</th>
+                        <th colspan="4">Marks Obtained</th>
+                        <th rowspan="2">Grade</th>
+                        <th rowspan="2">Grade Value</th>
+                        <th rowspan="2">Grade Point</th>
+                        <th rowspan="2">Remarks</th>
+                    </tr>
+                    <tr>
+                        <th>TH</th>
+                        <th>PR</th>
+                        <th>IN</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var subject in subjects)
+                    {
+                        <tr>
+                            <td class="ms-left ms-code">@(subject.SubjectCode ?? "-")</td>
+                            <td class="ms-left">@(subject.SubjectName ?? "-")</td>
+                            <td>@(subject.CreditHours is > 0 ? subject.CreditHours.Value.ToString(CultureInfo.InvariantCulture) : "-")</td>
+                            <td>@Marks(subject.TheoryMarks)</td>
+                            <td>@Marks(subject.PracticalMarks)</td>
+                            <td>@Marks(subject.InternalMarks)</td>
+                            <td>@Marks(subject.TotalMarks)</td>
+                            <td class="ms-grade">@(subject.StoredGradeLetter ?? "-")@(subject.StoredGradeDiffers ? "*" : "")</td>
+                            <td>@Point(subject.StoredGradePoint)</td>
+                            <td>@Point(WeightedPoint(subject))</td>
+                            <td>@SubjectRemark(subject)</td>
+                        </tr>
+                    }
+                    <tr class="ms-total">
+                        <td></td>
+                        <td class="ms-right">Total</td>
+                        <td>@(totalCredits > 0 ? totalCredits.ToString(CultureInfo.InvariantCulture) : "-")</td>
+                        <td colspan="6"></td>
+                        <td>@(weighted.Count > 0 ? Point(weighted.Sum()) : "-")</td>
+                        <td></td>
+                    </tr>
+                    <tr class="ms-gpa">
+                        <td colspan="9" class="ms-right">GPA (Grade Point Average)</td>
+                        <td>@ShownGpa(student)</td>
+                        <td></td>
+                    </tr>
+                    <tr class="ms-result @(shownResult == "Fail" ? "ms-fail" : "")">
+                        <td colspan="10" class="ms-right">Result</td>
+                        <td>@shownResult</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            @if (differing.Count > 0)
+            {
+                <p class="ms-note">
+                    * Publishing grades @(differing.Count == 1 ? "this subject" : "these subjects") from the total marks as:
+                    @(string.Join("; ", differing.Select(DifferenceText))).
+                </p>
+            }
+
+            @if (calculatedDiffers)
+            {
+                <p class="ms-note">
+                    Calculated from the marks now: GPA @Point(student.GPA), result @(student.Result ?? "-").
+                </p>
+            }
+        }
+
+        <div class="ms-footer">
+            <div>Date: @DateTime.Now.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture)</div>
+            <div class="ms-footnote">Note: This Mark Sheet is for general idea of mark(s) you secured. This is not for official use. If any mistakes appear; record at Administration ledger will be referred.</div>
+        </div>
+    </section>
+}
+
+<style>
+    .ms-page {
+        width: 210mm;
+        max-width: 100%;
+        margin: 0 auto 24px auto;
+        padding: 8mm 10mm;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        font-family: 'Segoe UI', 'Nirmala UI', Tahoma, Geneva, Verdana, sans-serif;
+        color: #111827;
+    }
+
+    .ms-status {
+        text-align: center;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 3px 0;
+        margin-bottom: 6px;
+        border-radius: 3px;
+    }
+
+    .ms-status-draft { background: #fef3c7; color: #92400e; border: 1px dashed #d97706; }
+    .ms-status-published { background: #e0f2fe; color: #075985; }
+
+    .ms-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border-bottom: 3px double #1a2a4a;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+    }
+
+    .ms-logo { width: 70px; height: 55px; flex-shrink: 0; }
+    .ms-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .ms-header-center { flex: 1; text-align: center; }
+    .ms-univ { font-size: 20px; font-weight: 700; color: #1a2a4a; letter-spacing: 1px; text-transform: uppercase; }
+    .ms-office { font-size: 12px; font-weight: 600; color: #2c3e6b; }
+    .ms-address { font-size: 11px; color: #555; }
+
+    .ms-title {
+        display: inline-block;
+        font-size: 16px;
+        font-weight: 700;
+        color: #1a2a4a;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-top: 4px;
+        padding: 4px 14px 0 14px;
+        border-top: 1px solid #ccc;
+    }
+
+    .ms-info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 20px;
+        border: 1px solid #d1d5db;
+        border-radius: 3px;
+        padding: 6px 10px;
+        margin-bottom: 8px;
+        font-size: 11px;
+    }
+
+    .ms-label { display: inline-block; min-width: 90px; font-weight: 600; color: #374151; }
+    .ms-value { font-weight: 500; }
+
+    .ms-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 6px; }
+    .ms-table th, .ms-table td { border: 1px solid #d1d5db; padding: 3px 4px; text-align: center; line-height: 1.25; }
+    .ms-table thead th { background: #f3f4f6; font-weight: 600; color: #374151; font-size: 10.5px; }
+    .ms-table .ms-left { text-align: left; }
+    .ms-table .ms-right { text-align: right; }
+    .ms-table .ms-code { font-family: 'Consolas', 'Courier New', monospace; font-size: 10.5px; white-space: nowrap; }
+    .ms-table .ms-grade { font-weight: 700; }
+    .ms-table tbody tr:nth-child(even) { background: #fafafa; }
+    .ms-total { font-weight: 700; background: #f9fafb !important; }
+    .ms-gpa { font-weight: 700; background: #eef2ff !important; }
+    .ms-result { font-weight: 700; background: #f0fdf4 !important; }
+    .ms-result.ms-fail { background: #fef2f2 !important; color: #b91c1c; }
+
+    .ms-note { font-size: 10.5px; color: #92400e; margin: 2px 0; }
+    .ms-warning { font-size: 11px; color: #b91c1c; margin: 4px 0 8px 0; }
+    .ms-empty { text-align: center; padding: 20px; color: #9ca3af; font-size: 13px; }
+
+    .ms-footer { margin-top: 8px; font-size: 10px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 4px; }
+    .ms-footnote { font-style: italic; margin-top: 2px; }
+
+    @@media print {
+        @@page { size: A4 portrait; margin: 8mm; }
+
+        body { background: #fff !important; }
+
+        .no-print,
+        header,
+        nav,
+        aside,
+        #sidebar {
+            display: none !important;
+        }
+
+        .ms-page {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        .ms-page:last-of-type {
+            page-break-after: auto;
+            break-after: auto;
+        }
+
+        .ms-table tr { page-break-inside: avoid; }
+    }
+</style>

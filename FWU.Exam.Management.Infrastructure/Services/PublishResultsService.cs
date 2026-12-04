@@ -27,8 +27,13 @@ public class PublishResultsService(
         var schedule = await context.ExamSchedules
             .AsNoTracking()
             .Include(s => s.Program)
+            .ThenInclude(p => p!.Faculty)
+            .Include(s => s.Program)
+            .ThenInclude(p => p!.Level)
             .Include(s => s.SemesterInstance)
             .ThenInclude(x => x!.AcademicYear)
+            .Include(s => s.SemesterInstance)
+            .ThenInclude(x => x!.Semester)
             .Include(s => s.ExamType)
             .Include(s => s.Level)
             .FirstOrDefaultAsync(s => s.Id == examScheduleId);
@@ -202,8 +207,16 @@ public class PublishResultsService(
                     if (!overall.IsPass) hasFail = true;
                 }
 
+                // The grade stored with the result is the one the student's marksheet shows.
+                var storedLetter = result.GradeLetter?.Trim().ToUpperInvariant();
+                var storedDefinition = string.IsNullOrEmpty(storedLetter)
+                    ? null
+                    : gradingScheme?.GradeDefinitions?
+                        .FirstOrDefault(gd => string.Equals(gd.GradeLetter?.Trim(), storedLetter, StringComparison.OrdinalIgnoreCase));
+
                 subjectDtos.Add(new PublishResultsSubjectDto
                 {
+                    ExamSubjectResultId = result.Id,
                     SubjectOfferingId = offering.Id,
                     SubjectCode = offering.SubjectCatalog?.SubjectCode,
                     SubjectName = offering.SubjectCatalog?.SubjectName,
@@ -213,7 +226,10 @@ public class PublishResultsService(
                     PracticalMarks = practical,
                     TotalMarks = totalMarks,
                     GradeLetter = overall.GradeLetter,
-                    GradePoint = gradePoint
+                    GradePoint = gradePoint,
+                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null : storedLetter,
+                    StoredGradePoint = storedDefinition?.GradePoint,
+                    StoredGradeIsPass = storedDefinition?.IsPass
                 });
             }
 
@@ -235,6 +251,8 @@ public class PublishResultsService(
 
         students = students.OrderBy(s => s.SymbolNumber).ThenBy(s => s.StudentName).ToList();
 
+        await MarkPublishedAsync(examScheduleId, students);
+
         return new PublishResultsPreviewDto
         {
             ExamScheduleId = examScheduleId,
@@ -242,6 +260,9 @@ public class PublishResultsService(
             CollegeId = collegeId,
             CollegeName = college?.Name,
             ProgramName = schedule.Program?.ProgramName,
+            FacultyName = schedule.Program?.Faculty?.Name,
+            LevelName = schedule.Level?.LevelName ?? schedule.Program?.Level?.LevelName,
+            ExamTypeName = schedule.ExamType?.Name,
             SemesterName = schedule.SemesterInstance?.Semester?.Name,
             AcademicYearName = schedule.SemesterInstance?.AcademicYear?.AcademicYearName,
             Students = students,
@@ -357,6 +378,47 @@ public class PublishResultsService(
             RecordsCreated = records.Count,
             Message = $"Successfully published {records.Count} result records for {preview.ExamScheduleName} - {preview.CollegeName}."
         };
+    }
+
+    /// <summary>
+    /// Marks the students whose result for this exam is published, and copies its GPA and
+    /// result. A student's marksheet finds the published result by the exam and the
+    /// student's registration number, so the same match is used here.
+    /// </summary>
+    private async Task MarkPublishedAsync(int examScheduleId, List<PublishResultsStudentDto> students)
+    {
+        var numbers = students
+            .Select(s => s.RegistrationNumber)
+            .Where(number => !string.IsNullOrEmpty(number))
+            .Select(number => number!)
+            .Distinct()
+            .ToList();
+
+        if (numbers.Count == 0) return;
+
+        var published = await context.ResultRecords
+            .AsNoTracking()
+            .Where(r => r.ExamScheduleId == examScheduleId
+                     && r.RegistrationNumber != null
+                     && numbers.Contains(r.RegistrationNumber))
+            .OrderBy(r => r.Id)
+            .Select(r => new { r.RegistrationNumber, r.Gpa, r.Result })
+            .ToListAsync();
+
+        var byNumber = published
+            .GroupBy(r => r.RegistrationNumber!)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        foreach (var student in students)
+        {
+            if (string.IsNullOrEmpty(student.RegistrationNumber)
+                || !byNumber.TryGetValue(student.RegistrationNumber, out var record))
+                continue;
+
+            student.IsPublished = true;
+            student.PublishedGpa = record.Gpa;
+            student.PublishedResult = record.Result;
+        }
     }
 
     private async Task<List<Domain.Entities.Exams.ExamRegistration>> LoadRegistrationsWithResults(int examScheduleId, int collegeId)

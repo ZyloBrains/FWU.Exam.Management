@@ -7,6 +7,9 @@ public class PublishResultsPreviewDto
     public int CollegeId { get; set; }
     public string? CollegeName { get; set; }
     public string? ProgramName { get; set; }
+    public string? FacultyName { get; set; }
+    public string? LevelName { get; set; }
+    public string? ExamTypeName { get; set; }
     public string? SemesterName { get; set; }
     public string? AcademicYearName { get; set; }
     public List<PublishResultsStudentDto> Students { get; set; } = [];
@@ -34,12 +37,32 @@ public class PublishResultsStudentDto
     public string? DateOfBirthBs { get; set; }
     public string? Sex { get; set; }
     public List<PublishResultsSubjectDto> Subjects { get; set; } = [];
+
+    /// <summary>The GPA publishing writes, calculated from the marks.</summary>
     public decimal? GPA { get; set; }
+
+    /// <summary>The result publishing writes, Pass or Fail, calculated from the marks.</summary>
     public string? Result { get; set; }
+
+    /// <summary>
+    /// True when a published result exists for this exam and the student's registration
+    /// number. That is the result the student's marksheet shows.
+    /// </summary>
+    public bool IsPublished { get; set; }
+
+    /// <summary>The GPA of the published result, as stored.</summary>
+    public string? PublishedGpa { get; set; }
+
+    /// <summary>The result of the published result, as stored.</summary>
+    public string? PublishedResult { get; set; }
+
+    /// <summary>Subjects whose stored grade differs from the grade publishing calculates from the marks.</summary>
+    public int GradesDifferingFromCalculation => Subjects.Count(s => s.StoredGradeDiffers);
 }
 
 public class PublishResultsSubjectDto
 {
+    public int ExamSubjectResultId { get; set; }
     public int SubjectOfferingId { get; set; }
     public string? SubjectCode { get; set; }
     public string? SubjectName { get; set; }
@@ -48,8 +71,27 @@ public class PublishResultsSubjectDto
     public float? InternalMarks { get; set; }
     public float? PracticalMarks { get; set; }
     public float? TotalMarks { get; set; }
+
+    /// <summary>The grade publishing calculates from the total marks. The GPA and result use it.</summary>
     public string? GradeLetter { get; set; }
+
+    /// <summary>The grade point of <see cref="GradeLetter"/>.</summary>
     public decimal? GradePoint { get; set; }
+
+    /// <summary>
+    /// The grade stored with the subject result, from marks entry or an import. The
+    /// student's marksheet shows this one.
+    /// </summary>
+    public string? StoredGradeLetter { get; set; }
+
+    /// <summary>The grade point of <see cref="StoredGradeLetter"/>; null when the grading scheme does not define the letter.</summary>
+    public decimal? StoredGradePoint { get; set; }
+
+    /// <summary>Whether the grading scheme counts <see cref="StoredGradeLetter"/> as a pass; null when it does not define the letter.</summary>
+    public bool? StoredGradeIsPass { get; set; }
+
+    public bool StoredGradeDiffers =>
+        !string.Equals(StoredGradeLetter?.Trim(), GradeLetter?.Trim(), StringComparison.OrdinalIgnoreCase);
 }
 
 public class PublishResultsConfirmDto

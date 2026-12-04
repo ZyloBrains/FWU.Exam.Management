@@ -152,10 +152,12 @@ public static class AppMenu
                 M("Subject Results", "fa-check-double", ["examsubjectresults.view"], R("Exams", "ExamSubjectResults", "Index"), ["subject result", "result"]),
                 M("Result Records", "fa-clipboard-check", ["resultrecords.view"], R("Exams", "ResultRecords", "Index"), ["result", "record"]),
                 M("Result Import / Export", "fa-file-excel", ["results.import"], R("Exams", "ResultImports", "Index"), ["import", "export", "result", "excel", "upload"]),
+                M("Marksheets", "fa-file-alt", ["resultrecords.manage"], R("Exams", "Marksheets", "Index"), ["marksheet", "mark sheet", "academic record", "print", "result"],
+                    [R("Exams", "Marksheets", null), R("Exams", "PublishResults", "Marksheets")]),
                 M("Retotaling", "fa-redo-alt", ["retotaling.view"], R("Exams", "RetotalRequests", "Index"), ["retotal", "re-evaluation", "recheck"]),
             ],
             Landing: R(null, "Section", "Results"),
-            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "RetotalRequests", null)],
+            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "Marksheets", null), R("Exams", "PublishResults", null), R("Exams", "RetotalRequests", null)],
             HideFromStudents: true),
 
         new("Payments", "Payments", "fa-money-bill-wave",
