@@ -1,74 +1,184 @@
+@*
+    The one toast system of the app, always in the top-right corner. It shows the messages a
+    previous request left in TempData, and scripts use it through window.appToast:
+
+        appToast.success(message)   appToast.error(message)
+        appToast.info(message)      appToast.warning(message)
+        appToast.afterReload(message, 'success')   // for a page about to reload
+
+    It is positioned and coloured by its own CSS below, not by Tailwind utility classes: the
+    compiled wwwroot/css/tailwind.css only holds the classes present at its last build, and
+    without top-4/right-4 in it the "fixed" toast sat in the page, in the middle of the layout.
+*@
 @{
     var success = (TempData["SuccessMessage"] as string) ?? (TempData["Success"] as string);
     var info = TempData["InfoMessage"] as string;
     var error = (TempData["ErrorMessage"] as string) ?? (TempData["Error"] as string);
 }
 
-@if (!string.IsNullOrEmpty(success) || !string.IsNullOrEmpty(info) || !string.IsNullOrEmpty(error))
-{
-    <div class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm" id="global-toast-container">
-        @if (!string.IsNullOrEmpty(error))
-        {
-            <div class="toast-item flex items-start gap-3 rounded-lg bg-red-50 border border-red-200 px-4 py-3 shadow-lg text-sm text-red-700" data-toast-type="error">
-                <i class="fas fa-circle-exclamation mt-0.5 shrink-0"></i>
-                <span class="flex-1 font-medium whitespace-pre-line">@error</span>
-                <button type="button" class="toast-close shrink-0 text-red-400 hover:text-red-600"><i class="fas fa-times"></i></button>
-            </div>
-        }
-        @if (!string.IsNullOrEmpty(info))
-        {
-            <div class="toast-item flex items-start gap-3 rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 shadow-lg text-sm text-blue-700" data-toast-type="info">
-                <i class="fas fa-circle-info mt-0.5 shrink-0"></i>
-                <span class="flex-1 font-medium whitespace-pre-line">@info</span>
-                <button type="button" class="toast-close shrink-0 text-blue-400 hover:text-blue-600"><i class="fas fa-times"></i></button>
-            </div>
-        }
-        @if (!string.IsNullOrEmpty(success))
-        {
-            <div class="toast-item flex items-start gap-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 shadow-lg text-sm text-green-700" data-toast-type="success">
-                <i class="fas fa-circle-check mt-0.5 shrink-0"></i>
-                <span class="flex-1 font-medium whitespace-pre-line">@success</span>
-                <button type="button" class="toast-close shrink-0 text-green-400 hover:text-green-600"><i class="fas fa-times"></i></button>
-            </div>
-        }
-    </div>
-}
+<div id="global-toast-container" class="app-toast-container" aria-live="polite"></div>
 
 <style>
-    .toast-item {
+    .app-toast-container {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 1100;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        width: min(24rem, calc(100vw - 2rem));
+        pointer-events: none;
+    }
+    .app-toast {
+        pointer-events: auto;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid;
+        border-radius: 0.5rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+        opacity: 0;
         transform: translateX(110%);
         transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
-        opacity: 0;
     }
-    .toast-item.toast-visible {
-        transform: translateX(0);
+    .app-toast.app-toast-visible {
         opacity: 1;
+        transform: translateX(0);
     }
-    .toast-item.toast-hiding {
-        transform: translateX(110%);
-        opacity: 0;
+    .app-toast-icon { margin-top: 0.125rem; flex-shrink: 0; }
+    .app-toast-text { flex: 1; white-space: pre-line; overflow-wrap: anywhere; }
+    .app-toast-close {
+        flex-shrink: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        opacity: 0.6;
+        cursor: pointer;
+    }
+    .app-toast-close:hover { opacity: 1; }
+    .app-toast-success { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+    .app-toast-error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+    .app-toast-info { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+    .app-toast-warning { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+    @@media (prefers-reduced-motion: reduce) {
+        .app-toast { transform: none; transition: opacity 0.2s ease; }
     }
 </style>
 
 <script>
     (function () {
-        var items = document.querySelectorAll('#global-toast-container .toast-item');
-        if (!items.length) return;
-        items.forEach(function (el) {
-            setTimeout(function () { el.classList.add('toast-visible'); }, 30);
-        });
-        function dismiss(el) {
-            if (!el) return;
-            el.classList.add('toast-hiding');
-            el.classList.remove('toast-visible');
-            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+        if (window.appToast) return;
+
+        var icons = {
+            success: 'fa-circle-check',
+            error: 'fa-circle-exclamation',
+            info: 'fa-circle-info',
+            warning: 'fa-triangle-exclamation'
+        };
+        var pendingKey = 'app-toast-pending';
+
+        function container() {
+            var el = document.getElementById('global-toast-container');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'global-toast-container';
+                el.className = 'app-toast-container';
+                document.body.appendChild(el);
+            }
+            return el;
         }
-        items.forEach(function (el) {
-            var btn = el.querySelector('.toast-close');
-            if (btn) btn.addEventListener('click', function () { dismiss(el); });
-            var isError = el.getAttribute('data-toast-type') === 'error';
-            var delay = isError ? 6000 : 4000;
-            setTimeout(function () { dismiss(el); }, delay);
-        });
+
+        function show(message, type, options) {
+            if (message === null || message === undefined || message === '') return null;
+            if (!icons[type]) type = 'info';
+
+            var toast = document.createElement('div');
+            toast.className = 'app-toast app-toast-' + type;
+            toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+
+            var icon = document.createElement('i');
+            icon.className = 'fas ' + icons[type] + ' app-toast-icon';
+            var text = document.createElement('span');
+            text.className = 'app-toast-text';
+            text.textContent = String(message);
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'app-toast-close';
+            close.setAttribute('aria-label', 'Close');
+            close.innerHTML = '<i class="fas fa-times"></i>';
+
+            toast.appendChild(icon);
+            toast.appendChild(text);
+            toast.appendChild(close);
+            container().appendChild(toast);
+
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { toast.classList.add('app-toast-visible'); });
+            });
+
+            var duration = (options && options.duration) || (type === 'error' || type === 'warning' ? 6000 : 4000);
+            var timer = setTimeout(dismiss, duration);
+            function dismiss() {
+                clearTimeout(timer);
+                toast.classList.remove('app-toast-visible');
+                setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+            }
+            close.addEventListener('click', dismiss);
+            return { dismiss: dismiss };
+        }
+
+        // A message for a page that reloads straight away (a delete, then location.reload()):
+        // it is shown on the reloaded page instead of being lost with this one.
+        function afterReload(message, type) {
+            try {
+                sessionStorage.setItem(pendingKey, JSON.stringify({ message: message, type: type }));
+            } catch (e) {
+                show(message, type);
+            }
+        }
+
+        window.appToast = {
+            show: show,
+            success: function (message, options) { return show(message, 'success', options); },
+            error: function (message, options) { return show(message, 'error', options); },
+            info: function (message, options) { return show(message, 'info', options); },
+            warning: function (message, options) { return show(message, 'warning', options); },
+            afterReload: afterReload
+        };
+
+        function showInitial() {
+            try {
+                var pending = sessionStorage.getItem(pendingKey);
+                if (pending) {
+                    sessionStorage.removeItem(pendingKey);
+                    var item = JSON.parse(pending);
+                    show(item.message, item.type);
+                }
+            } catch (e) { }
+            @if (!string.IsNullOrEmpty(error))
+            {
+                @:show(@Json.Serialize(error), 'error');
+            }
+            @if (!string.IsNullOrEmpty(info))
+            {
+                @:show(@Json.Serialize(info), 'info');
+            }
+            @if (!string.IsNullOrEmpty(success))
+            {
+                @:show(@Json.Serialize(success), 'success');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', showInitial);
+        } else {
+            showInitial();
+        }
     })();
 </script>

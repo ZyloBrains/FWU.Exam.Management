@@ -47,6 +47,14 @@ These come from the product review of 3 December 2026, not from the audit, and u
 | 4 | R9 | [Published results carry the registration number the student is found by](R9-registration-number-on-results.md) |
 | 5 | R10 | [Publishing no longer replaces results it did not publish](R10-publish-keeps-imported-results.md) |
 
+## Interface fixes
+
+These come from interface problems reported on 3 December 2026, and use ids starting with U. U1 is on the branch `fix/ui-toasts-top-right`.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
+
 ## Deploying the branch
 
 **Before the deploy**

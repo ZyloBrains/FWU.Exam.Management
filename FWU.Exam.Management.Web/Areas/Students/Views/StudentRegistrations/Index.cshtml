@@ -487,13 +487,13 @@
                     });
                     const result = await response.json();
                     if (result.success) {
-                        alert(result.message);
+                        appToast.success(result.message);
                         loadData();
                     } else {
-                        alert('Error: ' + result.message);
+                        appToast.error(result.message);
                     }
                 } catch (error) {
-                    alert('An error occurred while deleting.');
+                    appToast.error('An error occurred while deleting.');
                 }
             };
 
@@ -509,11 +509,11 @@
                     if (response.ok) {
                         loadData();
                     } else {
-                        alert('Failed to update status. Please try again.');
+                        appToast.error('Failed to update status. Please try again.');
                     }
                 } catch (error) {
                     console.error('Status update failed:', error);
-                    alert('An error occurred. Please try again.');
+                    appToast.error('An error occurred. Please try again.');
                 }
             };
 

@@ -281,10 +281,10 @@
                 type: 'POST',
                 data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.reload();
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while reconciling.'); }
+                error: function () { appToast.error('An error occurred while reconciling.'); }
             });
         }
 
@@ -326,7 +326,7 @@
 
                     showReconcileModal('Check All Pending', body);
                 },
-                error: function () { alert('Could not load pending payments.'); }
+                error: function () { appToast.error('Could not load pending payments.'); }
             });
         }
 
@@ -443,10 +443,10 @@
                 type: 'POST',
                 data: { id: id, reason: reason, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.reload();
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while marking as failed.'); }
+                error: function () { appToast.error('An error occurred while marking as failed.'); }
             });
         }
 
@@ -463,10 +463,10 @@
                 type: 'POST',
                 data: { id: id, remark: remark, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
                 success: function (response) {
-                    alert(response.message);
-                    if (response.success) location.reload();
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
+                    else { appToast.warning(response.message); }
                 },
-                error: function () { alert('An error occurred while confirming the payment.'); }
+                error: function () { appToast.error('An error occurred while confirming the payment.'); }
             });
         }
     </script>
