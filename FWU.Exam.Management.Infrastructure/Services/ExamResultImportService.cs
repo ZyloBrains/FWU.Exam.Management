@@ -357,6 +357,7 @@ public partial class ExamResultImportService(
                 totalRows = result.TotalRows,
                 validRows = result.ValidRows,
                 invalidRows = result.InvalidRows,
+                alreadyImportedRows = result.AlreadyImportedRows,
                 errorCount = result.Errors.Count,
                 allowUpdate,
                 createMissingForms,
@@ -423,6 +424,7 @@ public partial class ExamResultImportService(
             candidates = PreferRollMatches(candidates, row.ExamRollNo);
 
             ExamRegistration? registration = null;
+            ExamSubjectResult? storedResult = null;
             if (candidates.Count == 0)
             {
                 AddRowError(rowErrors, row.ExcelRow, MissingIdentityColumn(row),
@@ -529,14 +531,19 @@ public partial class ExamResultImportService(
                         row.ExistingResult = true;
                         if (!allowUpdate)
                         {
-                            AddRowError(rowErrors, row.ExcelRow, null,
-                                "A result already exists for this student and subject. Existing results are not replaced by this import.");
+                            // The stored result is compared with the row only for a form
+                            // of the selected college, so a row cannot be used to test
+                            // what another college's student scored.
+                            if (registration.CollegeId == effectiveCollege)
+                                storedResult = existingList[0];
+                            else
+                                AddRowError(rowErrors, row.ExcelRow, null, ExistingResultMessage);
                         }
                     }
                 }
             }
 
-            ValidateRowContent(rowErrors, row, schedule, offering, scheme);
+            ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
 
             foreach (var error in rowErrors)
                 result.Errors.Add(error);
@@ -564,6 +571,7 @@ public partial class ExamResultImportService(
             row.ExamScheduleId = 0;
             row.SubjectOfferingId = 0;
             row.ExistingResult = false;
+            row.AlreadyImported = false;
         }
 
         var link = await LoadStudentLinkContextAsync(result.Rows, createMissingForms, cancellationToken);
@@ -841,6 +849,7 @@ public partial class ExamResultImportService(
             if (row.IsWide)
                 ApplyWideOfferingDefaults(row, offering, scheme);
 
+            ExamSubjectResult? storedResult = null;
             if (existingByKey.TryGetValue((registration.Id, schedule.Id, offering.Id), out var existingList))
             {
                 if (existingList.Count > 1)
@@ -852,14 +861,11 @@ public partial class ExamResultImportService(
                 {
                     row.ExistingResult = true;
                     if (!allowUpdate)
-                    {
-                        AddRowError(rowErrors, row.ExcelRow, null,
-                            "A result already exists for this student and subject. Existing results are not replaced by this import.");
-                    }
+                        storedResult = existingList[0];
                 }
             }
 
-            ValidateRowContent(rowErrors, row, schedule, offering, scheme);
+            ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
 
             result.Errors.AddRange(rowErrors);
         }
@@ -1249,17 +1255,32 @@ public partial class ExamResultImportService(
         }
     }
 
+    private const string ExistingResultMessage =
+        "A result already exists for this student and subject. Existing results are not replaced by this import.";
+
+    private const string DifferentExistingResultMessage =
+        "A result already exists for this student and subject, with different marks or grade. Existing results are not replaced by this import.";
+
     /// <summary>
     /// Subject identity, credit hour, marks, and grade checks shared by both the
     /// selected-context and auto-resolution validation paths.
+    /// <para>
+    /// <paramref name="storedResult"/> is the one result already stored for the
+    /// row, when the upload may not replace results. A row that holds the same
+    /// marks and grade is marked as already imported and is not an error; a row
+    /// that holds anything else is rejected.
+    /// </para>
     /// </summary>
     private void ValidateRowContent(
         List<ResultImportRowErrorDto> rowErrors,
         ResultImportRowDto row,
         ExamSchedule schedule,
         SubjectOffering offering,
-        GradingScheme? scheme)
+        GradingScheme? scheme,
+        ExamSubjectResult? storedResult = null)
     {
+        row.AlreadyImported = false;
+
         var semesterNumber = schedule.SemesterInstance?.Semester?.Number ?? 0;
         var subjectCode = offering.SubjectCatalog?.SubjectCode ?? "";
         var subjectName = offering.SubjectCatalog?.SubjectName ?? "";
@@ -1294,9 +1315,41 @@ public partial class ExamResultImportService(
                 "The exam schedule does not have a semester, so results cannot be imported.");
         }
 
-        ValidateOfferingMarks(rowErrors, row, offering);
-        ValidateGrade(rowErrors, row, offering, schedule, scheme);
+        // These two check what the import would write. They also settle the
+        // row's grade letter, so they run before the row is compared.
+        var valueErrors = new List<ResultImportRowErrorDto>();
+        ValidateOfferingMarks(valueErrors, row, offering);
+        ValidateGrade(valueErrors, row, offering, schedule, scheme);
+
+        if (storedResult != null && HoldsSameResult(storedResult, row))
+        {
+            // Nothing is written for this row, so the checks on its marks and
+            // grade do not apply to it.
+            row.AlreadyImported = true;
+            return;
+        }
+
+        if (storedResult != null)
+            AddRowError(rowErrors, row.ExcelRow, null, DifferentExistingResultMessage);
+
+        rowErrors.AddRange(valueErrors);
     }
+
+    /// <summary>
+    /// True when the stored result already holds what the row would write: the
+    /// same theory, practical and internal marks and the same grade letter. An
+    /// empty mark and a zero are different.
+    /// </summary>
+    private static bool HoldsSameResult(ExamSubjectResult stored, ResultImportRowDto row) =>
+        SameMark(stored.ObtainedMarksTheory, row.TheoryMarks)
+        && SameMark(stored.ObtainedMarksPractical, row.PracticalMarks)
+        && SameMark(stored.ObtainedMarksTheoryInternal, row.InternalMarks)
+        && string.Equals(
+            (stored.GradeLetter ?? "").Trim(), (row.GradeLetter ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameMark(float? stored, float? supplied) =>
+        stored.HasValue == supplied.HasValue
+        && (!stored.HasValue || Math.Abs(stored.Value - supplied!.Value) < 0.001f);
 
     private void ValidateOfferingMarks(
         List<ResultImportRowErrorDto> rowErrors,
@@ -1536,6 +1589,7 @@ public partial class ExamResultImportService(
 
         var created = 0;
         var updated = 0;
+        var unchanged = 0;
         var formsCreated = 0;
         var formsLinked = 0;
         var written = new Dictionary<ResultImportRowDto, (ExamSubjectResult Entity, bool WasUpdate)>();
@@ -1636,11 +1690,20 @@ public partial class ExamResultImportService(
                         existingByKey[key] = entity;
                         created++;
                     }
-                    else
+                    else if (!payload.AllowUpdate)
                     {
-                        if (!payload.AllowUpdate)
+                        // Validation let this row through only because the stored
+                        // result holds the same marks and grade. It is checked once
+                        // more against the row read inside this transaction, and
+                        // then left exactly as it is.
+                        if (!row.AlreadyImported || !HoldsSameResult(entity, row))
                             throw new InvalidOperationException("A result already exists for this student and subject.");
 
+                        unchanged++;
+                        continue;
+                    }
+                    else
+                    {
                         if (!entity.GradingSchemeId.HasValue)
                             entity.GradingSchemeId = schemeId;
 
@@ -1751,6 +1814,7 @@ public partial class ExamResultImportService(
                     autoResolved = payload.AutoResolved,
                     created,
                     updated,
+                    unchanged,
                     error = ex.Message
                 },
                 severity: AuditSeverity.Error,
@@ -1771,7 +1835,7 @@ public partial class ExamResultImportService(
 
         await auditLogWriter.LogAsync(
             ActivityTypes.ResultImportCompleted,
-            $"Imported results for {ScopeLabel(contextSchedule, contextOffering, payload.AutoResolved)}: {created} created, {updated} updated, {formsCreated} exam form(s) created, {formsLinked} exam form(s) linked to their student.",
+            $"Imported results for {ScopeLabel(contextSchedule, contextOffering, payload.AutoResolved)}: {created} created, {updated} updated, {unchanged} already stored and left unchanged, {formsCreated} exam form(s) created, {formsLinked} exam form(s) linked to their student.",
             new
             {
                 examScheduleId = contextSchedule?.Id,
@@ -1780,6 +1844,7 @@ public partial class ExamResultImportService(
                 autoResolved = payload.AutoResolved,
                 created,
                 updated,
+                unchanged,
                 formsCreated,
                 formsLinked,
                 importBatchId = batch?.Id,
@@ -1796,11 +1861,13 @@ public partial class ExamResultImportService(
             Success = true,
             CreatedCount = created,
             UpdatedCount = updated,
+            UnchangedCount = unchanged,
             FormsCreatedCount = formsCreated,
             FormsLinkedCount = formsLinked,
             ImportBatchId = batch?.Id,
             BatchReference = batch?.BatchReference,
             Message = $"Import complete: {created} created and {updated} updated result row(s)."
+                + (unchanged > 0 ? $" {unchanged} row(s) were already stored with the same marks and grade and were left as they are." : "")
                 + (formsCreated > 0 ? $" {formsCreated} exam form(s) were created with their student attached." : "")
                 + (formsLinked > 0 ? $" {formsLinked} existing exam form(s) were linked to their student." : "")
         };
@@ -3040,6 +3107,7 @@ public partial class ExamResultImportService(
         result.InvalidRows = invalidRows;
         result.ValidRows = Math.Max(0, result.TotalRows - invalidRows);
         result.ExistingRows = result.Rows.Count(r => r.ExistingResult);
+        result.AlreadyImportedRows = result.Rows.Count(r => r.AlreadyImported && !invalidExcelRows.Contains(r.ExcelRow));
     }
 
     private static void AddError(

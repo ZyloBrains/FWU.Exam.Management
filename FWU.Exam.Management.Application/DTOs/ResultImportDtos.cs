@@ -225,6 +225,13 @@ public class ResultImportRowDto
     public bool ExistingResult { get; set; }
 
     /// <summary>
+    /// True when the stored result already holds the marks and the grade of this
+    /// row. The commit writes no result for it; it still attaches the student to
+    /// the exam form when the form names none.
+    /// </summary>
+    public bool AlreadyImported { get; set; }
+
+    /// <summary>
     /// The student the row belongs to, found by the registration number or the
     /// admission id in the workbook. Null when the system has no such student.
     /// </summary>
@@ -285,6 +292,13 @@ public class ResultImportValidationResultDto
     public int ValidRows { get; set; }
     public int InvalidRows { get; set; }
     public int ExistingRows { get; set; }
+
+    /// <summary>
+    /// Rows whose stored result already holds the same marks and grade. The
+    /// commit writes no result for them.
+    /// </summary>
+    public int AlreadyImportedRows { get; set; }
+
     public bool AllowUpdate { get; set; }
 
     /// <summary>True when the upload asked for missing exam forms to be created.</summary>
@@ -351,6 +365,9 @@ public class ResultImportCommitResultDto
     public bool Success { get; set; }
     public int CreatedCount { get; set; }
     public int UpdatedCount { get; set; }
+
+    /// <summary>Rows left as they were, because the stored result already held the same marks and grade.</summary>
+    public int UnchangedCount { get; set; }
 
     /// <summary>Exam forms created for students who had none.</summary>
     public int FormsCreatedCount { get; set; }

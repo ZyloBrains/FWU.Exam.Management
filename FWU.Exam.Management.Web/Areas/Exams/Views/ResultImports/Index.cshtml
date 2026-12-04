@@ -163,8 +163,8 @@
                 <p id="statInvalid" class="text-2xl font-bold text-red-600">0</p>
             </div>
             <div class="p-4">
-                <p class="text-xs text-gray-500">Existing results</p>
-                <p id="statExisting" class="text-2xl font-bold text-amber-600">0</p>
+                <p class="text-xs text-gray-500">Already imported</p>
+                <p id="statExisting" class="text-2xl font-bold text-sky-600">0</p>
             </div>
         </div>
 
@@ -269,7 +269,7 @@
             <h3 class="text-base font-bold text-gray-900">Confirm import</h3>
             <p class="text-sm text-gray-600 mt-2">
                 You are about to commit <span id="confirmRowCount" class="font-semibold text-gray-900">0</span> validated row(s).
-                This will write the marks to the database and cannot be undone.
+                <span id="confirmWriteNote">This will write the marks to the database and cannot be undone.</span>
             </p>
             <p id="confirmFormsNote" class="hidden text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3"></p>
             <div class="mt-5 flex justify-end gap-2">
@@ -466,6 +466,7 @@
             function statusBadge(status) {
                 if (status === 'Valid') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Valid</span>';
                 if (status === 'Existing') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Existing</span>';
+                if (status === 'AlreadyImported') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 whitespace-nowrap">Already imported</span>';
                 return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Invalid</span>';
             }
 
@@ -486,7 +487,8 @@
 
                 $.each(rows, function (i, row) {
                     var rowErrors = errorsByRow[row.excelRow] || [];
-                    var status = rowErrors.length ? 'Invalid' : (row.existingResult ? 'Existing' : 'Valid');
+                    var status = rowErrors.length ? 'Invalid'
+                        : (row.alreadyImported ? 'AlreadyImported' : (row.existingResult ? 'Existing' : 'Valid'));
                     var formNote = row.createsExamForm ? 'A new exam form is created for this student.'
                         : (row.linksStudent ? 'The exam form gets its student attached.' : '');
                     var seenIssues = {};
@@ -498,9 +500,11 @@
                         uniqueIssues.push(key);
                     });
                     var issues = uniqueIssues.join('  \u2022  ');
-                    if (!issues) issues = row.existingResult
-                        ? 'A result already exists for this student and subject.'
-                        : (formNote || '\u2014');
+                    if (!issues) issues = row.alreadyImported
+                        ? 'The same marks and grade are already stored. Nothing is written for this row.' + (formNote ? ' ' + formNote : '')
+                        : (row.existingResult
+                            ? 'A result already exists for this student and subject.'
+                            : (formNote || '\u2014'));
 
                     var tr = $('<tr class="hover:bg-gray-50"></tr>');
                     tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(row.excelRow) + '</td>');
@@ -550,14 +554,18 @@
                 $('#statTotal').text(result.totalRows || 0);
                 $('#statValid').text(result.validRows || 0);
                 $('#statInvalid').text(result.invalidRows || 0);
-                $('#statExisting').text(result.existingRows || 0);
+                var alreadyImported = result.alreadyImportedRows || 0;
+                $('#statExisting').text(alreadyImported);
 
                 renderStudentLink(result);
 
                 var alertBox = $('#validationAlert').removeClass('hidden bg-emerald-50 text-emerald-800 bg-red-50 text-red-800');
                 if (result.success) {
                     alertBox.addClass('bg-emerald-50 text-emerald-800')
-                        .html('<i class="fas fa-check-circle mr-1"></i> All rows passed validation. Review the report and commit the import.');
+                        .html('<i class="fas fa-check-circle mr-1"></i> All rows passed validation. Review the report and commit the import.' +
+                            (alreadyImported
+                                ? ' ' + alreadyImported + ' row(s) are already stored with the same marks and grade; the commit writes nothing for them.'
+                                : ''));
                 } else if (result.message) {
                     alertBox.addClass('bg-red-50 text-red-800')
                         .html('<i class="fas fa-exclamation-triangle mr-1"></i> ' + esc(result.message));
@@ -710,9 +718,16 @@
                 var total = (state.validation && state.validation.totalRows) ? state.validation.totalRows : 0;
                 $('#confirmRowCount').text(total);
 
+                var already = (state.validation && state.validation.alreadyImportedRows) || 0;
+                var toWrite = Math.max(0, total - already);
+                $('#confirmWriteNote').text(toWrite > 0
+                    ? 'This will write the marks of ' + toWrite + ' row(s) to the database and cannot be undone.'
+                    : 'No marks will be written: every row is already stored.');
+
                 var toCreate = (state.validation && state.validation.formsToCreate) || 0;
                 var toLink = (state.validation && state.validation.formsToLink) || 0;
                 var notes = [];
+                if (already && toWrite > 0) notes.push(already + ' row(s) are already stored with the same marks and grade and stay as they are.');
                 if (toCreate) notes.push(toCreate + ' exam form(s) will be created, each with its student attached.');
                 if (toLink) notes.push(toLink + ' existing exam form(s) will get their student attached.');
                 $('#confirmFormsNote').toggleClass('hidden', notes.length === 0).text(notes.join(' '));

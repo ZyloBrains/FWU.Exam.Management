@@ -290,6 +290,38 @@ public class ExamResultImportStudentLinkTests
     }
 
     [Fact]
+    public async Task UploadingTheSameWorkbookAgainOnThePage_IsAlreadyImported_AndWritesNothing()
+    {
+        using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter(), FacultyAdmin());
+
+        using (var first = ExamResultImportTests.BuildWorkbook([PastExamRow()]))
+        {
+            var validated = await ValidateAsync(service, first, createMissingForms: true);
+            Assert.True((await service.CommitAsync(validated.Token!, allowUpdate: false)).Success);
+        }
+
+        // The page never asks to replace results, so the second upload does not either.
+        using var again = ExamResultImportTests.BuildWorkbook([PastExamRow()]);
+        var result = await ValidateAsync(service, again, createMissingForms: true);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(e => e.Message)));
+        Assert.Equal(0, result.FormsToCreate);
+        Assert.Equal(1, result.AlreadyImportedRows);
+
+        var commit = await service.CommitAsync(result.Token!, allowUpdate: false);
+
+        Assert.True(commit.Success, commit.Message);
+        Assert.Equal(0, commit.CreatedCount);
+        Assert.Equal(0, commit.UpdatedCount);
+        Assert.Equal(1, commit.UnchangedCount);
+        Assert.Equal(0, commit.FormsCreatedCount);
+        Assert.Equal(1, await db.Context.ExamRegistrations.CountAsync(er => er.ExamScheduleId == FinishedScheduleId));
+        Assert.Equal(1, await db.Context.ExamSubjectResults.CountAsync());
+    }
+
+    [Fact]
     public async Task CreatingAForm_IsRejected_ForAnExamThatHasNotFinished()
     {
         using var db = CreateDb();

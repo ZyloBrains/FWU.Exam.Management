@@ -55,6 +55,14 @@ These come from interface problems reported on 3 December 2026, and use ids star
 | --- | --- | --- |
 | 1 | U1 | [Every message appears as a toast in the top-right corner](U1-toasts-top-right.md) |
 
+## Result import fixes
+
+These come from the first upload of the old Agriculture results through the Result Import page on 4 December 2026, and use ids starting with I. I1 is on the branch `feat/result-import-students`, after the commits that add the Result Import page and link imported results to students.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | I1 | [A result that is already stored counts as already imported, not as an error](I1-already-imported-results.md) |
+
 ## Deploying the branch
 
 **Before the deploy**
