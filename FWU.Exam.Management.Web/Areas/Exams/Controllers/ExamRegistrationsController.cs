@@ -195,10 +195,12 @@ public class ExamRegistrationsController(
     private static readonly int[] StudentFormsPageSizes = [25, 50, 100];
 
     [RequirePermission("examregistration.view")]
-    public async Task<IActionResult> StudentForms(int? academicYearId, int? levelId, int? examScheduleId, string? search, RegistrationStatus? status, int page = 1, int pageSize = 25)
+    public async Task<IActionResult> StudentForms(int? academicYearId, int? levelId, int? examScheduleId, string? search, string? status, int page = 1, int pageSize = 25)
     {
         if (!StudentFormsPageSizes.Contains(pageSize)) pageSize = StudentFormsPageSizes[0];
         search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        // The page opens on the forms waiting for approval, across every exam the user can see.
+        var statusFilter = StudentFormsPageViewModel.ResolveStatus(status, hasSearch: search != null);
 
         var model = new StudentFormsPageViewModel
         {
@@ -206,7 +208,7 @@ public class ExamRegistrationsController(
             LevelId = levelId,
             ExamScheduleId = examScheduleId,
             Search = search,
-            Status = status,
+            Status = statusFilter,
             Page = Math.Max(1, page),
             PageSize = pageSize,
             CanVerify = await HasPermissionAsync("examregistration.verify"),
@@ -214,18 +216,10 @@ public class ExamRegistrationsController(
             ShowCollege = !(userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
         };
 
-        // Nothing chosen yet: show where forms are waiting instead of every form at once.
-        var hasCriteria = academicYearId.HasValue || levelId.HasValue || examScheduleId.HasValue || search != null;
-        if (hasCriteria)
-        {
-            model.Result = await examRegistrationService.GetStudentExamFormsAsync(
-                academicYearId, levelId, examScheduleId, search, model.Page, pageSize, status);
-            model.Page = model.Result.Page;
-        }
-        else
-        {
-            model.WaitingForApproval = await examRegistrationService.GetPendingFormsByScheduleAsync();
-        }
+        // The list always loads; with it come the exams that have forms waiting.
+        model.Result = await examRegistrationService.GetStudentExamFormsAsync(
+            academicYearId, levelId, examScheduleId, search, model.Page, pageSize, statusFilter);
+        model.Page = model.Result.Page;
 
         model.AcademicYearOptions = await examRegistrationService.GetFilterAcademicYearsAsync();
         if (academicYearId.HasValue)

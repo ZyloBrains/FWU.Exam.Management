@@ -2,6 +2,8 @@
  * Student Exam Forms (Areas/Exams/Views/ExamRegistrations/StudentForms.cshtml).
  *
  * - Filters: Academic Year -> Level -> Exam cascade; choosing an exam loads its forms.
+ * - "Forms waiting for approval" lists the exams with forms waiting; their counts drop as
+ *   forms are approved or rejected here, and an exam with none left leaves the list.
  * - Review drawer: a row opens the form (_StudentFormReview) on the right. Previous and
  *   next move through the rows of this page (also with the Left and Right arrow keys);
  *   Esc closes the top-most dialog.
@@ -215,12 +217,29 @@
         if ($count.length) $count.text(Math.max(0, (parseInt($count.text(), 10) || 0) + delta));
     }
 
+    // A form left the Pending tab: lower its exam's count in "Forms waiting for approval"
+    // (keyed "exam-year-level"); an exam with none left leaves the list.
+    function lowerWaitingCount(key) {
+        if (!key) return;
+        var $count = $('[data-pending-count-for="' + key + '"]');
+        if (!$count.length) return;
+        var left = Math.max(0, (parseInt($count.text(), 10) || 0) - 1);
+        $count.text(left);
+        if (left === 0) $count.closest('.sf-waiting-exam').addClass('hidden');
+
+        var $total = $('[data-pending-total]');
+        var total = Math.max(0, (parseInt($total.text(), 10) || 0) - 1);
+        $total.text(total);
+        if (total === 0) $('#sfWaiting').addClass('hidden');
+    }
+
     function setRowStatus(id, from, to) {
         $('[data-sf-status-for="' + id + '"]').html(badges[to] || esc(to));
         $('.sf-row[data-id="' + id + '"]').attr('data-status', to);
         if (from !== to) {
             bumpCount(from, -1);
             bumpCount(to, 1);
+            if (from === 'Pending') lowerWaitingCount($('.sf-row[data-id="' + id + '"]').attr('data-pending-key'));
         }
         showPageDoneIfNeeded();
     }

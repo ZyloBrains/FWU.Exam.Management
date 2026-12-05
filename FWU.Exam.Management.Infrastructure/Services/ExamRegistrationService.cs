@@ -332,7 +332,10 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .Include(er => er.AcademicYear)
             .Include(er => er.ApplicationVoucher)
                 .ThenInclude(v => v!.StudentRegistration)
-            .OrderByDescending(er => er.Id)
+            // Latest applications first. Applying again after a rejection reuses the form
+            // and stamps a new date, so the date, not the id, says what is latest.
+            .OrderByDescending(er => er.RegistrationDate)
+            .ThenByDescending(er => er.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -353,9 +356,6 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             PendingBySchedule = pendingBySchedule
         };
     }
-
-    public Task<List<SchedulePendingCountDto>> GetPendingFormsByScheduleAsync()
-        => GetPendingFormsByScheduleAsync(StudentFormsInScope());
 
     private IQueryable<ExamRegistration> StudentFormsInScope() => context.ExamRegistrations
         .AsNoTracking()
@@ -1254,6 +1254,9 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                 ExamScheduleName = schedule?.ExamScheduleName,
                 ProgramName = er.Program?.ProgramName ?? schedule?.Program?.ProgramName,
                 LevelName = schedule?.Program?.Level?.LevelName ?? er.Program?.Level?.LevelName,
+                // Same key as GetPendingFormsByScheduleAsync: the form's year, the exam program's level.
+                AcademicYearId = er.AcademicYearId,
+                LevelId = schedule?.Program?.LevelId,
                 SemesterName = schedule?.SemesterInstance?.Semester?.Name,
                 ExamTypeName = schedule?.ExamType?.Name,
                 // Re-exam forms present the student's own cohort year; the

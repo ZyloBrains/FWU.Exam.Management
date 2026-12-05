@@ -1,11 +1,12 @@
-@model FWU.Exam.Management.Application.DTOs.StudentFormsPageViewModel
-@using FWU.Exam.Management.Domain.Enums
+@model StudentFormsPageViewModel
 
 @*
-    Student Exam Forms. Before anything is chosen the page lists the exams with forms
-    waiting for approval. Once an exam is chosen (or a search typed) the forms are listed
-    with status tabs, and a form opens in a review drawer on the right, where it is
-    approved or rejected without leaving the list. The behaviour is in
+    Student Exam Forms. Under the search bar, "Forms waiting for approval" lists the exams
+    that have forms waiting, each opening its own pending forms. Below it are the forms
+    themselves: on opening, every form waiting for approval, latest application first.
+    Choosing an exam or typing a search narrows the list; the status tabs switch between
+    pending, approved and the rest. A form opens in a review drawer on the right, where it
+    is approved or rejected without leaving the list. The behaviour is in
     wwwroot/js/student-forms.js; the drawer's content is _StudentFormReview.
 *@
 
@@ -13,9 +14,32 @@
     ViewData["Title"] = "Student Exam Forms";
 
     var result = Model.Result;
-    var forms = result?.Forms ?? [];
-    var hasCriteria = result != null;
+    var forms = result.Forms;
+    var hasFilters = Model.HasFilters;
     var showExamColumn = !Model.ExamScheduleId.HasValue;
+
+    // Exams with forms waiting for approval, in everything the user can see. A count is
+    // keyed by exam, the form's academic year and the program's level, as the page filters.
+    var pendingByExam = result.PendingBySchedule;
+    var waitingTotal = pendingByExam.Sum(w => w.PendingCount);
+    string PendingKey(int? examScheduleId, int? academicYearId, int? levelId) => $"{examScheduleId}-{academicYearId}-{levelId}";
+    string? PendingUrl(SchedulePendingCountDto w) =>
+        Url.Action("StudentForms", "ExamRegistrations", new { area = "Exams", academicYearId = w.AcademicYearId, levelId = w.LevelId, examScheduleId = w.ExamScheduleId, status = RegistrationStatus.Pending });
+    bool IsCurrentExam(SchedulePendingCountDto w) =>
+        w.ExamScheduleId == Model.ExamScheduleId && w.AcademicYearId == Model.AcademicYearId && w.LevelId == Model.LevelId;
+
+    // How long ago a form was applied for. Dates are stored in UTC; the time that has passed
+    // reads the same in every time zone, so it is shown next to the date.
+    string Ago(DateTime? appliedUtc)
+    {
+        if (!appliedUtc.HasValue) return "";
+        var span = DateTime.UtcNow - appliedUtc.Value;
+        if (span.TotalMinutes < 1) return "just now";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} min ago";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours} h ago";
+        var days = (int)span.TotalDays;
+        return days == 1 ? "1 day ago" : $"{days} days ago";
+    }
 
     string StatusLabel(RegistrationStatus s) => s switch
     {
@@ -28,6 +52,8 @@
         _ => s.ToString()
     };
 
+    // A tab is always named in the link ("all" for the All tab), so it is never mistaken
+    // for the default the page opens on.
     string? ListUrl(RegistrationStatus? status, int page, int? pageSize = null) =>
         Url.Action("StudentForms", "ExamRegistrations", new
         {
@@ -36,13 +62,13 @@
             levelId = Model.LevelId,
             examScheduleId = Model.ExamScheduleId,
             search = Model.Search,
-            status,
+            status = status?.ToString() ?? StudentFormsPageViewModel.AllStatuses,
             page,
             pageSize = pageSize ?? Model.PageSize
         });
 
-    int CountOf(RegistrationStatus s) => result?.StatusCounts.GetValueOrDefault(s) ?? 0;
-    var allCount = result?.StatusCounts.Values.Sum() ?? 0;
+    int CountOf(RegistrationStatus s) => result.StatusCounts.GetValueOrDefault(s);
+    var allCount = result.StatusCounts.Values.Sum();
 
     // Pending, Approved and Rejected always; the older statuses only when a form has one.
     var tabStatuses = new List<RegistrationStatus> { RegistrationStatus.Pending, RegistrationStatus.CollegeVerified, RegistrationStatus.Rejected };
@@ -50,8 +76,7 @@
 
     var totalPages = Model.TotalPages;
     var firstRow = (Model.Page - 1) * Model.PageSize + 1;
-    var lastRow = Math.Min(Model.Page * Model.PageSize, result?.TotalCount ?? 0);
-    var waitingTotal = Model.WaitingForApproval.Sum(w => w.PendingCount);
+    var lastRow = Math.Min(Model.Page * Model.PageSize, result.TotalCount);
 
     // Page numbers to show: first, last, and two either side of the current page.
     var pageNumbers = Enumerable.Range(1, Math.Max(totalPages, 0))
@@ -143,7 +168,7 @@
                                class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                     </div>
                     <button type="submit" class="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700 transition-colors">Show</button>
-                    @if (hasCriteria)
+                    @if (hasFilters)
                     {
                         <a asp-action="StudentForms" asp-area="Exams" title="Clear the exam and the search"
                            class="inline-flex items-center px-3 py-2 text-sm text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200">
@@ -156,280 +181,281 @@
         </form>
     </section>
 
-    @if (!hasCriteria)
+    @if (pendingByExam.Any())
     {
-        <!-- Before an exam is chosen: where forms are waiting -->
-        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="sfWaitingTitle">
+        <!-- The exams with forms waiting for approval; each opens its own pending forms -->
+        <section id="sfWaiting" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="sfWaitingTitle">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
                 <div>
                     <h2 id="sfWaitingTitle" class="text-sm font-bold text-gray-900">Forms waiting for approval</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Open an exam to review its pending forms, or choose an exam or search above.</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Open an exam to see only its pending forms. The students to approve or reject are listed below, latest first.</p>
                 </div>
-                @if (waitingTotal > 0)
-                {
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                        <i class="fas fa-clock text-[10px]"></i> @waitingTotal pending
-                    </span>
-                }
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                    <i class="fas fa-clock text-[10px]"></i> <span data-pending-total>@waitingTotal</span> pending
+                </span>
             </div>
-            @if (Model.WaitingForApproval.Any())
-            {
-                <ul class="divide-y divide-gray-100">
-                    @foreach (var w in Model.WaitingForApproval)
-                    {
-                        <li>
-                            <a href="@Url.Action("StudentForms", "ExamRegistrations", new { area = "Exams", academicYearId = w.AcademicYearId, levelId = w.LevelId, examScheduleId = w.ExamScheduleId, status = RegistrationStatus.Pending })"
-                               class="group flex items-center gap-4 px-5 py-3 hover:bg-emerald-50/60 focus:bg-emerald-50/60 focus:outline-none transition-colors">
-                                <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                                    <i class="fas fa-file-signature text-sm"></i>
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-semibold text-gray-800 truncate">@w.ScheduleName</p>
-                                    <p class="text-xs text-gray-500">@(w.LevelName ?? "-") &middot; Academic year @(w.AcademicYearName ?? "-")</p>
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <p class="text-base font-bold text-amber-700 leading-none">@w.PendingCount</p>
-                                    <p class="text-[11px] text-gray-500">pending</p>
-                                </div>
+            <ul class="divide-y divide-gray-100">
+                @foreach (var w in pendingByExam)
+                {
+                    var current = IsCurrentExam(w);
+                    <li class="sf-waiting-exam">
+                        <a href="@PendingUrl(w)" aria-current="@(current ? "true" : null)"
+                           class="group flex items-center gap-4 px-5 py-3 focus:outline-none transition-colors @(current ? "bg-emerald-50" : "hover:bg-emerald-50/60 focus:bg-emerald-50/60")">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 @(current ? "bg-emerald-100 text-emerald-700" : "bg-amber-50 text-amber-600")">
+                                <i class="fas fa-file-signature text-sm"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-gray-800 truncate">@w.ScheduleName</p>
+                                <p class="text-xs text-gray-500">@(w.LevelName ?? "-") &middot; Academic year @(w.AcademicYearName ?? "-")</p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <p class="text-base font-bold text-amber-700 leading-none" data-pending-count-for="@PendingKey(w.ExamScheduleId, w.AcademicYearId, w.LevelId)">@w.PendingCount</p>
+                                <p class="text-[11px] text-gray-500">pending</p>
+                            </div>
+                            @if (current)
+                            {
+                                <span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold">Showing</span>
+                            }
+                            else
+                            {
                                 <i class="fas fa-chevron-right text-xs text-gray-300 group-hover:text-emerald-600"></i>
-                            </a>
-                        </li>
-                    }
-                </ul>
-            }
-            else
-            {
-                <div class="px-6 py-12 text-center">
-                    <div class="mx-auto w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center mb-3">
-                        <i class="fas fa-check text-emerald-500 text-lg"></i>
-                    </div>
-                    <p class="text-sm font-semibold text-gray-800">No forms are waiting for approval</p>
-                    <p class="text-xs text-gray-500 mt-1">Choose an exam above to see its forms.</p>
-                </div>
-            }
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
         </section>
     }
-    else
-    {
-        <!-- The forms of the chosen exam or search -->
-        <section class="bg-white rounded-xl shadow-sm border border-gray-200" aria-label="Exam forms">
-            <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 pt-3 border-b border-gray-200">
-                <nav class="flex flex-wrap gap-1 -mb-px" aria-label="Filter by status">
-                    @{
-                        var allActive = !Model.Status.HasValue;
-                    }
-                    <a href="@ListUrl(null, 1)" aria-current="@(allActive ? "page" : null)"
-                       class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 @(allActive ? "border-emerald-600 text-emerald-700" : "border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300")">
-                        All
-                        <span data-count-for="All" class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold @(allActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600")">@allCount</span>
+
+    <!-- The students to approve or reject: every exam until one is chosen -->
+    <section class="bg-white rounded-xl shadow-sm border border-gray-200" aria-label="Exam forms">
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 pt-3 border-b border-gray-200">
+            <nav class="flex flex-wrap gap-1 -mb-px" aria-label="Filter by status">
+                @{
+                    var allActive = !Model.Status.HasValue;
+                }
+                <a href="@ListUrl(null, 1)" aria-current="@(allActive ? "page" : null)"
+                   class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 @(allActive ? "border-emerald-600 text-emerald-700" : "border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300")">
+                    All
+                    <span data-count-for="All" class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold @(allActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600")">@allCount</span>
+                </a>
+                @foreach (var s in tabStatuses)
+                {
+                    var active = Model.Status == s;
+                    var pill = active
+                        ? "bg-emerald-100 text-emerald-700"
+                        : s == RegistrationStatus.Pending && CountOf(s) > 0 ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600";
+                    <a href="@ListUrl(s, 1)" aria-current="@(active ? "page" : null)"
+                       class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 @(active ? "border-emerald-600 text-emerald-700" : "border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300")">
+                        @StatusLabel(s)
+                        <span data-count-for="@s" class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold @pill">@CountOf(s)</span>
                     </a>
-                    @foreach (var s in tabStatuses)
-                    {
-                        var active = Model.Status == s;
-                        var pill = active
-                            ? "bg-emerald-100 text-emerald-700"
-                            : s == RegistrationStatus.Pending && CountOf(s) > 0 ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600";
-                        <a href="@ListUrl(s, 1)" aria-current="@(active ? "page" : null)"
-                           class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 @(active ? "border-emerald-600 text-emerald-700" : "border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300")">
-                            @StatusLabel(s)
-                            <span data-count-for="@s" class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold @pill">@CountOf(s)</span>
-                        </a>
-                    }
-                </nav>
-                <p class="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2.5 text-xs text-gray-500">
-                    <span title="Forms whose payment is confirmed">
-                        <i class="fas fa-wallet text-gray-400 mr-1"></i>Payment confirmed
-                        <span class="font-semibold text-gray-800">@result!.PaymentConfirmedCount</span> of @allCount
-                    </span>
-                    <span title="Forms that already have an admit card">
-                        <i class="fas fa-ticket-alt text-gray-400 mr-1"></i>Admit cards
-                        <span class="font-semibold text-gray-800">@result.AdmitCardGeneratedCount</span>
-                    </span>
-                </p>
-            </div>
+                }
+            </nav>
+            <p class="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2.5 text-xs text-gray-500">
+                <span title="Forms whose payment is confirmed">
+                    <i class="fas fa-wallet text-gray-400 mr-1"></i>Payment confirmed
+                    <span class="font-semibold text-gray-800">@result.PaymentConfirmedCount</span> of @allCount
+                </span>
+                <span title="Forms that already have an admit card">
+                    <i class="fas fa-ticket-alt text-gray-400 mr-1"></i>Admit cards
+                    <span class="font-semibold text-gray-800">@result.AdmitCardGeneratedCount</span>
+                </span>
+            </p>
+        </div>
 
-            @if (Model.Status == RegistrationStatus.Pending)
-            {
-                @* Shown by the script once every pending form on this page is dealt with. Approved
-                   forms leave this tab, so the next pending forms are on page 1, not page 2. *@
-                <div id="sfPageDone" class="hidden border-b border-emerald-100 bg-emerald-50" role="status">
-                    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm text-emerald-900">
-                        <span><i class="fas fa-check-circle mr-1"></i> Every pending form on this page has been dealt with.</span>
-                        <a href="@ListUrl(RegistrationStatus.Pending, 1)" class="font-semibold text-emerald-700 hover:underline">Show the next pending forms</a>
-                    </div>
+        @if (Model.Status == RegistrationStatus.Pending)
+        {
+            @* Shown by the script once every pending form on this page is dealt with. Approved
+               forms leave this tab, so the next pending forms are on page 1, not page 2. *@
+            <div id="sfPageDone" class="hidden border-b border-emerald-100 bg-emerald-50" role="status">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm text-emerald-900">
+                    <span><i class="fas fa-check-circle mr-1"></i> Every pending form on this page has been dealt with.</span>
+                    <a href="@ListUrl(RegistrationStatus.Pending, 1)" class="font-semibold text-emerald-700 hover:underline">Show the next pending forms</a>
                 </div>
-            }
+            </div>
+        }
 
-            @if (forms.Any())
-            {
-                <!-- Wide screens: table -->
-                <div class="hidden lg:block overflow-x-auto">
-                    <table id="sfTable" class="w-full text-sm text-left">
-                        <thead class="bg-gray-50 border-b border-gray-200">
-                            <tr>
-                                <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase w-12">#</th>
-                                <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Student</th>
+        @if (forms.Any())
+        {
+            <!-- Wide screens: table -->
+            <div class="hidden lg:block overflow-x-auto">
+                <table id="sfTable" class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase w-12">#</th>
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Student</th>
+                            @if (Model.ShowCollege)
+                            {
+                                <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">College</th>
+                            }
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Program &middot; Semester</th>
+                            @if (showExamColumn)
+                            {
+                                <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Exam</th>
+                            }
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Payment</th>
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Status</th>
+                            <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap" title="Latest applications first" aria-sort="descending">
+                                Applied <i class="fas fa-arrow-down text-[9px] ml-0.5"></i>
+                            </th>
+                            <th scope="col" class="px-3 py-2.5"><span class="sr-only">Review</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @{ var serial = firstRow - 1; }
+                        @foreach (var f in forms)
+                        {
+                            serial++;
+                            <tr class="sf-row cursor-pointer hover:bg-gray-50 focus:outline-none focus:bg-emerald-50/60 transition-colors" tabindex="0"
+                                data-id="@f.ExamRegistrationId" data-status="@f.Status"
+                                data-pending-key="@PendingKey(f.ExamScheduleId, f.AcademicYearId, f.LevelId)"
+                                aria-label="Review the exam form of @(f.StudentName ?? "this student")">
+                                <td class="px-3 py-3 text-xs text-gray-400">@serial</td>
+                                <td class="px-3 py-3">
+                                    <p class="font-semibold text-gray-800">@(f.StudentName ?? "N/A")</p>
+                                    <p class="text-xs text-gray-500 whitespace-nowrap">@(f.RegistrationNumber ?? "-")</p>
+                                </td>
                                 @if (Model.ShowCollege)
                                 {
-                                    <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">College</th>
+                                    <td class="px-3 py-3 text-gray-600">@(f.CollegeName ?? "-")</td>
                                 }
-                                <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Program &middot; Semester</th>
+                                <td class="px-3 py-3">
+                                    <p class="text-gray-700">@(f.ProgramName ?? "-")</p>
+                                    <p class="text-xs text-gray-500">@(f.SemesterName ?? "-")@(string.IsNullOrEmpty(f.ExamTypeName) ? null : $" · {f.ExamTypeName}")</p>
+                                </td>
                                 @if (showExamColumn)
                                 {
-                                    <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Exam</th>
+                                    <td class="px-3 py-3 text-gray-600">@(f.ExamScheduleName ?? "-")</td>
                                 }
-                                <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Payment</th>
-                                <th scope="col" class="px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase">Status</th>
-                                <th scope="col" class="px-4 py-2.5"><span class="sr-only">Review</span></th>
+                                <td class="px-3 py-3">
+                                    @if (f.PaymentConfirmed)
+                                    {
+                                        <span class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><i class="fas fa-check-circle"></i> Paid</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center gap-1 text-xs font-medium text-red-600"><i class="fas fa-exclamation-circle"></i> Not confirmed</span>
+                                    }
+                                </td>
+                                <td class="px-3 py-3">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span data-sf-status-for="@f.ExamRegistrationId">@await Html.PartialAsync("_StatusBadge", f.Status)</span>
+                                        @if (f.HasAdmitCard)
+                                        {
+                                            <span class="text-purple-600" title="Admit card generated"><i class="fas fa-ticket-alt text-xs"></i><span class="sr-only">Admit card generated</span></span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="px-3 py-3 whitespace-nowrap">
+                                    <p class="text-xs text-gray-700">@(f.RegistrationDate?.ToString("d MMM yyyy") ?? "-")</p>
+                                    <p class="text-[11px] text-gray-400">@Ago(f.RegistrationDate)</p>
+                                </td>
+                                <td class="px-3 py-3 text-right">
+                                    <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">Review <i class="fas fa-chevron-right text-[10px]"></i></span>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            @{ var serial = firstRow - 1; }
-                            @foreach (var f in forms)
-                            {
-                                serial++;
-                                <tr class="sf-row cursor-pointer hover:bg-gray-50 focus:outline-none focus:bg-emerald-50/60 transition-colors" tabindex="0"
-                                    data-id="@f.ExamRegistrationId" data-status="@f.Status"
-                                    aria-label="Review the exam form of @(f.StudentName ?? "this student")">
-                                    <td class="px-4 py-3 text-xs text-gray-400">@serial</td>
-                                    <td class="px-4 py-3">
-                                        <p class="font-semibold text-gray-800">@(f.StudentName ?? "N/A")</p>
-                                        <p class="text-xs text-gray-500 whitespace-nowrap">@(f.RegistrationNumber ?? "-")</p>
-                                    </td>
-                                    @if (Model.ShowCollege)
-                                    {
-                                        <td class="px-4 py-3 text-gray-600">@(f.CollegeName ?? "-")</td>
-                                    }
-                                    <td class="px-4 py-3">
-                                        <p class="text-gray-700">@(f.ProgramName ?? "-")</p>
-                                        <p class="text-xs text-gray-500">@(f.SemesterName ?? "-")@(string.IsNullOrEmpty(f.ExamTypeName) ? null : $" · {f.ExamTypeName}")</p>
-                                    </td>
-                                    @if (showExamColumn)
-                                    {
-                                        <td class="px-4 py-3 text-gray-600">@(f.ExamScheduleName ?? "-")</td>
-                                    }
-                                    <td class="px-4 py-3">
-                                        @if (f.PaymentConfirmed)
-                                        {
-                                            <span class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><i class="fas fa-check-circle"></i> Paid</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="inline-flex items-center gap-1 text-xs font-medium text-red-600"><i class="fas fa-exclamation-circle"></i> Not confirmed</span>
-                                        }
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            <span data-sf-status-for="@f.ExamRegistrationId">@await Html.PartialAsync("_StatusBadge", f.Status)</span>
-                                            @if (f.HasAdmitCard)
-                                            {
-                                                <span class="text-purple-600" title="Admit card generated"><i class="fas fa-ticket-alt text-xs"></i><span class="sr-only">Admit card generated</span></span>
-                                            }
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-3 text-right">
-                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">Review <i class="fas fa-chevron-right text-[10px]"></i></span>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
-                <!-- Narrow screens: cards -->
-                <ul class="lg:hidden divide-y divide-gray-100">
-                    @foreach (var f in forms)
-                    {
-                        <li>
-                            <button type="button" class="sf-card w-full text-left px-4 py-3 hover:bg-gray-50 focus:outline-none focus:bg-emerald-50/60" data-id="@f.ExamRegistrationId">
-                                <span class="flex items-start justify-between gap-3">
-                                    <span class="min-w-0">
-                                        <span class="block font-semibold text-gray-800 text-sm truncate">@(f.StudentName ?? "N/A")</span>
-                                        <span class="block text-xs text-gray-500">@(f.RegistrationNumber ?? "-")</span>
-                                    </span>
-                                    <span data-sf-status-for="@f.ExamRegistrationId" class="shrink-0">@await Html.PartialAsync("_StatusBadge", f.Status)</span>
+            <!-- Narrow screens: cards -->
+            <ul class="lg:hidden divide-y divide-gray-100">
+                @foreach (var f in forms)
+                {
+                    <li>
+                        <button type="button" class="sf-card w-full text-left px-4 py-3 hover:bg-gray-50 focus:outline-none focus:bg-emerald-50/60" data-id="@f.ExamRegistrationId">
+                            <span class="flex items-start justify-between gap-3">
+                                <span class="min-w-0">
+                                    <span class="block font-semibold text-gray-800 text-sm truncate">@(f.StudentName ?? "N/A")</span>
+                                    <span class="block text-xs text-gray-500">@(f.RegistrationNumber ?? "-")</span>
                                 </span>
-                                <span class="block mt-1.5 text-xs text-gray-600">
-                                    @(f.ProgramName ?? "-") &middot; @(f.SemesterName ?? "-")@if (Model.ShowCollege && !string.IsNullOrEmpty(f.CollegeName))
-                                    {
-                                        <span class="text-gray-400"> &middot; @f.CollegeName</span>
-                                    }
-                                </span>
-                                <span class="block mt-1 text-xs @(f.PaymentConfirmed ? "text-emerald-700" : "text-red-600")">
+                                <span data-sf-status-for="@f.ExamRegistrationId" class="shrink-0">@await Html.PartialAsync("_StatusBadge", f.Status)</span>
+                            </span>
+                            <span class="block mt-1.5 text-xs text-gray-600">
+                                @(f.ProgramName ?? "-") &middot; @(f.SemesterName ?? "-")@if (Model.ShowCollege && !string.IsNullOrEmpty(f.CollegeName))
+                                {
+                                    <span class="text-gray-400"> &middot; @f.CollegeName</span>
+                                }
+                            </span>
+                            <span class="flex items-center justify-between gap-3 mt-1 text-xs">
+                                <span class="@(f.PaymentConfirmed ? "text-emerald-700" : "text-red-600")">
                                     <i class="fas @(f.PaymentConfirmed ? "fa-check-circle" : "fa-exclamation-circle")"></i>
                                     @(f.PaymentConfirmed ? "Paid" : "Payment not confirmed")
                                 </span>
-                            </button>
-                        </li>
-                    }
-                </ul>
-            }
-            else
-            {
-                <div class="px-6 py-12 text-center">
-                    <i class="fas fa-inbox text-4xl text-gray-300"></i>
-                    @if (Model.Status == RegistrationStatus.Pending && allCount > 0)
-                    {
-                        <p class="mt-3 text-sm font-semibold text-gray-800">No forms are waiting for approval here</p>
-                        <p class="mt-1 text-xs text-gray-500">Every form of this exam has been approved or rejected.</p>
-                    }
-                    else
-                    {
-                        <p class="mt-3 text-sm font-semibold text-gray-800">No exam forms found</p>
-                        <p class="mt-1 text-xs text-gray-500">No student-submitted exam forms match the exam, search and status chosen.</p>
-                    }
-                </div>
-            }
+                                <span class="text-gray-400 shrink-0">Applied @(f.RegistrationDate?.ToString("d MMM yyyy") ?? "-")@(f.RegistrationDate.HasValue ? $" · {Ago(f.RegistrationDate)}" : null)</span>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="px-6 py-12 text-center">
+                <i class="fas fa-inbox text-4xl text-gray-300"></i>
+                @if (Model.Status == RegistrationStatus.Pending && allCount > 0)
+                {
+                    <p class="mt-3 text-sm font-semibold text-gray-800">No forms are waiting for approval</p>
+                    <p class="mt-1 text-xs text-gray-500">Every form @(Model.ExamScheduleId.HasValue ? "of this exam" : "here") has been approved or rejected. The other tabs show them.</p>
+                }
+                else
+                {
+                    <p class="mt-3 text-sm font-semibold text-gray-800">No exam forms found</p>
+                    <p class="mt-1 text-xs text-gray-500">No student-submitted exam forms match the exam, search and status chosen.</p>
+                }
+            </div>
+        }
 
-            @if (result.TotalCount > 0)
-            {
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-gray-100">
-                    <div class="flex items-center gap-3 text-xs text-gray-500">
-                        <span>Showing <span class="font-semibold text-gray-800">@firstRow&ndash;@lastRow</span> of <span class="font-semibold text-gray-800">@result.TotalCount</span></span>
-                        <label class="inline-flex items-center gap-1.5">
-                            <span>Rows</span>
-                            <select id="sfPageSize" class="border border-gray-300 rounded-md px-2 py-1 text-xs text-gray-700">
-                                @foreach (var size in new[] { 25, 50, 100 })
-                                {
-                                    <option value="@size" data-url="@ListUrl(Model.Status, 1, size)" selected="@(size == Model.PageSize)">@size</option>
-                                }
-                            </select>
-                        </label>
-                    </div>
-                    @if (totalPages > 1)
-                    {
-                        <nav class="flex items-center gap-1" aria-label="Pages">
-                            @if (Model.Page > 1)
+        @if (result.TotalCount > 0)
+        {
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-gray-100">
+                <div class="flex items-center gap-3 text-xs text-gray-500">
+                    <span>Showing <span class="font-semibold text-gray-800">@firstRow&ndash;@lastRow</span> of <span class="font-semibold text-gray-800">@result.TotalCount</span></span>
+                    <label class="inline-flex items-center gap-1.5">
+                        <span>Rows</span>
+                        <select id="sfPageSize" class="border border-gray-300 rounded-md px-2 py-1 text-xs text-gray-700">
+                            @foreach (var size in new[] { 25, 50, 100 })
                             {
-                                <a href="@ListUrl(Model.Status, Model.Page - 1)" class="px-2.5 py-1.5 text-xs text-gray-600 rounded-md hover:bg-gray-100" aria-label="Previous page"><i class="fas fa-chevron-left"></i></a>
+                                <option value="@size" data-url="@ListUrl(Model.Status, 1, size)" selected="@(size == Model.PageSize)">@size</option>
                             }
-                            @{ var previous = 0; }
-                            @foreach (var p in pageNumbers)
-                            {
-                                if (previous > 0 && p - previous > 1)
-                                {
-                                    <span class="px-1 text-xs text-gray-400">&hellip;</span>
-                                }
-                                previous = p;
-                                if (p == Model.Page)
-                                {
-                                    <span aria-current="page" class="min-w-[2rem] px-2.5 py-1.5 text-xs font-semibold text-center text-white bg-emerald-600 rounded-md">@p</span>
-                                }
-                                else
-                                {
-                                    <a href="@ListUrl(Model.Status, p)" class="min-w-[2rem] px-2.5 py-1.5 text-xs text-center text-gray-700 rounded-md hover:bg-gray-100">@p</a>
-                                }
-                            }
-                            @if (Model.Page < totalPages)
-                            {
-                                <a href="@ListUrl(Model.Status, Model.Page + 1)" class="px-2.5 py-1.5 text-xs text-gray-600 rounded-md hover:bg-gray-100" aria-label="Next page"><i class="fas fa-chevron-right"></i></a>
-                            }
-                        </nav>
-                    }
+                        </select>
+                    </label>
                 </div>
-            }
-        </section>
-    }
+                @if (totalPages > 1)
+                {
+                    <nav class="flex items-center gap-1" aria-label="Pages">
+                        @if (Model.Page > 1)
+                        {
+                            <a href="@ListUrl(Model.Status, Model.Page - 1)" class="px-2.5 py-1.5 text-xs text-gray-600 rounded-md hover:bg-gray-100" aria-label="Previous page"><i class="fas fa-chevron-left"></i></a>
+                        }
+                        @{ var previous = 0; }
+                        @foreach (var p in pageNumbers)
+                        {
+                            if (previous > 0 && p - previous > 1)
+                            {
+                                <span class="px-1 text-xs text-gray-400">&hellip;</span>
+                            }
+                            previous = p;
+                            if (p == Model.Page)
+                            {
+                                <span aria-current="page" class="min-w-[2rem] px-2.5 py-1.5 text-xs font-semibold text-center text-white bg-emerald-600 rounded-md">@p</span>
+                            }
+                            else
+                            {
+                                <a href="@ListUrl(Model.Status, p)" class="min-w-[2rem] px-2.5 py-1.5 text-xs text-center text-gray-700 rounded-md hover:bg-gray-100">@p</a>
+                            }
+                        }
+                        @if (Model.Page < totalPages)
+                        {
+                            <a href="@ListUrl(Model.Status, Model.Page + 1)" class="px-2.5 py-1.5 text-xs text-gray-600 rounded-md hover:bg-gray-100" aria-label="Next page"><i class="fas fa-chevron-right"></i></a>
+                        }
+                    </nav>
+                }
+            </div>
+        }
+    </section>
 
     <!-- Review drawer: filled with _StudentFormReview -->
     <div id="sfDrawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">

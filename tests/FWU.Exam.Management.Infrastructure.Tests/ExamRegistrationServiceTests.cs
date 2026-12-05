@@ -283,7 +283,12 @@ public class ExamRegistrationServiceTests
         var pending = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25, RegistrationStatus.Pending);
 
         Assert.Equal(1, pending.TotalCount);
-        Assert.Equal(1, Assert.Single(pending.Forms).ExamRegistrationId);
+        var form = Assert.Single(pending.Forms);
+        Assert.Equal(1, form.ExamRegistrationId);
+        // The row carries the key its exam's "waiting for approval" count is grouped by.
+        var waiting = Assert.Single(pending.PendingBySchedule);
+        Assert.Equal((waiting.ExamScheduleId, waiting.AcademicYearId, (int?)waiting.LevelId),
+                     (form.ExamScheduleId!.Value, form.AcademicYearId, form.LevelId));
         // The tab numbers are counted before the status narrows the list (college 1 only).
         Assert.Equal(1, pending.StatusCounts[RegistrationStatus.Pending]);
         Assert.Equal(1, pending.StatusCounts[RegistrationStatus.CollegeVerified]);
@@ -291,6 +296,24 @@ public class ExamRegistrationServiceTests
 
         var approved = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25, RegistrationStatus.CollegeVerified);
         Assert.Equal(3, Assert.Single(approved.Forms).ExamRegistrationId);
+    }
+
+    [Fact]
+    public async Task GetStudentExamFormsAsync_ListsTheLatestApplicationsFirst()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedForms(ctx);
+            // Form 1 was created first but applied again today (as after a rejection);
+            // form 3 was created later but applied five days ago.
+            ctx.ExamRegistrations.Local.Single(r => r.Id == 1).RegistrationDate = DateTime.UtcNow;
+            ctx.ExamRegistrations.Local.Single(r => r.Id == 3).RegistrationDate = DateTime.UtcNow.AddDays(-5);
+        });
+        var service = CreateService(db);
+
+        var result = await service.GetStudentExamFormsAsync(null, null, 21, null, 1, 25, null);
+
+        Assert.Equal(new[] { 1, 3 }, result.Forms.Select(f => f.ExamRegistrationId));
     }
 
     [Fact]
@@ -347,12 +370,16 @@ public class ExamRegistrationServiceTests
     }
 
     [Fact]
-    public async Task GetPendingFormsByScheduleAsync_GivesWhatIsNeededToOpenTheExam()
+    public async Task GetStudentExamFormsAsync_PendingByExam_GivesWhatIsNeededToOpenTheExam()
     {
         using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
         var service = CreateService(db);
 
-        var waiting = Assert.Single(await service.GetPendingFormsByScheduleAsync());
+        // As the page asks when it opens: every exam, Pending tab.
+        var result = await service.GetStudentExamFormsAsync(null, null, null, null, 1, 25, RegistrationStatus.Pending);
+        Assert.Equal(1, Assert.Single(result.Forms).ExamRegistrationId);
+
+        var waiting = Assert.Single(result.PendingBySchedule);
 
         // Only college 1's pending form (er1); er2 belongs to college 2.
         Assert.Equal(21, waiting.ExamScheduleId);
@@ -362,6 +389,22 @@ public class ExamRegistrationServiceTests
         Assert.Equal(TestData.LevelId, waiting.LevelId);
         Assert.Equal("Bachelor", waiting.LevelName);
         Assert.Equal(1, waiting.PendingCount);
+    }
+
+    [Theory]
+    [InlineData(null, false, RegistrationStatus.Pending)]        // the page opens on the forms waiting for approval
+    [InlineData("", false, RegistrationStatus.Pending)]
+    [InlineData(null, true, null)]                               // a search looks at every status
+    [InlineData("all", false, null)]                             // the All tab
+    [InlineData("ALL", false, null)]
+    [InlineData("CollegeVerified", false, RegistrationStatus.CollegeVerified)]
+    [InlineData("rejected", true, RegistrationStatus.Rejected)]  // a chosen tab wins over the search default
+    [InlineData("2", false, RegistrationStatus.CollegeVerified)]
+    [InlineData("99", false, RegistrationStatus.Pending)]        // not a status: the default
+    [InlineData("nonsense", true, null)]
+    public void StudentFormsPage_ResolveStatus_OpensOnPendingUnlessSearching(string? status, bool hasSearch, RegistrationStatus? expected)
+    {
+        Assert.Equal(expected, FWU.Exam.Management.Application.DTOs.StudentFormsPageViewModel.ResolveStatus(status, hasSearch));
     }
 
     [Fact]

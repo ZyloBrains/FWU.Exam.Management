@@ -13,6 +13,14 @@ public class ExamFormAdminDto
     public string? ProgramName { get; set; }
     public string? AcademicYearName { get; set; }
     public string? LevelName { get; set; }
+
+    /// <summary>
+    /// The form's own academic year and the exam program's level: with the exam, the key the
+    /// "waiting for approval" counts are grouped by (SchedulePendingCountDto).
+    /// </summary>
+    public int AcademicYearId { get; set; }
+    public int? LevelId { get; set; }
+
     public string? SemesterName { get; set; }
     public string? ExamTypeName { get; set; }
     public string? DateOfBirthAD { get; set; }
@@ -127,11 +135,26 @@ public class SchedulePendingCountDto
 /// <summary>Everything the Student Exam Forms page shows.</summary>
 public class StudentFormsPageViewModel
 {
-    /// <summary>The list. Null until an exam is chosen or a search is typed.</summary>
-    public ExamFormsAdminResult? Result { get; set; }
+    /// <summary>The value of the <c>status</c> query parameter that means the All tab.</summary>
+    public const string AllStatuses = "all";
 
-    /// <summary>Exams with forms waiting for approval, shown before anything is chosen.</summary>
-    public List<SchedulePendingCountDto> WaitingForApproval { get; set; } = new();
+    /// <summary>
+    /// The status the list is narrowed to, from the <c>status</c> query parameter: "all" is
+    /// the All tab, a status name (or number) is that tab. With no tab chosen the page shows
+    /// the forms waiting for approval, unless a search is typed: someone looking a student
+    /// up wants them whatever the state of their form.
+    /// </summary>
+    public static RegistrationStatus? ResolveStatus(string? status, bool hasSearch)
+    {
+        if (string.Equals(status?.Trim(), AllStatuses, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (Enum.TryParse<RegistrationStatus>(status?.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
+            return parsed;
+        return hasSearch ? null : RegistrationStatus.Pending;
+    }
+
+    /// <summary>The list: the forms that match the exam, the search and the status.</summary>
+    public ExamFormsAdminResult Result { get; set; } = new();
 
     public int? AcademicYearId { get; set; }
     public int? LevelId { get; set; }
@@ -152,5 +175,8 @@ public class StudentFormsPageViewModel
     /// <summary>False for a college admin, who only ever sees one college.</summary>
     public bool ShowCollege { get; set; } = true;
 
-    public int TotalPages => Result == null ? 0 : (int)Math.Ceiling(Result.TotalCount / (double)PageSize);
+    /// <summary>An academic year, level, exam or search is chosen.</summary>
+    public bool HasFilters => AcademicYearId.HasValue || LevelId.HasValue || ExamScheduleId.HasValue || !string.IsNullOrEmpty(Search);
+
+    public int TotalPages => (int)Math.Ceiling(Result.TotalCount / (double)PageSize);
 }
