@@ -24,17 +24,18 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 [RequirePermission("examregistration.view")]
 public class ExamRegistrationsController(
     IExamRegistrationService examRegistrationService,
-    IPermissionService permissionService,
-    UserManager<AppUser> userManager,
     AppDbContext context,
     IUserContext userContext,
     IAuthorizationService authorizationService) : Controller
 {
     // Status and SGPA decide who sits an exam and what a result says, so only the exam
     // office (examregistration.approve) may set them from the create/edit forms.
-    private async Task<bool> CanSetStatusAsync() =>
+    private async Task<bool> CanSetStatusAsync() => await HasPermissionAsync("examregistration.approve");
+
+    // The same check [RequirePermission] makes, so a button shows exactly when its action is allowed.
+    private async Task<bool> HasPermissionAsync(string permission) =>
         (await authorizationService.AuthorizeAsync(
-            User, $"{RequirePermissionAttribute.PolicyPrefix}examregistration.approve")).Succeeded;
+            User, $"{RequirePermissionAttribute.PolicyPrefix}{permission}")).Succeeded;
 
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "Id", string sortDir = "asc", int pageSize = 10, int? examScheduleId = null, int? collegeId = null)
     {
@@ -169,10 +170,16 @@ public class ExamRegistrationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Verify(int id, int? academicYearId, int? levelId, int? examScheduleId, string? search, int page = 1)
     {
-        if (await examRegistrationService.VerifyExamRegistrationAsync(id))
-            TempData["SuccessMessage"] = "Student exam form approved successfully!";
-        else
-            TempData["ErrorMessage"] = "This exam form could not be approved. It may already be processed or is not one of your college's forms.";
+        var approved = await examRegistrationService.VerifyExamRegistrationAsync(id);
+        var message = approved
+            ? "Student exam form approved."
+            : "This exam form could not be approved. It may already be processed or is not one of your college's forms.";
+
+        // The Student Exam Forms page approves from its review drawer and stays put.
+        if (Request.Headers.XRequestedWith == "XMLHttpRequest")
+            return Json(new { success = approved, message });
+
+        TempData[approved ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(StudentForms), new { academicYearId, levelId, examScheduleId, search, page });
     }
 
@@ -185,56 +192,53 @@ public class ExamRegistrationsController(
         return Json(new { success, message });
     }
 
+    private static readonly int[] StudentFormsPageSizes = [25, 50, 100];
+
     [RequirePermission("examregistration.view")]
-    public async Task<IActionResult> StudentForms(int? academicYearId, int? levelId, int? examScheduleId, string? search, int page = 1, int pageSize = 25)
+    public async Task<IActionResult> StudentForms(int? academicYearId, int? levelId, int? examScheduleId, string? search, string? status, int page = 1, int pageSize = 25)
     {
-        var result = await examRegistrationService.GetStudentExamFormsAsync(academicYearId, levelId, examScheduleId, search, page, pageSize);
+        if (!StudentFormsPageSizes.Contains(pageSize)) pageSize = StudentFormsPageSizes[0];
+        search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        // The page opens on the forms waiting for approval, across every exam the user can see.
+        var statusFilter = StudentFormsPageViewModel.ResolveStatus(status, hasSearch: search != null);
 
-        ViewBag.TotalCount = result.TotalCount;
-        ViewBag.CurrentPage = page;
-        ViewBag.TotalPages = (int)Math.Ceiling(result.TotalCount / (double)pageSize);
-        ViewBag.PageSize = pageSize;
-        ViewBag.Search = search;
-        ViewBag.AcademicYearId = academicYearId;
-        ViewBag.LevelId = levelId;
-        ViewBag.ExamScheduleId = examScheduleId;
-        ViewBag.PaymentConfirmedCount = result.PaymentConfirmedCount;
-        ViewBag.AdmitCardGeneratedCount = result.AdmitCardGeneratedCount;
-        ViewBag.PendingAdmitCardCount = result.PendingAdmitCardCount;
-        ViewBag.PendingApprovalCount = result.PendingApprovalCount;
-        ViewBag.PendingBySchedule = result.PendingBySchedule;
+        var model = new StudentFormsPageViewModel
+        {
+            AcademicYearId = academicYearId,
+            LevelId = levelId,
+            ExamScheduleId = examScheduleId,
+            Search = search,
+            Status = statusFilter,
+            Page = Math.Max(1, page),
+            PageSize = pageSize,
+            CanVerify = await HasPermissionAsync("examregistration.verify"),
+            CanGenerateAdmitCards = await HasPermissionAsync("admitcards.generate"),
+            ShowCollege = !(userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
+        };
 
-        ViewBag.AcademicYearOptions = await examRegistrationService.GetFilterAcademicYearsAsync();
-        ViewBag.LevelOptions = academicYearId.HasValue
-            ? await examRegistrationService.GetFilterLevelsAsync(academicYearId.Value)
-            : new List<SelectOption>();
-        ViewBag.ExamScheduleOptions = academicYearId.HasValue && levelId.HasValue
-            ? await examRegistrationService.GetFilterExamSchedulesAsync(academicYearId.Value, levelId.Value)
-            : new List<SelectOption>();
+        // The list always loads; with it come the exams that have forms waiting.
+        model.Result = await examRegistrationService.GetStudentExamFormsAsync(
+            academicYearId, levelId, examScheduleId, search, model.Page, pageSize, statusFilter);
+        model.Page = model.Result.Page;
 
-        return View(result.Forms);
+        model.AcademicYearOptions = await examRegistrationService.GetFilterAcademicYearsAsync();
+        if (academicYearId.HasValue)
+            model.LevelOptions = await examRegistrationService.GetFilterLevelsAsync(academicYearId.Value);
+        if (academicYearId.HasValue && levelId.HasValue)
+            model.ExamScheduleOptions = await examRegistrationService.GetFilterExamSchedulesAsync(academicYearId.Value, levelId.Value);
+
+        return View(model);
     }
 
     [HttpGet]
     [RequirePermission("examregistration.view")]
-    public async Task<IActionResult> StudentFormReview(int id, bool showActions = true, int? academicYearId = null, int? levelId = null, int? examScheduleId = null, string? search = null, int page = 1)
+    public async Task<IActionResult> StudentFormReview(int id)
     {
         var form = await examRegistrationService.GetStudentExamFormDetailAsync(id);
         if (form == null) return NotFound();
 
-        var currentUser = await userManager.GetUserAsync(User);
-        var userPerms = currentUser != null
-            ? await permissionService.GetUserPermissionsAsync(currentUser.Id)
-            : new List<string>();
-
-        ViewBag.ShowActions = showActions;
-        ViewBag.CanEditSubjects = userPerms.Contains("examregistration.edit");
-        ViewBag.CanReject = userPerms.Contains("examregistration.verify");
-        ViewBag.AcademicYearId = academicYearId;
-        ViewBag.LevelId = levelId;
-        ViewBag.ExamScheduleId = examScheduleId;
-        ViewBag.Search = search;
-        ViewBag.Page = page;
+        ViewBag.CanVerify = await HasPermissionAsync("examregistration.verify");
+        ViewBag.CanEditSubjects = await HasPermissionAsync("examregistration.edit");
         return PartialView("_StudentFormReview", form);
     }
 
