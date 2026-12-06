@@ -457,6 +457,131 @@ public class ExamResultImportStudentLinkTests
             && e.Message.Contains("is not offered", StringComparison.OrdinalIgnoreCase));
     }
 
+    // ------------------------------------------------------------------
+    // A student whose forms of other exams an earlier upload linked (I3)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task StudentLinkedToAFormOfAnotherExam_IsFoundByTheRoll_ForThisExam()
+    {
+        using var db = CreateDb(ctx => LinkedByAnEarlierUpload(ctx));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+        using var workbook = ExamResultImportTests.BuildWorkbook(
+            [ExamResultImportTests.ValidRow(admissionId: 0, registrationNo: "REG3", examRollNo: "LEG3")]);
+
+        var result = await ValidateAsync(service, workbook, createMissingForms: false);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(e => e.Message)));
+        var row = result.Rows.Single();
+        Assert.Equal(LegacyFormId, row.ExamRegistrationId);
+        Assert.Equal(ResultImportSeed.ScheduleId, row.ExamScheduleId);
+        Assert.Equal(NewStudentId, row.StudentRegistrationId);
+        Assert.True(row.LinksStudent);
+        Assert.Equal(1, result.FormsToLink);
+
+        var commit = await service.CommitAsync(result.Token!, allowUpdate: false);
+
+        Assert.True(commit.Success, commit.Message);
+        Assert.Equal(1, commit.CreatedCount);
+        Assert.Equal(1, commit.FormsLinkedCount);
+        Assert.Equal(0, commit.FormsCreatedCount);
+
+        db.Context.ChangeTracker.Clear();
+        var legacy = await db.Context.ExamRegistrations.SingleAsync(er => er.Id == LegacyFormId);
+        Assert.Equal(NewStudentId, legacy.StudentRegistrationId);
+        var stored = Assert.Single(await db.Context.ExamSubjectResults.ToListAsync());
+        Assert.Equal(LegacyFormId, stored.ExamRegistrationId);
+        Assert.Equal(ResultImportSeed.ScheduleId, stored.ExamScheduleId);
+    }
+
+    [Fact]
+    public async Task StudentAdmissionWithFormsOfOtherExamsOnly_IsFoundByTheRoll_ForThisExam()
+    {
+        // Admission 1 reaches form 1, on the Partial exam. The row is for the finished
+        // Regular exam, where the student's form is a legacy one with no student.
+        using var db = CreateDb(ctx => ctx.ExamRegistrations.Add(LegacyForm(12, FinishedScheduleId, "LEG1")));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+
+        var row = PastExamRow(registrationNo: "REG1", examRollNo: "LEG1");
+        row[ResultImportHeaders.StudentAdmissionID] = "1";
+        using var workbook = ExamResultImportTests.BuildWorkbook([row]);
+
+        var result = await ValidateAsync(service, workbook, createMissingForms: false);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors.Select(e => e.Message)));
+        Assert.Equal(12, result.Rows.Single().ExamRegistrationId);
+        Assert.Equal(FinishedScheduleId, result.Rows.Single().ExamScheduleId);
+        Assert.Equal(1, result.Rows.Single().StudentRegistrationId);
+    }
+
+    [Fact]
+    public async Task RollOfAFormThatNamesAnotherStudent_IsRejected_ForAStudentLinkedElsewhere()
+    {
+        using var db = CreateDb(ctx => LinkedByAnEarlierUpload(ctx, legacyOwnerId: 2));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+        using var workbook = ExamResultImportTests.BuildWorkbook(
+            [ExamResultImportTests.ValidRow(admissionId: 0, registrationNo: "REG3", examRollNo: "LEG3")]);
+
+        var result = await ValidateAsync(service, workbook, createMissingForms: false);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, e =>
+            e.Column == ResultImportHeaders.RegistrationNo
+            && e.Message.Contains("belongs to another student", StringComparison.OrdinalIgnoreCase)
+            && e.Message.Contains("REG2", StringComparison.Ordinal));
+        Assert.Empty(await db.Context.ExamSubjectResults.ToListAsync());
+    }
+
+    [Fact]
+    public async Task StudentLinkedElsewhere_WithNoFormForThisExam_IsStillReported()
+    {
+        using var db = CreateDb(ctx => LinkedByAnEarlierUpload(ctx, withLegacyForm: false));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+        using var workbook = ExamResultImportTests.BuildWorkbook(
+            [ExamResultImportTests.ValidRow(admissionId: 0, registrationNo: "REG3", examRollNo: "LEG3")]);
+
+        var result = await ValidateAsync(service, workbook, createMissingForms: false);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, e =>
+            e.Message.Contains("has no exam registration for exam type", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private const int LegacyFormId = 11;
+
+    /// <summary>
+    /// Student 3 as an earlier upload leaves them: their form on another exam (the
+    /// finished Regular exam) names them. Their form for the row's exam (the Partial
+    /// exam) is a legacy one that names no student, or <paramref name="legacyOwnerId"/>,
+    /// and is found by its roll only.
+    /// </summary>
+    private static void LinkedByAnEarlierUpload(AppDbContext ctx, int? legacyOwnerId = null, bool withLegacyForm = true)
+    {
+        var earlier = LegacyForm(10, FinishedScheduleId, "OLD3");
+        earlier.StudentRegistrationId = NewStudentId;
+        ctx.ExamRegistrations.Add(earlier);
+
+        if (!withLegacyForm) return;
+
+        var legacy = LegacyForm(LegacyFormId, ResultImportSeed.ScheduleId, "LEG3");
+        legacy.StudentRegistrationId = legacyOwnerId;
+        ctx.ExamRegistrations.Add(legacy);
+    }
+
+    /// <summary>A registered form with no voucher, enrolment or student: found by its symbol number only.</summary>
+    private static ExamRegistration LegacyForm(int id, int scheduleId, string symbolNumber)
+    {
+        var form = TestData.ExamRegistration(id, scheduleId, voucherId: 0);
+        form.ApplicationVoucherId = null;
+        form.Status = RegistrationStatus.Registered;
+        form.SymbolNumber = symbolNumber;
+        return form;
+    }
+
     /// <summary>A second subject in semester 2, so one student has two rows for the finished exam.</summary>
     private static void AddSecondSubjectToTheFinishedExam(AppDbContext ctx)
     {

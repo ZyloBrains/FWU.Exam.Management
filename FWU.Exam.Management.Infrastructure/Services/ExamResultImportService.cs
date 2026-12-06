@@ -676,7 +676,7 @@ public partial class ExamResultImportService(
             }
 
             var student = ResolveStudent(row, link);
-            var candidates = CollectIdentityCandidates(row, admissionMap, rollMap, studentMap);
+            var candidates = CollectCandidatesForRowExam(row, admissionMap, rollMap, studentMap);
             candidates = PreferRollMatches(candidates, row.ExamRollNo);
 
             if (row.PreferredScheduleId > 0)
@@ -968,7 +968,8 @@ public partial class ExamResultImportService(
     /// authoritative: the roll is only used to narrow those candidates (legacy
     /// vouchers share one admission across several rolls). Next come the forms of
     /// the student the row's registration number names. The roll becomes the sole
-    /// key only when neither lookup finds anything.
+    /// key only when neither lookup finds anything. Used when an exam is selected:
+    /// every form loaded then is on that exam.
     /// </summary>
     private static List<ExamRegistration> CollectIdentityCandidates(
         ResultImportRowDto row,
@@ -976,27 +977,68 @@ public partial class ExamResultImportService(
         IReadOnlyDictionary<string, List<ExamRegistration>> rollMap,
         IReadOnlyDictionary<int, List<ExamRegistration>> studentMap)
     {
-        List<ExamRegistration> candidates = [];
+        var candidates = IdentityLookups(row, admissionMap, rollMap, studentMap)
+            .FirstOrDefault(lookup => lookup.Count > 0);
 
-        if (row.StudentAdmissionId > 0)
-            candidates.AddRange(admissionMap.GetValueOrDefault(row.StudentAdmissionId) ?? []);
+        return candidates == null ? [] : DistinctById(candidates);
+    }
 
-        // The forms known to belong to the row's student, found by registration number.
-        if (candidates.Count == 0 && row.StudentRegistrationId is int studentId)
-            candidates.AddRange(studentMap.GetValueOrDefault(studentId) ?? []);
+    /// <summary>
+    /// The forms a row can belong to when no exam is selected. The lookups run in the
+    /// order of <see cref="CollectIdentityCandidates"/>, but a lookup whose forms are
+    /// all for other exams does not end the search. An earlier upload links a student
+    /// to the forms of its own exams; the student's form for this row's exam may still
+    /// name no student, and then only its roll finds it. When no lookup finds a form
+    /// for the row's exam, the first that found any is returned, so the error names
+    /// the exams the student does have.
+    /// </summary>
+    private static List<ExamRegistration> CollectCandidatesForRowExam(
+        ResultImportRowDto row,
+        IReadOnlyDictionary<int, List<ExamRegistration>> admissionMap,
+        IReadOnlyDictionary<string, List<ExamRegistration>> rollMap,
+        IReadOnlyDictionary<int, List<ExamRegistration>> studentMap)
+    {
+        List<ExamRegistration>? firstFound = null;
 
-        if (candidates.Count == 0)
+        foreach (var lookup in IdentityLookups(row, admissionMap, rollMap, studentMap))
         {
-            var roll = NormalizeRoll(row.ExamRollNo);
-            if (roll != null)
-                candidates.AddRange(rollMap.GetValueOrDefault(roll) ?? []);
+            if (lookup.Count == 0) continue;
+
+            if (lookup.Any(registration => MatchesRow(registration, row)))
+                return DistinctById(lookup);
+
+            firstFound ??= lookup;
         }
 
-        return candidates
+        return firstFound == null ? [] : DistinctById(firstFound);
+    }
+
+    /// <summary>
+    /// The ways a row names its exam form, in order: the student admission, the forms
+    /// known to belong to the student of the row's registration number, the exam roll.
+    /// </summary>
+    private static IEnumerable<List<ExamRegistration>> IdentityLookups(
+        ResultImportRowDto row,
+        IReadOnlyDictionary<int, List<ExamRegistration>> admissionMap,
+        IReadOnlyDictionary<string, List<ExamRegistration>> rollMap,
+        IReadOnlyDictionary<int, List<ExamRegistration>> studentMap)
+    {
+        if (row.StudentAdmissionId > 0)
+            yield return admissionMap.GetValueOrDefault(row.StudentAdmissionId) ?? [];
+
+        if (row.StudentRegistrationId is int studentId)
+            yield return studentMap.GetValueOrDefault(studentId) ?? [];
+
+        var roll = NormalizeRoll(row.ExamRollNo);
+        if (roll != null)
+            yield return rollMap.GetValueOrDefault(roll) ?? [];
+    }
+
+    private static List<ExamRegistration> DistinctById(IEnumerable<ExamRegistration> registrations) =>
+        registrations
             .GroupBy(registration => registration.Id)
             .Select(group => group.First())
             .ToList();
-    }
 
     private static List<ExamRegistration> PreferRollMatches(
         List<ExamRegistration> candidates,
