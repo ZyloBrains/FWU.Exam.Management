@@ -27,8 +27,7 @@ public class ExamResultImportStudentLinkTests
     private const int FinishedOfferingId = 102;
     private const int FinishedSecondOfferingId = 502;
 
-    private static TestUserContext FacultyAdmin() =>
-        new TestUserContext().WithUser("office-admin", null, null, [TestData.CollegeId], [Role.FacultyAdmin]);
+    private static TestUserContext FacultyAdmin() => ResultImportSeed.FacultyAdmin();
 
     private static TestDb CreateDb(Action<AppDbContext>? extra = null) =>
         ExamResultImportTests.CreateDb(ctx =>
@@ -186,7 +185,8 @@ public class ExamResultImportStudentLinkTests
     {
         using var db = CreateDb();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+        var service = ExamResultImportTests.CreateService(
+            db, cache, new TestAuditLogWriter(), ResultImportSeed.CollegeAdmin());
         using var workbook = ExamResultImportTests.BuildWorkbook([PastExamRow()]);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(

@@ -23,8 +23,17 @@ public class ResultImportsController(
     [RequirePermission(Permissions.ResultsImport)]
     public async Task<IActionResult> Index()
     {
-        var model = await resultImportService.GetPageAsync();
-        return View(model);
+        try
+        {
+            // The service refuses everyone but a super admin or a faculty admin,
+            // even when the permission was granted to another role by hand.
+            var model = await resultImportService.GetPageAsync();
+            return View(model);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 
     [HttpGet]

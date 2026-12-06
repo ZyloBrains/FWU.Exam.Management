@@ -301,7 +301,7 @@ public class ExamResultImportAlreadyImportedTests
             ctx.ExamSubjectResults.Add(StoredSameResult());
         });
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var officeAdmin = new TestUserContext().WithUser("office-admin", null, null, [TestData.CollegeId], [Role.FacultyAdmin]);
+        var officeAdmin = ResultImportSeed.FacultyAdmin();
         var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter(), officeAdmin);
         using var workbook = ExamResultImportTests.BuildWorkbook([ExamResultImportTests.ValidRow()]);
 

@@ -1112,7 +1112,7 @@ public class ExamResultImportTests
     {
         using var db = CreateDb();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var user = new TestUserContext().WithUser("college-2-admin", null, 2, [], [Role.CollegeAdmin]);
+        var user = ResultImportSeed.FacultyAdmin(collegeIds: [2]);
         var service = CreateService(db, cache, new TestAuditLogWriter(), user);
         using var workbook = BuildWorkbook([ValidRow()]);
 
@@ -1122,7 +1122,7 @@ public class ExamResultImportTests
         Assert.Contains(result.Errors, e =>
             e.Row == 2
             && e.Column == ResultImportHeaders.CollegeID
-            && e.Message.Contains("outside your college scope", StringComparison.OrdinalIgnoreCase));
+            && e.Message.Contains("outside your faculty", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -1258,7 +1258,7 @@ public class ExamResultImportTests
         IGradeCalculationService? grades = null) =>
         new(
             db.Context,
-            user ?? ResultImportSeed.CollegeAdmin(),
+            user ?? ResultImportSeed.FacultyAdmin(),
             grades ?? new GradeCalculationService(db.Context),
             audit,
             cache);
@@ -1436,6 +1436,13 @@ internal static class ResultImportSeed
     public const string SecondSubjectName = "Subject 2";
     public const string AdminUserId = "result-import-admin";
 
+    /// <summary>The seeded faculty (from <see cref="TestData.SeedCollegeForStandardTenant"/>); both programs belong to it.</summary>
+    public const int FacultyId = 99;
+
+    /// <summary>The exam office of the seeded faculty: the default user of the import tests.</summary>
+    public static TestUserContext FacultyAdmin(int facultyId = FacultyId, int[]? collegeIds = null) =>
+        new TestUserContext().WithUser(AdminUserId, facultyId, null, collegeIds ?? [TestData.CollegeId], [Role.FacultyAdmin]);
+
     public static TestUserContext CollegeAdmin() =>
         new TestUserContext().WithUser(AdminUserId, null, TestData.CollegeId, [], [Role.CollegeAdmin]);
 
@@ -1443,6 +1450,9 @@ internal static class ResultImportSeed
     {
         MarksEntryTestSeed.SeedPartialContext(ctx);
         MarksEntryTestSeed.AddPartialSchedule(ctx);
+
+        foreach (var program in ctx.Programs.Local)
+            program.FacultyId = FacultyId;
 
         for (var id = 1; id <= 2; id++)
         {

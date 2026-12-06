@@ -47,18 +47,18 @@ public partial class ExamResultImportService(
 
     public async Task<ResultImportPageViewModel> GetPageAsync()
     {
+        EnsureCanImportResults();
+
         var vm = new ResultImportPageViewModel
         {
             IsSuperAdmin = userContext.IsSuperAdmin,
             IsFacultyAdmin = userContext.IsFacultyAdmin,
-            IsCollegeAdmin = userContext.IsCollegeAdmin,
-            CanCreateExamForms = CanCreateExamForms,
-            CollegeId = userContext.CollegeId
+            CanCreateExamForms = CanCreateExamForms
         };
 
         if (userContext.IsSuperAdmin)
             vm.Faculties = await GetFacultiesAsync();
-        else if (userContext.IsFacultyAdmin || userContext.IsCollegeAdmin)
+        else
             vm.Colleges = await GetCollegesAsync(null);
 
         return vm;
@@ -78,27 +78,6 @@ public partial class ExamResultImportService(
 
     public async Task<List<SelectOption>> GetCollegesAsync(int? facultyId)
     {
-        if (userContext.IsCollegeAdmin)
-        {
-            if (!userContext.CollegeId.HasValue) return [];
-            return await context.Colleges
-                .AsNoTracking()
-                .Where(c => c.Id == userContext.CollegeId.Value)
-                .Select(c => new SelectOption { Id = c.Id, Name = c.Name })
-                .ToListAsync();
-        }
-
-        if (userContext.IsFacultyAdmin)
-        {
-            var collegeIds = userContext.FacultyCollegeIds;
-            return await context.Colleges
-                .AsNoTracking()
-                .Where(c => collegeIds.Contains(c.Id))
-                .OrderBy(c => c.Name)
-                .Select(c => new SelectOption { Id = c.Id, Name = c.Name })
-                .ToListAsync();
-        }
-
         if (userContext.IsSuperAdmin)
         {
             if (!facultyId.HasValue) return [];
@@ -110,6 +89,18 @@ public partial class ExamResultImportService(
                 .ToListAsync();
         }
 
+        if (IsFacultyAdminWithFaculty)
+        {
+            var collegeIds = userContext.FacultyCollegeIds;
+            return await context.Colleges
+                .AsNoTracking()
+                .Where(c => collegeIds.Contains(c.Id))
+                .OrderBy(c => c.Name)
+                .Select(c => new SelectOption { Id = c.Id, Name = c.Name })
+                .ToListAsync();
+        }
+
+        // College admins, students and everyone else: result import is not theirs.
         return [];
     }
 
@@ -241,6 +232,8 @@ public partial class ExamResultImportService(
         if (hasSchedule != hasOffering)
             throw new ArgumentException("Select both an exam schedule and a subject offering, or neither.");
 
+        EnsureCanImportResults();
+
         if (createMissingForms && !CanCreateExamForms)
             throw new UnauthorizedAccessException("Only a super admin or a faculty admin can create exam forms from a result import.");
 
@@ -255,11 +248,7 @@ public partial class ExamResultImportService(
         SubjectOffering? offering = null;
         int? effectiveCollege = null;
 
-        if (autoResolved)
-        {
-            EnsureImportScopeAvailable();
-        }
-        else
+        if (!autoResolved)
         {
             effectiveCollege = GetEffectiveCollegeId(collegeId);
             (schedule, offering) = await LoadContextAsync(
@@ -642,7 +631,7 @@ public partial class ExamResultImportService(
         // Registrations without a student link (legacy data) can only be found by roll.
         if (rollNumbers.Count > 0)
         {
-            var rollRegistrations = await ApplyCollegeScope(context.ExamRegistrations
+            var rollRegistrations = await ApplyFacultyScope(context.ExamRegistrations
                     .AsNoTracking()
                     .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
                         .ThenInclude(sa => sa!.StudentRegistration)
@@ -767,10 +756,10 @@ public partial class ExamResultImportService(
             if (row.IsWide)
                 ApplyWideOfferingDefaults(row, offering, null);
 
-            if (!CanAccessCollege(registration.CollegeId))
+            if (!CanAccessRegistration(registration))
             {
                 AddRowError(result.Errors, row.ExcelRow, ResultImportHeaders.CollegeID,
-                    "The student's exam registration is outside your college scope.");
+                    "The student's exam registration is outside your faculty: its college or program belongs to another faculty.");
                 continue;
             }
 
@@ -1036,23 +1025,27 @@ public partial class ExamResultImportService(
         return $"{identity} {suffix}";
     }
 
-    /// <summary>Restricts a registration query to the caller's college scope.</summary>
-    private IQueryable<ExamRegistration> ApplyCollegeScope(IQueryable<ExamRegistration> query)
+    /// <summary>
+    /// Restricts a registration query to what the caller may import into: a super
+    /// admin everything the office filter shows, a faculty admin only forms at the
+    /// faculty's colleges for the faculty's own programs, anyone else nothing.
+    /// </summary>
+    private IQueryable<ExamRegistration> ApplyFacultyScope(IQueryable<ExamRegistration> query)
     {
         if (userContext.IsSuperAdmin) return query;
 
-        if (userContext.IsFacultyAdmin)
+        if (IsFacultyAdminWithFaculty)
         {
+            var facultyId = userContext.FacultyId!.Value;
             var collegeIds = userContext.FacultyCollegeIds;
-            return collegeIds.Count == 0
-                ? query
-                : query.Where(registration => collegeIds.Contains(registration.CollegeId));
+            return query.Where(registration =>
+                collegeIds.Contains(registration.CollegeId)
+                && registration.ExamSchedule != null
+                && registration.ExamSchedule.Program != null
+                && registration.ExamSchedule.Program.FacultyId == facultyId);
         }
 
-        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-            return query.Where(registration => registration.CollegeId == userContext.CollegeId.Value);
-
-        return query;
+        return query.Where(_ => false);
     }
 
     private sealed record OfferingResolution(
@@ -1515,6 +1508,8 @@ public partial class ExamResultImportService(
         bool allowUpdate,
         CancellationToken cancellationToken = default)
     {
+        EnsureCanImportResults();
+
         if (string.IsNullOrWhiteSpace(token))
             return FailedCommit("A validation token is required.");
 
@@ -1883,6 +1878,8 @@ public partial class ExamResultImportService(
         int? collegeId,
         CancellationToken cancellationToken = default)
     {
+        EnsureCanImportResults();
+
         var hasSchedule = examScheduleId is > 0;
         var hasOffering = subjectOfferingId is > 0;
         if (hasSchedule != hasOffering)
@@ -1919,6 +1916,8 @@ public partial class ExamResultImportService(
         TokenPayload? payload = null;
         List<ResultImportRowDto> rows;
         int? auditCollegeId = null;
+
+        EnsureCanImportResults();
 
         if (!string.IsNullOrWhiteSpace(token))
         {
@@ -2038,6 +2037,8 @@ public partial class ExamResultImportService(
 
     public Task<byte[]> DownloadErrorReportAsync(string token, CancellationToken cancellationToken = default)
     {
+        EnsureCanImportResults();
+
         if (string.IsNullOrWhiteSpace(token)
             || !cache.TryGetValue<TokenPayload>(CacheKey(token), out var payload)
             || payload == null)
@@ -3176,56 +3177,64 @@ public partial class ExamResultImportService(
                 && (es.CollegeId == null || es.CollegeId == effectiveCollegeId)
                 && collegeProgramIds.Contains(es.ProgramId));
 
-        if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+        return ApplyFacultyScope(query);
+    }
+
+    /// <summary>
+    /// Exams a faculty admin may import into are those of the faculty's own
+    /// programs; a super admin sees every exam the office filter shows.
+    /// </summary>
+    private IQueryable<ExamSchedule> ApplyFacultyScope(IQueryable<ExamSchedule> query)
+    {
+        if (userContext.IsSuperAdmin) return query;
+
+        if (IsFacultyAdminWithFaculty)
         {
-            var facultyId = userContext.FacultyId.Value;
-            query = query.Where(es => es.Program != null && es.Program.FacultyId == facultyId);
+            var facultyId = userContext.FacultyId!.Value;
+            return query.Where(es => es.Program != null && es.Program.FacultyId == facultyId);
         }
 
-        return query;
+        return query.Where(_ => false);
     }
 
     private int GetEffectiveCollegeId(int? requestedCollegeId)
     {
-        if (userContext.IsCollegeAdmin)
-        {
-            if (userContext.CollegeId is not int collegeId)
-                throw new UnauthorizedAccessException("No college is associated with your account.");
-            return collegeId;
-        }
+        EnsureCanImportResults();
 
-        if (userContext.IsFacultyAdmin)
-        {
-            if (!requestedCollegeId.HasValue)
-                throw new UnauthorizedAccessException("A college must be selected.");
-            if (!userContext.FacultyCollegeIds.Contains(requestedCollegeId.Value))
-                throw new UnauthorizedAccessException("You do not have access to this college.");
-            return requestedCollegeId.Value;
-        }
+        if (!requestedCollegeId.HasValue)
+            throw new UnauthorizedAccessException("A college must be selected.");
 
-        if (userContext.IsSuperAdmin)
-        {
-            if (!requestedCollegeId.HasValue)
-                throw new UnauthorizedAccessException("A college must be selected.");
-            return requestedCollegeId.Value;
-        }
+        if (!CanAccessCollege(requestedCollegeId.Value))
+            throw new UnauthorizedAccessException("You do not have access to this college.");
 
-        throw new UnauthorizedAccessException("You are not authorized to import results.");
+        return requestedCollegeId.Value;
     }
 
-    private void EnsureImportScopeAvailable()
+    /// <summary>
+    /// A faculty admin with no faculty on the account has no data to import into;
+    /// such an account is refused rather than shown an empty or unscoped page.
+    /// </summary>
+    private bool IsFacultyAdminWithFaculty =>
+        userContext.IsFacultyAdmin && userContext.FacultyId.HasValue;
+
+    /// <summary>
+    /// Result import belongs to the exam offices: a super admin (the central
+    /// office, every faculty its office filter shows) and a faculty admin (their
+    /// own faculty only, in the central or a standard office). College admins,
+    /// students and every other role are refused, even when the permission has
+    /// been granted to their role by hand.
+    /// </summary>
+    private void EnsureCanImportResults()
     {
-        if (userContext.IsSuperAdmin || userContext.IsFacultyAdmin)
+        if (userContext.IsSuperAdmin || IsFacultyAdminWithFaculty)
             return;
 
-        if (userContext.IsCollegeAdmin)
-        {
-            if (!userContext.CollegeId.HasValue)
-                throw new UnauthorizedAccessException("No college is associated with your account.");
-            return;
-        }
+        if (userContext.IsFacultyAdmin)
+            throw new UnauthorizedAccessException(
+                "Your account is not linked to a faculty, so you cannot import results. Ask the central exam office to set your faculty.");
 
-        throw new UnauthorizedAccessException("You are not authorized to import results.");
+        throw new UnauthorizedAccessException(
+            "Only the central exam office and faculty admins can import results.");
     }
 
     private bool CanAccessCollege(int collegeId)
@@ -3233,13 +3242,28 @@ public partial class ExamResultImportService(
         if (userContext.IsSuperAdmin)
             return true;
 
-        if (userContext.IsCollegeAdmin)
-            return userContext.CollegeId == collegeId;
-
-        if (userContext.IsFacultyAdmin)
+        if (IsFacultyAdminWithFaculty)
             return userContext.FacultyCollegeIds.Contains(collegeId);
 
         return false;
+    }
+
+    /// <summary>
+    /// A row may write to an exam form only when the caller may import into that
+    /// form: a faculty admin needs both the college (one of the faculty's) and the
+    /// exam's program (the faculty's own), because a college can teach programs of
+    /// several faculties.
+    /// </summary>
+    private bool CanAccessRegistration(ExamRegistration registration)
+    {
+        if (!CanAccessCollege(registration.CollegeId))
+            return false;
+
+        if (userContext.IsSuperAdmin)
+            return true;
+
+        return registration.ExamSchedule?.Program?.FacultyId is int facultyId
+            && facultyId == userContext.FacultyId;
     }
 
     private static int? ResolveAdmissionId(ExamRegistration registration) =>

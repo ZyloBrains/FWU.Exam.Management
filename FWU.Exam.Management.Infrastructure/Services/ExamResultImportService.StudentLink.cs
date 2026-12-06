@@ -481,13 +481,7 @@ public partial class ExamResultImportService
                       && es.SemesterInstance != null
                       && academicYearIds.Contains(es.SemesterInstance.AcademicYearId));
 
-        if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
-        {
-            var facultyId = userContext.FacultyId.Value;
-            query = query.Where(es => es.Program != null && es.Program.FacultyId == facultyId);
-        }
-
-        return await query.ToListAsync(cancellationToken);
+        return await ApplyFacultyScope(query).ToListAsync(cancellationToken);
     }
 
     /// <summary>

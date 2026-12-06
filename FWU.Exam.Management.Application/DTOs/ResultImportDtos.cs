@@ -141,7 +141,6 @@ public class ResultImportPageViewModel
 {
     public bool IsSuperAdmin { get; set; }
     public bool IsFacultyAdmin { get; set; }
-    public bool IsCollegeAdmin { get; set; }
 
     /// <summary>
     /// True when the user may ask the import to create exam forms for students
@@ -149,7 +148,6 @@ public class ResultImportPageViewModel
     /// </summary>
     public bool CanCreateExamForms { get; set; }
 
-    public int? CollegeId { get; set; }
     public List<SelectOption> Faculties { get; set; } = [];
     public List<SelectOption> Colleges { get; set; } = [];
 }

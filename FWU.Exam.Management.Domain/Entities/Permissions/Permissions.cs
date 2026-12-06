@@ -807,7 +807,8 @@ public static class Permissions
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify,
             ExamSubjectResultsView,
             ResultRecordsView, ResultRecordsManage,
-            ResultsImport, ResultsExport,
+            // ResultsImport and ResultsExport are deliberately absent: importing results
+            // is for the exam offices (super admin, faculty admin), not for colleges.
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             PracticalMarksView, PracticalMarksSubmit,
