@@ -2868,18 +2868,67 @@ public partial class ExamResultImportService(
     /// </summary>
     private static int WriteWideStudentRows(IXLWorksheet worksheet, IReadOnlyList<ResultImportRowDto> rows)
     {
-        var headers = ResultImportWideHeaders.Required;
-        var columns = headers
-            .Select((header, index) => (header, column: index + 1))
-            .ToDictionary(entry => entry.header, entry => entry.column, StringComparer.OrdinalIgnoreCase);
-
         var students = rows
             .GroupBy(WideStudentKey)
             .Select(group => group.ToList())
             .OrderBy(group => group[0].RegistrationNo, StringComparer.OrdinalIgnoreCase)
             .ThenBy(group => group[0].ExamRollNo, StringComparer.OrdinalIgnoreCase)
             .ThenBy(group => group[0].FullName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            .Select(group =>
+            {
+                var first = group[0];
+                var subjects = group
+                    .OrderBy(row => row.SubjectCode, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.SubjectName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.SubjectOfferingId)
+                    .Select(row => new WideSubject(
+                        row.SubjectCode, row.PracticalMarks, row.InternalMarks, row.TheoryMarks, row.GradeLetter))
+                    .ToList();
+
+                return new WideStudent(
+                    first.ExamScheduleId,
+                    first.RegistrationNo,
+                    first.FullName,
+                    first.ExamTypeId,
+                    first.ExamRollNo,
+                    first.Sgpa,
+                    first.ResultStatus,
+                    subjects);
+            });
+
+        return WriteWideStudents(worksheet, students);
+    }
+
+    /// <summary>One student row of the wide layout, its subjects already in block order.</summary>
+    private sealed record WideStudent(
+        int ExamScheduleId,
+        string RegistrationNo,
+        string FullName,
+        int? ExamTypeId,
+        string? ExamRollNo,
+        decimal? Sgpa,
+        string? Remark,
+        IReadOnlyList<WideSubject> Subjects);
+
+    /// <summary>One <c>SUBn</c> block. A null mark has not been entered and stays a blank cell.</summary>
+    private sealed record WideSubject(
+        string SubjectCode,
+        float? Practical,
+        float? Internal,
+        float? Theory,
+        string? Grade);
+
+    /// <summary>
+    /// Writes the students in the order given, one row each (a student with more
+    /// than 12 subjects continues on the next row; one with none still gets a row).
+    /// Returns the last row number written.
+    /// </summary>
+    private static int WriteWideStudents(IXLWorksheet worksheet, IEnumerable<WideStudent> students)
+    {
+        var headers = ResultImportWideHeaders.Required;
+        var columns = headers
+            .Select((header, index) => (header, column: index + 1))
+            .ToDictionary(entry => entry.header, entry => entry.column, StringComparer.OrdinalIgnoreCase);
 
         void SetText(int excelRow, string header, string? value)
         {
@@ -2901,29 +2950,25 @@ public partial class ExamResultImportService(
 
         foreach (var student in students)
         {
-            var first = student[0];
-
-            var subjects = student
-                .OrderBy(row => row.SubjectCode, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(row => row.SubjectName, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(row => row.SubjectOfferingId)
-                .ToList();
-
             // A student with more than 12 subjects is continued on another row
             // so no result is silently dropped.
-            foreach (var chunk in subjects.Chunk(WideSubjectBlockCount))
+            var chunks = student.Subjects.Count == 0
+                ? [Array.Empty<WideSubject>()]
+                : student.Subjects.Chunk(WideSubjectBlockCount).ToList();
+
+            foreach (var chunk in chunks)
             {
                 excelRow++;
                 sequence++;
 
                 SetNumber(excelRow, "SN", sequence);
-                SetText(excelRow, "Code", first.ExamScheduleId > 0
-                    ? $"SCH{first.ExamScheduleId.ToString(CultureInfo.InvariantCulture)}"
+                SetText(excelRow, "Code", student.ExamScheduleId > 0
+                    ? $"SCH{student.ExamScheduleId.ToString(CultureInfo.InvariantCulture)}"
                     : "");
-                SetText(excelRow, "Registration No", first.RegistrationNo);
-                SetText(excelRow, "Student Name", first.FullName);
-                SetText(excelRow, "Type", ExamTypeName(first.ExamTypeId));
-                SetText(excelRow, "Exam Roll No", first.ExamRollNo);
+                SetText(excelRow, "Registration No", student.RegistrationNo);
+                SetText(excelRow, "Student Name", student.FullName);
+                SetText(excelRow, "Type", ExamTypeName(student.ExamTypeId));
+                SetText(excelRow, "Exam Roll No", student.ExamRollNo);
 
                 var total = 0d;
                 var hasMarks = false;
@@ -2931,20 +2976,23 @@ public partial class ExamResultImportService(
                 {
                     var subject = chunk[block];
                     var blockNumber = block + 1;
-                    var blockTotal = (subject.TheoryMarks ?? 0f)
-                                     + (subject.PracticalMarks ?? 0f)
-                                     + (subject.InternalMarks ?? 0f);
+                    var blockHasMarks = subject.Theory.HasValue
+                                        || subject.Practical.HasValue
+                                        || subject.Internal.HasValue;
+                    var blockTotal = (subject.Theory ?? 0f)
+                                     + (subject.Practical ?? 0f)
+                                     + (subject.Internal ?? 0f);
                     total += blockTotal;
-                    hasMarks |= subject.TheoryMarks.HasValue
-                                || subject.PracticalMarks.HasValue
-                                || subject.InternalMarks.HasValue;
+                    hasMarks |= blockHasMarks;
 
                     SetText(excelRow, $"SUB{blockNumber}", subject.SubjectCode);
-                    SetNumber(excelRow, $"PR{blockNumber}", subject.PracticalMarks);
-                    SetNumber(excelRow, $"IR{blockNumber}", subject.InternalMarks);
-                    SetNumber(excelRow, $"TH{blockNumber}", subject.TheoryMarks);
-                    SetNumber(excelRow, $"T{blockNumber}", blockTotal);
-                    SetText(excelRow, $"G{blockNumber}", subject.GradeLetter);
+                    SetNumber(excelRow, $"PR{blockNumber}", subject.Practical);
+                    SetNumber(excelRow, $"IR{blockNumber}", subject.Internal);
+                    SetNumber(excelRow, $"TH{blockNumber}", subject.Theory);
+
+                    // A subject with no mark entered keeps a blank total, not 0.
+                    SetNumber(excelRow, $"T{blockNumber}", blockHasMarks ? blockTotal : null);
+                    SetText(excelRow, $"G{blockNumber}", subject.Grade);
 
                     // EM/Diff/ID and the identity columns stay blank: the importer
                     // rejects values it cannot map, and these are resolved from the DB.
@@ -2953,8 +3001,8 @@ public partial class ExamResultImportService(
                 if (hasMarks)
                     SetNumber(excelRow, "Total", total);
 
-                SetNumber(excelRow, "SGPA", first.Sgpa.HasValue ? (double)first.Sgpa.Value : null);
-                SetText(excelRow, "Remark", first.ResultStatus);
+                SetNumber(excelRow, "SGPA", student.Sgpa.HasValue ? (double)student.Sgpa.Value : null);
+                SetText(excelRow, "Remark", student.Remark);
             }
         }
 

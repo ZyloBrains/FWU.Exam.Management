@@ -52,4 +52,39 @@ public interface IExamResultImportService
         string token,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Colleges for the exam marks export: for a super admin, those with students
+    /// in the chosen faculty's exams; for a faculty admin, the faculty's colleges.
+    /// </summary>
+    Task<List<SelectOption>> GetCollegesForMarksExportAsync(
+        int? facultyId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The exams a college has students in, active or finished, for the exam
+    /// marks export (exam offices only; a faculty admin only the faculty's own).
+    /// </summary>
+    Task<List<ExamMarksExportExamOptionDto>> GetExamsForMarksExportAsync(
+        int collegeId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Every student's marks for one exam at one college, in the result import
+    /// layout (one row per student, SUB1..SUB12 blocks). A mark that has not been
+    /// entered is a blank cell.
+    /// </summary>
+    Task<ExamMarksExportFile> ExportExamMarksExcelAsync(
+        int examScheduleId,
+        int collegeId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same marks as <see cref="ExportExamMarksExcelAsync"/>, as data for the
+    /// PDF ledger. Recorded in the audit log as a PDF export.
+    /// </summary>
+    Task<ExamMarksLedgerDto> GetExamMarksLedgerForPdfAsync(
+        int examScheduleId,
+        int collegeId,
+        CancellationToken cancellationToken = default);
+
 }

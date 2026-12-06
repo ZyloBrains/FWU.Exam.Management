@@ -25,6 +25,79 @@
         </div>
     </div>
 
+    <!-- Export exam marks -->
+    <section id="examMarksExport" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="max-w-3xl">
+                <h2 class="text-base font-bold text-gray-900">Export exam marks</h2>
+                <p class="text-xs text-gray-500 mt-0.5">
+                    Every student's marks for one exam at one college, in the same layout as the import.
+                    A mark that has not been entered yet is a blank cell. The Excel file can be filled in and imported again;
+                    the PDF prints as a ledger.
+                </p>
+            </div>
+            <span class="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Excel &amp; PDF</span>
+        </div>
+
+        @{
+            const string exportSelectClass = "w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed";
+        }
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            @if (Model.IsSuperAdmin)
+            {
+                <div>
+                    <label for="marksFaculty" class="block text-xs font-medium text-gray-600 mb-1">Faculty</label>
+                    <select id="marksFaculty" class="@exportSelectClass">
+                        <option value="">-- Select Faculty --</option>
+                        @foreach (var faculty in Model.Faculties)
+                        {
+                            <option value="@faculty.Id">@faculty.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div>
+                <label for="marksCollege" class="block text-xs font-medium text-gray-600 mb-1">College</label>
+                <select id="marksCollege" class="@exportSelectClass" disabled="@(Model.IsSuperAdmin)">
+                    <option value="">-- Select College --</option>
+                    @foreach (var college in Model.Colleges)
+                    {
+                        <option value="@college.Id">@college.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="marksAcademicYear" class="block text-xs font-medium text-gray-600 mb-1">Academic Year</label>
+                <select id="marksAcademicYear" class="@exportSelectClass" disabled>
+                    <option value="">-- Select Academic Year --</option>
+                </select>
+            </div>
+            <div>
+                <label for="marksLevel" class="block text-xs font-medium text-gray-600 mb-1">Level</label>
+                <select id="marksLevel" class="@exportSelectClass" disabled>
+                    <option value="">-- Select Level --</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label for="marksExam" class="block text-xs font-medium text-gray-600 mb-1">Exam</label>
+                <select id="marksExam" class="@exportSelectClass" disabled>
+                    <option value="">-- Select Exam --</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" id="btnExportMarksExcel" disabled
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-file-excel text-xs"></i> Export Excel
+            </button>
+            <button type="button" id="btnExportMarksPdf" disabled
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-file-pdf text-xs text-red-600"></i> Export PDF (ledger)
+            </button>
+        </div>
+    </section>
+
     <!-- Workbook -->
     <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -837,6 +910,119 @@
                 $('#btnConfirmCommit').on('click', confirmCommit);
 
                 refreshActions();
+                initExamMarksExport();
+            }
+
+            // Export exam marks: faculty (super admin) -> college -> academic year -> level -> exam.
+            function initExamMarksExport() {
+                var $faculty = $('#marksFaculty');
+                var $college = $('#marksCollege');
+                var $year = $('#marksAcademicYear');
+                var $level = $('#marksLevel');
+                var $exam = $('#marksExam');
+
+                function clear($select, placeholder) {
+                    $select.empty().append($('<option>').val('').text(placeholder)).prop('disabled', true);
+                }
+
+                function fill($select, placeholder, url) {
+                    clear($select, placeholder);
+                    return $.getJSON(tenant(url)).done(function (items) {
+                        (items || []).forEach(function (item) {
+                            $select.append($('<option>').val(item.id).text(item.name));
+                        });
+                        $select.prop('disabled', !(items && items.length));
+                    });
+                }
+
+                function refreshButtons() {
+                    var ready = !!$college.val() && !!$exam.val();
+                    $('#btnExportMarksExcel, #btnExportMarksPdf').prop('disabled', !ready);
+                }
+
+                $faculty.on('change', function () {
+                    clear($year, '-- Select Academic Year --');
+                    clear($level, '-- Select Level --');
+                    clear($exam, '-- Select Exam --');
+                    if (!this.value) {
+                        clear($college, '-- Select College --');
+                        refreshButtons();
+                        return;
+                    }
+                    fill($college, '-- Select College --',
+                        config.baseUrl + '/GetCollegesForMarksExport?facultyId=' + encodeURIComponent(this.value)).always(refreshButtons);
+                });
+
+                // Every exam the college has students in, finished ones included; the
+                // year, level and exam lists are filled from it without further calls.
+                var exams = [];
+
+                function fillFrom($select, placeholder, items) {
+                    clear($select, placeholder);
+                    items.forEach(function (item) {
+                        $select.append($('<option>').val(item.id).text(item.name));
+                    });
+                    $select.prop('disabled', items.length === 0);
+                }
+
+                function distinct(list, idKey, nameKey) {
+                    var seen = {};
+                    return list.filter(function (e) {
+                        if (seen[e[idKey]]) return false;
+                        seen[e[idKey]] = true;
+                        return true;
+                    }).map(function (e) { return { id: e[idKey], name: e[nameKey] }; });
+                }
+
+                $college.on('change', function () {
+                    exams = [];
+                    clear($year, '-- Select Academic Year --');
+                    clear($level, '-- Select Level --');
+                    clear($exam, '-- Select Exam --');
+                    refreshButtons();
+                    if (!this.value) return;
+
+                    var collegeId = this.value;
+                    $.getJSON(tenant(config.baseUrl + '/GetExamsForMarksExport?collegeId=' + encodeURIComponent(collegeId)))
+                        .done(function (items) {
+                            if ($college.val() !== collegeId) return;
+                            exams = items || [];
+                            fillFrom($year, exams.length ? '-- Select Academic Year --' : '-- No exams for this college --',
+                                distinct(exams, 'academicYearId', 'academicYearName'));
+                        });
+                });
+
+                $year.on('change', function () {
+                    var yearId = Number(this.value);
+                    clear($exam, '-- Select Exam --');
+                    fillFrom($level, '-- Select Level --', !yearId ? [] : distinct(
+                        exams.filter(function (e) { return e.academicYearId === yearId; }), 'levelId', 'levelName'));
+                    refreshButtons();
+                });
+
+                $level.on('change', function () {
+                    var yearId = Number($year.val());
+                    var levelId = Number(this.value);
+                    fillFrom($exam, '-- Select Exam --', !levelId ? [] : exams.filter(function (e) {
+                        return e.academicYearId === yearId && e.levelId === levelId;
+                    }));
+                    refreshButtons();
+                });
+
+                $exam.on('change', refreshButtons);
+
+                function download(format) {
+                    if (!$college.val() || !$exam.val()) return;
+                    window.location = tenant(config.baseUrl + '/ExportExamMarks?examScheduleId='
+                        + encodeURIComponent($exam.val())
+                        + '&collegeId=' + encodeURIComponent($college.val())
+                        + '&format=' + format);
+                }
+
+                $('#btnExportMarksExcel').on('click', function () { download('excel'); });
+                $('#btnExportMarksPdf').on('click', function () { download('pdf'); });
+
+                refreshButtons();
             }
 
             init();

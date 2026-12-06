@@ -147,6 +147,74 @@ public class ResultImportsController(
         }
     }
 
+    /// <summary>Colleges for the exam marks export (a super admin's list comes from the forms).</summary>
+    [HttpGet]
+    [RequirePermission(Permissions.ResultsExport)]
+    public async Task<IActionResult> GetCollegesForMarksExport(int? facultyId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Json(await resultImportService.GetCollegesForMarksExportAsync(facultyId, cancellationToken));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
+    /// <summary>The exams of a college for the exam marks export, active or finished.</summary>
+    [HttpGet]
+    [RequirePermission(Permissions.ResultsExport)]
+    public async Task<IActionResult> GetExamsForMarksExport(int collegeId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Json(await resultImportService.GetExamsForMarksExportAsync(collegeId, cancellationToken));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
+    /// <summary>
+    /// Every student's marks for one exam at one college: Excel in the result
+    /// import layout, or PDF as a ledger. Marks not entered are blank cells.
+    /// </summary>
+    [HttpGet]
+    [RequirePermission(Permissions.ResultsExport)]
+    public async Task<IActionResult> ExportExamMarks(
+        int examScheduleId,
+        int collegeId,
+        string? format,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (string.Equals(format, "pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                var ledger = await resultImportService.GetExamMarksLedgerForPdfAsync(
+                    examScheduleId, collegeId, cancellationToken);
+                var pdf = ExamMarksLedgerPdfExporter.Build(ledger);
+                return File(pdf, ExamMarksLedgerPdfExporter.ContentType,
+                    $"{MarksPreviewExporter.SanitizeFileName(ledger.FileBaseName)}.pdf");
+            }
+
+            var excel = await resultImportService.ExportExamMarksExcelAsync(
+                examScheduleId, collegeId, cancellationToken);
+            return File(excel.Content, XlsxContentType,
+                $"{MarksPreviewExporter.SanitizeFileName(excel.FileBaseName)}.xlsx");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+    }
+
     [HttpPost]
     [RequirePermission(Permissions.ResultsImport)]
     [ValidateAntiForgeryToken]

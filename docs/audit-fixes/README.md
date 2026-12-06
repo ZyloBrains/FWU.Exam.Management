@@ -57,13 +57,14 @@ These come from interface problems reported on 3 December 2026, and use ids star
 
 ## Result import fixes
 
-These come from the first upload of the old Agriculture results through the Result Import page on 4 December 2026, and use ids starting with I. I1 is on the branch `feat/result-import-students`, after the commits that add the Result Import page and link imported results to students. I2 and I3 were asked for on 6 December 2026 and are on the same branch.
+These come from the first upload of the old Agriculture results through the Result Import page on 4 December 2026, and use ids starting with I. I1 is on the branch `feat/result-import-students`, after the commits that add the Result Import page and link imported results to students. I2, I3 and I4 were asked for on 6 December 2026 and are on the same branch.
 
 | # | Item | Document |
 | --- | --- | --- |
 | 1 | I1 | [A result that is already stored counts as already imported, not as an error](I1-already-imported-results.md) |
 | 2 | I2 | [Only the exam offices can import results, each for its own faculties](I2-result-import-for-exam-offices-only.md) |
 | 3 | I3 | [A student linked by an earlier upload is still found by the roll for another exam](I3-roll-fallback-for-linked-students.md) |
+| 4 | I4 | [Export an exam's marks in the import layout, as Excel or a PDF ledger](I4-exam-marks-export.md) |
 
 ## Result publishing
 
