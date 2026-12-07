@@ -50,6 +50,10 @@ public static class ActivityTypes
     public const string MarksSubmitted = "marks.submitted";
     public const string MarksImported = "marks.imported";
     public const string ResultSubmitted = "result.submitted";
+    public const string ResultImported = "result.imported";
+    public const string ResultImportValidated = "result.import_validated";
+    public const string ResultImportCompleted = "result.import_completed";
+    public const string ResultImportFailed = "result.import_failed";
     public const string ResultExported = "result.exported";
     public const string RetotalRequested = "retotal.requested";
     public const string RetotalUnderReview = "retotal.under_review";

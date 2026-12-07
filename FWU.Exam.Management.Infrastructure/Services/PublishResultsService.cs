@@ -27,8 +27,13 @@ public class PublishResultsService(
         var schedule = await context.ExamSchedules
             .AsNoTracking()
             .Include(s => s.Program)
+            .ThenInclude(p => p!.Faculty)
+            .Include(s => s.Program)
+            .ThenInclude(p => p!.Level)
             .Include(s => s.SemesterInstance)
             .ThenInclude(x => x!.AcademicYear)
+            .Include(s => s.SemesterInstance)
+            .ThenInclude(x => x!.Semester)
             .Include(s => s.ExamType)
             .Include(s => s.Level)
             .FirstOrDefaultAsync(s => s.Id == examScheduleId);
@@ -65,10 +70,30 @@ public class PublishResultsService(
         var subjectOfferingMap = subjectOfferings.ToDictionary(so => so.Id);
 
         // Pre-load lookup data once instead of issuing per-registration queries.
+        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
+        var studentRegistrationIds = registrations
+            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        var ownStudents = studentRegistrationIds.Count > 0
+            ? await context.StudentRegistrations
+                .AsNoTracking()
+                .Where(sr => studentRegistrationIds.Contains(sr.Id))
+                .Select(sr => new OwnStudent(
+                    sr.Id, sr.RegistrationNumber ?? "", sr.FirstName, sr.MiddleName, sr.LastName,
+                    sr.DateOfBirthBS, sr.GenderId))
+                .ToDictionaryAsync(x => x.Id)
+            : new Dictionary<int, OwnStudent>();
+
+        var regNumberByStudentRegistration = ownStudents.ToDictionary(x => x.Key, x => x.Value.RegistrationNumber);
+
         var genderIds = registrations
             .Select(r => r.SemesterEnrollment?.StudentAdmission?.GenderId)
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
+            .Concat(ownStudents.Values.Select(s => s.GenderId))
             .Distinct()
             .ToList();
 
@@ -95,21 +120,6 @@ public class PublishResultsService(
                 .ToDictionaryAsync(g => g.Key, g => g.First().RegistrationNumber ?? "")
             : new Dictionary<int, string>();
 
-        // The registrations the forms and their vouchers name; see GetRegistrationNumber.
-        var studentRegistrationIds = registrations
-            .SelectMany(r => new[] { r.StudentRegistrationId, r.ApplicationVoucher?.StudentRegistrationId })
-            .OfType<int>()
-            .Distinct()
-            .ToList();
-
-        var regNumberByStudentRegistration = studentRegistrationIds.Count > 0
-            ? await context.StudentRegistrations
-                .AsNoTracking()
-                .Where(sr => studentRegistrationIds.Contains(sr.Id))
-                .Select(sr => new { sr.Id, sr.RegistrationNumber })
-                .ToDictionaryAsync(x => x.Id, x => x.RegistrationNumber ?? "")
-            : new Dictionary<int, string>();
-
         var fallbackUserIds = registrations
             .Where(r => r.SemesterEnrollment?.StudentAdmission == null)
             .Select(r => r.SemesterEnrollment?.StudentAdmission?.AppUserId)
@@ -132,6 +142,22 @@ public class PublishResultsService(
             var studentName = GetStudentName(reg, userFullNameMap);
             var dob = GetStudentDobAsync(reg);
             var sex = GetStudentSex(reg, genderMap);
+
+            // A form with no semester enrolment, such as one created for a past exam
+            // by the result import, still names its student: take what is missing
+            // from that registration. Nothing found above is replaced.
+            var ownStudentId = reg.StudentRegistrationId ?? reg.ApplicationVoucher?.StudentRegistrationId;
+            if (ownStudentId.HasValue && ownStudents.TryGetValue(ownStudentId.Value, out var ownStudent))
+            {
+                if (string.IsNullOrWhiteSpace(studentName))
+                    studentName = ownStudent.FirstName.GetFullName(ownStudent.MiddleName, ownStudent.LastName);
+
+                if (string.IsNullOrWhiteSpace(dob) && !string.IsNullOrWhiteSpace(ownStudent.DateOfBirthBs))
+                    dob = ownStudent.DateOfBirthBs;
+
+                if (string.IsNullOrWhiteSpace(sex) && genderMap.TryGetValue(ownStudent.GenderId, out var ownSex))
+                    sex = ownSex;
+            }
 
             var subjectDtos = new List<PublishResultsSubjectDto>();
             decimal totalWeightedPoints = 0;
@@ -181,8 +207,16 @@ public class PublishResultsService(
                     if (!overall.IsPass) hasFail = true;
                 }
 
+                // The grade stored with the result is the one the student's marksheet shows.
+                var storedLetter = result.GradeLetter?.Trim().ToUpperInvariant();
+                var storedDefinition = string.IsNullOrEmpty(storedLetter)
+                    ? null
+                    : gradingScheme?.GradeDefinitions?
+                        .FirstOrDefault(gd => string.Equals(gd.GradeLetter?.Trim(), storedLetter, StringComparison.OrdinalIgnoreCase));
+
                 subjectDtos.Add(new PublishResultsSubjectDto
                 {
+                    ExamSubjectResultId = result.Id,
                     SubjectOfferingId = offering.Id,
                     SubjectCode = offering.SubjectCatalog?.SubjectCode,
                     SubjectName = offering.SubjectCatalog?.SubjectName,
@@ -192,7 +226,10 @@ public class PublishResultsService(
                     PracticalMarks = practical,
                     TotalMarks = totalMarks,
                     GradeLetter = overall.GradeLetter,
-                    GradePoint = gradePoint
+                    GradePoint = gradePoint,
+                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null : storedLetter,
+                    StoredGradePoint = storedDefinition?.GradePoint,
+                    StoredGradeIsPass = storedDefinition?.IsPass
                 });
             }
 
@@ -214,6 +251,8 @@ public class PublishResultsService(
 
         students = students.OrderBy(s => s.SymbolNumber).ThenBy(s => s.StudentName).ToList();
 
+        await MarkPublishedAsync(examScheduleId, students);
+
         return new PublishResultsPreviewDto
         {
             ExamScheduleId = examScheduleId,
@@ -221,6 +260,9 @@ public class PublishResultsService(
             CollegeId = collegeId,
             CollegeName = college?.Name,
             ProgramName = schedule.Program?.ProgramName,
+            FacultyName = schedule.Program?.Faculty?.Name,
+            LevelName = schedule.Level?.LevelName ?? schedule.Program?.Level?.LevelName,
+            ExamTypeName = schedule.ExamType?.Name,
             SemesterName = schedule.SemesterInstance?.Semester?.Name,
             AcademicYearName = schedule.SemesterInstance?.AcademicYear?.AcademicYearName,
             Students = students,
@@ -338,6 +380,47 @@ public class PublishResultsService(
         };
     }
 
+    /// <summary>
+    /// Marks the students whose result for this exam is published, and copies its GPA and
+    /// result. A student's marksheet finds the published result by the exam and the
+    /// student's registration number, so the same match is used here.
+    /// </summary>
+    private async Task MarkPublishedAsync(int examScheduleId, List<PublishResultsStudentDto> students)
+    {
+        var numbers = students
+            .Select(s => s.RegistrationNumber)
+            .Where(number => !string.IsNullOrEmpty(number))
+            .Select(number => number!)
+            .Distinct()
+            .ToList();
+
+        if (numbers.Count == 0) return;
+
+        var published = await context.ResultRecords
+            .AsNoTracking()
+            .Where(r => r.ExamScheduleId == examScheduleId
+                     && r.RegistrationNumber != null
+                     && numbers.Contains(r.RegistrationNumber))
+            .OrderBy(r => r.Id)
+            .Select(r => new { r.RegistrationNumber, r.Gpa, r.Result })
+            .ToListAsync();
+
+        var byNumber = published
+            .GroupBy(r => r.RegistrationNumber!)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        foreach (var student in students)
+        {
+            if (string.IsNullOrEmpty(student.RegistrationNumber)
+                || !byNumber.TryGetValue(student.RegistrationNumber, out var record))
+                continue;
+
+            student.IsPublished = true;
+            student.PublishedGpa = record.Gpa;
+            student.PublishedResult = record.Result;
+        }
+    }
+
     private async Task<List<Domain.Entities.Exams.ExamRegistration>> LoadRegistrationsWithResults(int examScheduleId, int collegeId)
     {
         return await context.ExamRegistrations
@@ -356,6 +439,16 @@ public class PublishResultsService(
             .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .ToListAsync();
     }
+
+    /// <summary>The student an exam form names, as far as a published result needs it.</summary>
+    private sealed record OwnStudent(
+        int Id,
+        string RegistrationNumber,
+        string FirstName,
+        string? MiddleName,
+        string LastName,
+        string? DateOfBirthBs,
+        int GenderId);
 
     private static string GetStudentName(Domain.Entities.Exams.ExamRegistration reg, IReadOnlyDictionary<string, string> userFullNameMap)
     {

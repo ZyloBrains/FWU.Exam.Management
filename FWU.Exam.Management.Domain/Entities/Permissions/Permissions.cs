@@ -52,6 +52,7 @@ public static class Permissions
     public const string GroupExamRegistration = "examregistration";
     public const string GroupExamSubjectResults = "examsubjectresults";
     public const string GroupResultRecords = "resultrecords";
+    public const string GroupResults = "results";
     public const string GroupExamCenters = "examcenters";
     public const string GroupAdmitCards = "admitcards";
     public const string GroupRetotaling = "retotaling";
@@ -347,6 +348,10 @@ public static class Permissions
     // Result Records
     public const string ResultRecordsView = "resultrecords.view";
     public const string ResultRecordsManage = "resultrecords.manage";
+
+    // Result Import / Export
+    public const string ResultsImport = "results.import";
+    public const string ResultsExport = "results.export";
 
     // Exam Centers
     public const string ExamCentersView = "examcenters.view";
@@ -645,6 +650,9 @@ public static class Permissions
         (ResultRecordsView, "View Result Records", GroupResultRecords, "View published result records"),
         (ResultRecordsManage, "Manage Result Records", GroupResultRecords, "Publish and manage result records"),
 
+        (ResultsImport, "Import Results", GroupResults, "Validate and import subject results from Excel"),
+        (ResultsExport, "Export Results", GroupResults, "Export subject results to Excel"),
+
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
         (ExamCentersEdit, "Edit Exam Centers", GroupExamCenters, "Edit existing exam centers"),
@@ -738,6 +746,7 @@ public static class Permissions
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify, ExamRegistrationApprove,
             ExamSubjectResultsView, ExamSubjectResultsCreate, ExamSubjectResultsEdit,
             ResultRecordsView, ResultRecordsManage,
+            ResultsImport, ResultsExport,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,
@@ -798,6 +807,8 @@ public static class Permissions
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify,
             ExamSubjectResultsView,
             ResultRecordsView, ResultRecordsManage,
+            // ResultsImport and ResultsExport are deliberately absent: importing results
+            // is for the exam offices (super admin, faculty admin), not for colleges.
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             PracticalMarksView, PracticalMarksSubmit,
