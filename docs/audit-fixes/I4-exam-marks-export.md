@@ -66,7 +66,7 @@ Live check on a throwaway copy of the local development database (restored from 
 ## Deploying it
 
 - No database change, no new package (ClosedXML and QuestPDF are already used), no new setting.
-- The permission is `results.export`, which I2 gives only to SuperAdmin and FacultyAdmin. A production grant script for the import page is still open (see I2).
+- The permission is `results.export`, which I2 gives only to SuperAdmin and FacultyAdmin. The production grant script is `Migrations/Prod_GrantResultImportAndPublishPermissions.sql` (I5).
 - What users will notice: the new section on Result Import / Export. In Download Template and the existing export, a subject without marks now has an empty `T` instead of 0.
 
 ## Left open

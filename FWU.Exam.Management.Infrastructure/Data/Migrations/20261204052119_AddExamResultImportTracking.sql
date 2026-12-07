@@ -1,4 +1,13 @@
-﻿BEGIN TRANSACTION;
+﻿-- Result Import tables: ExamResultImportBatches and ExamResultImportRows (one row per upload,
+-- one row per imported line), with their indexes. Creates two empty tables; changes no existing data.
+-- Run before the result-import code is deployed. Safe to run twice: every step is skipped once
+-- __EFMigrationsHistory holds this migration.
+-- XACT_ABORT rolls the whole script back if any step fails, so a failed run leaves nothing behind.
+SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
+GO
+
+BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261204052119_AddExamResultImportTracking'

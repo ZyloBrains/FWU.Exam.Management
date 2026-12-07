@@ -50,7 +50,7 @@ Standard offices need no extra rule. The office filter in `AppDbContext` already
 ## Deploying it
 
 - No database migration and no settings.
-- **Production: no change to stored data.** The permission seeder runs only in Development, so role grants in production stay as they are. When the Result Import page is deployed, grant `results.import` and `results.export` to `SuperAdmin` and `FacultyAdmin` only. If `CollegeAdmin` holds them in production, remove them in Role Permission Manager. Until then the service refuses college admins anyway, but the menu entry shows and leads to a 403 page.
+- **Production: no change to stored data.** The permission seeder runs only in Development, so role grants in production stay as they are. When the Result Import page is deployed, grant `results.import` and `results.export` to `SuperAdmin` and `FacultyAdmin` only: `Migrations/Prod_GrantResultImportAndPublishPermissions.sql` does that (I5). If `CollegeAdmin` holds them in production, remove them in Role Permission Manager. Until then the service refuses college admins anyway, but the menu entry shows and leads to a 403 page.
 - Read-only check of which roles hold the permissions. It is one statement and returns one table. It took under a second on local FUExamsDb:
 
   ```sql
