@@ -65,7 +65,8 @@ public class ExamResultImportMarksExportTests
         Assert.Equal("R101", Cell(ws, 2, "Exam Roll No").GetString());
         Assert.Equal("REG1", Cell(ws, 2, "Registration No").GetString());
         Assert.Equal("Test Student", Cell(ws, 2, "Student Name").GetString());
-        Assert.Equal($"SCH{ScheduleId}", Cell(ws, 2, "Code").GetString());
+        Assert.Equal(ExamResultImportTests.TestCollegeCode, Cell(ws, 2, "Code").GetString());
+        Assert.Equal(ExamResultImportTests.TestGender, Cell(ws, 2, "Gender").GetString());
         Assert.Equal("Partial", Cell(ws, 2, "Type").GetString());
         Assert.Equal("SUB1", Cell(ws, 2, "SUB1").GetString());
         Assert.Equal(45d, Cell(ws, 2, "TH1").GetDouble());
@@ -82,6 +83,8 @@ public class ExamResultImportMarksExportTests
 
         // Student 2: SUB1 registered but not marked; no SUB2 at all.
         Assert.Equal("R102", Cell(ws, 3, "Exam Roll No").GetString());
+        Assert.Equal(ExamResultImportTests.TestCollegeCode, Cell(ws, 3, "Code").GetString());
+        Assert.Equal(ExamResultImportTests.TestGender, Cell(ws, 3, "Gender").GetString());
         Assert.Equal("SUB1", Cell(ws, 3, "SUB1").GetString());
         Assert.True(Cell(ws, 3, "TH1").IsEmpty());
         Assert.True(Cell(ws, 3, "T1").IsEmpty());
