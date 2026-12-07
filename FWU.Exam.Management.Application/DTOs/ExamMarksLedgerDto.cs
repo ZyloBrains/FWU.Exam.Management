@@ -101,6 +101,9 @@ public class ExamMarksLedgerStudentDto
     public string? ExamRollNo { get; set; }
     public decimal? Sgpa { get; set; }
 
+    /// <summary>The student's gender (Male, Female, ...); null when the form names no student.</summary>
+    public string? Gender { get; set; }
+
     /// <summary>
     /// Fail when a subject's stored result is Fail, Pass when every subject's is
     /// Pass, otherwise blank (for example while marks are still missing).

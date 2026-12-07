@@ -655,6 +655,9 @@ public partial class ExamResultImportService(
         var admissionMap = BuildAdmissionMap(registrations);
         var rollMap = BuildRollMap(registrations);
         var studentMap = BuildStudentMap(registrations);
+        var collegeCodes = result.Rows.Any(r => r.CollegeCode != null)
+            ? await LoadCollegeCodesAsync(registrations.Select(er => er.CollegeId), cancellationToken)
+            : [];
 
         var offeringCache = new Dictionary<int, List<SubjectOffering>>();
         var schemeCache = new Dictionary<(int ProgramId, int? AcademicYearId), GradingScheme?>();
@@ -679,13 +682,17 @@ public partial class ExamResultImportService(
             var candidates = CollectCandidatesForRowExam(row, admissionMap, rollMap, studentMap);
             candidates = PreferRollMatches(candidates, row.ExamRollNo);
 
-            if (row.PreferredScheduleId > 0)
+            // The Code column is the college code. It picks the form at that
+            // college when the roll matches forms at several; a code that
+            // matches none of them is ignored rather than failing the row.
+            if (row.CollegeCode != null)
             {
-                var preferred = candidates
-                    .Where(registration => registration.ExamScheduleId == row.PreferredScheduleId)
+                var atCollege = candidates
+                    .Where(registration => collegeCodes.TryGetValue(registration.CollegeId, out var collegeCode)
+                                        && string.Equals(collegeCode, row.CollegeCode, StringComparison.OrdinalIgnoreCase))
                     .ToList();
-                if (preferred.Count > 0)
-                    candidates = preferred;
+                if (atCollege.Count > 0)
+                    candidates = atCollege;
             }
 
             // Find the student's exam form for the exam the row names. When there
@@ -889,9 +896,6 @@ public partial class ExamResultImportService(
 
         var levelId = schedule.LevelId ?? schedule.Program?.LevelId;
         if (row.LevelId.HasValue && levelId.HasValue && levelId.Value != row.LevelId.Value)
-            return false;
-
-        if (row.PreferredScheduleId > 0 && schedule.Id != row.PreferredScheduleId)
             return false;
 
         return true;
@@ -2173,6 +2177,9 @@ public partial class ExamResultImportService(
             .GroupBy(esr => esr.ExamRegistrationId)
             .ToDictionary(g => g.Key, g => g.First());
 
+        var collegeCodes = await LoadCollegeCodesAsync(registrations.Select(er => er.CollegeId), cancellationToken);
+        var genderNames = await LoadGenderNamesAsync(cancellationToken);
+
         var scheme = gradeCalculationService.ResolveSchemeForProgram(
             schedule.ProgramId, schedule.SemesterInstance?.AcademicYearId);
 
@@ -2229,6 +2236,9 @@ public partial class ExamResultImportService(
                 ExamRollNo = registration.ExamRollNumber ?? registration.SymbolNumber,
                 ExamRollNoCoding = registration.ExamRollNumberCoding,
                 CollegeId = registration.CollegeId,
+                CollegeCode = collegeCodes.GetValueOrDefault(registration.CollegeId),
+                Gender = GenderNameOf(studentRegistration?.GenderId, genderNames)
+                         ?? GenderNameOf(admission?.GenderId, genderNames),
                 ProgramId = schedule.ProgramId,
                 LevelId = schedule.LevelId ?? schedule.Program?.LevelId,
                 ExamRegistrationId = registration.Id,
@@ -2240,6 +2250,38 @@ public partial class ExamResultImportService(
 
         return rows;
     }
+
+    /// <summary>
+    /// College codes by college id, for the wide layout's <c>Code</c> column.
+    /// Read past the college filter: the caller has already scoped the forms
+    /// these colleges come from, and a college the faculty is not linked to
+    /// still has a code.
+    /// </summary>
+    private async Task<Dictionary<int, string>> LoadCollegeCodesAsync(
+        IEnumerable<int> collegeIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = collegeIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await context.Colleges
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(c => ids.Contains(c.Id) && c.Code != "")
+            .ToDictionaryAsync(c => c.Id, c => c.Code.Trim(), cancellationToken);
+    }
+
+    /// <summary>Gender names by id (a handful of rows), for the wide layout's <c>Gender</c> column.</summary>
+    private Task<Dictionary<int, string>> LoadGenderNamesAsync(CancellationToken cancellationToken) =>
+        context.Genders
+            .AsNoTracking()
+            .ToDictionaryAsync(g => g.Id, g => g.GenderName, cancellationToken);
+
+    private static string? GenderNameOf(int? genderId, IReadOnlyDictionary<int, string> genderNames) =>
+        genderId is > 0 && genderNames.TryGetValue(genderId.Value, out var name)
+            ? NullIfBlank(name)
+            : null;
 
     // ---------------------------------------------------------------------
     // Workbook parsing
@@ -2259,13 +2301,6 @@ public partial class ExamResultImportService(
             "specialchance" => 5,
             _ => 0
         };
-    }
-
-    private static int ParseScheduleCode(string code)
-    {
-        if (string.IsNullOrWhiteSpace(code)) return 0;
-        var digits = new string(code.Where(char.IsDigit).ToArray());
-        return int.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0;
     }
 
     private static async Task ParseWorkbookAsync(
@@ -2513,7 +2548,7 @@ public partial class ExamResultImportService(
                 Part = part,
                 ExamTypeId = ParseExamType(type),
                 IsWide = true,
-                PreferredScheduleId = ParseScheduleCode(code),
+                CollegeCode = NullIfBlank(code),
                 CreditHour = 0,
                 SubjectName = string.Empty,
                 CollegeId = collegeId,
@@ -2886,28 +2921,33 @@ public partial class ExamResultImportService(
                     .ToList();
 
                 return new WideStudent(
-                    first.ExamScheduleId,
+                    first.CollegeCode,
                     first.RegistrationNo,
                     first.FullName,
                     first.ExamTypeId,
                     first.ExamRollNo,
                     first.Sgpa,
                     first.ResultStatus,
+                    first.Gender,
                     subjects);
             });
 
         return WriteWideStudents(worksheet, students);
     }
 
-    /// <summary>One student row of the wide layout, its subjects already in block order.</summary>
+    /// <summary>
+    /// One student row of the wide layout, its subjects already in block order.
+    /// <paramref name="CollegeCode"/> fills the <c>Code</c> column.
+    /// </summary>
     private sealed record WideStudent(
-        int ExamScheduleId,
+        string? CollegeCode,
         string RegistrationNo,
         string FullName,
         int? ExamTypeId,
         string? ExamRollNo,
         decimal? Sgpa,
         string? Remark,
+        string? Gender,
         IReadOnlyList<WideSubject> Subjects);
 
     /// <summary>One <c>SUBn</c> block. A null mark has not been entered and stays a blank cell.</summary>
@@ -2962,9 +3002,7 @@ public partial class ExamResultImportService(
                 sequence++;
 
                 SetNumber(excelRow, "SN", sequence);
-                SetText(excelRow, "Code", student.ExamScheduleId > 0
-                    ? $"SCH{student.ExamScheduleId.ToString(CultureInfo.InvariantCulture)}"
-                    : "");
+                SetText(excelRow, "Code", student.CollegeCode);
                 SetText(excelRow, "Registration No", student.RegistrationNo);
                 SetText(excelRow, "Student Name", student.FullName);
                 SetText(excelRow, "Type", ExamTypeName(student.ExamTypeId));
@@ -2994,8 +3032,7 @@ public partial class ExamResultImportService(
                     SetNumber(excelRow, $"T{blockNumber}", blockHasMarks ? blockTotal : null);
                     SetText(excelRow, $"G{blockNumber}", subject.Grade);
 
-                    // EM/Diff/ID and the identity columns stay blank: the importer
-                    // rejects values it cannot map, and these are resolved from the DB.
+                    // EM/Diff/ID stay blank: the importer rejects values it cannot map.
                 }
 
                 if (hasMarks)
@@ -3003,6 +3040,7 @@ public partial class ExamResultImportService(
 
                 SetNumber(excelRow, "SGPA", student.Sgpa.HasValue ? (double)student.Sgpa.Value : null);
                 SetText(excelRow, "Remark", student.Remark);
+                SetText(excelRow, "Gender", student.Gender);
             }
         }
 
