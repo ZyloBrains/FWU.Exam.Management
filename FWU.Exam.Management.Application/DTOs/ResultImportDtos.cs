@@ -252,11 +252,15 @@ public class ResultImportRowDto
     public bool MergedDuplicateBlocks { get; set; }
 
     /// <summary>
-    /// For wide rows, the exam schedule id parsed from the <c>Code</c> column
-    /// (e.g. "SCH104" -> 104). Used to disambiguate students who sit the same
-    /// roll on more than one schedule.
+    /// The college code of the wide layout's <c>Code</c> column (for example
+    /// "SCH016"). On import it picks the student's form at that college when
+    /// the same roll matches forms at more than one; a code that matches none
+    /// is ignored. On export it is the code of the form's college.
     /// </summary>
-    public int PreferredScheduleId { get; set; }
+    public string? CollegeCode { get; set; }
+
+    /// <summary>The student's gender, for the wide layout's <c>Gender</c> column. Export only.</summary>
+    public string? Gender { get; set; }
 }
 
 public class ResultImportValidationResultDto

@@ -139,7 +139,10 @@ public partial class ExamResultImportService
             .FirstOrDefaultAsync(es => es.Id == examScheduleId, cancellationToken)
             ?? throw new KeyNotFoundException("Exam schedule not found.");
 
+        // Read past the college filter: access to this college was checked above,
+        // and its code fills the Code column even where the faculty link is missing.
         var college = await context.Colleges
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.Id == effectiveCollege)
             .Select(c => new { c.Name, c.Code })
@@ -181,11 +184,14 @@ public partial class ExamResultImportService
             .GroupBy(esr => esr.ExamRegistrationId)
             .ToDictionary(group => group.Key, group => group.ToList());
 
+        var genderNames = await LoadGenderNamesAsync(cancellationToken);
+
         var students = registrations
             .Select(registration => BuildLedgerStudent(
                 registration,
                 resultsByRegistration.GetValueOrDefault(registration.Id) ?? [],
-                subjectOrder))
+                subjectOrder,
+                genderNames))
             .OrderBy(student => string.IsNullOrEmpty(student.ExamRollNo))
             .ThenBy(student => student.ExamRollNo?.Length ?? 0)
             .ThenBy(student => student.ExamRollNo, StringComparer.OrdinalIgnoreCase)
@@ -253,7 +259,8 @@ public partial class ExamResultImportService
     private static ExamMarksLedgerStudentDto BuildLedgerStudent(
         ExamRegistration registration,
         List<ExamSubjectResult> results,
-        IReadOnlyDictionary<string, int> subjectOrder)
+        IReadOnlyDictionary<string, int> subjectOrder,
+        IReadOnlyDictionary<int, string> genderNames)
     {
         var admission = registration.SemesterEnrollment?.StudentAdmission;
         var ownStudent = registration.StudentRegistration ?? registration.ApplicationVoucher?.StudentRegistration;
@@ -269,6 +276,13 @@ public partial class ExamResultImportService
             ? admission.FirstName.GetFullName(admission.MiddleName, admission.LastName)
             : NullIfBlank(registration.ApplicationVoucher?.StudentName)
               ?? (ownStudent != null ? ownStudent.FirstName.GetFullName(ownStudent.MiddleName, ownStudent.LastName) : "");
+
+        // The gender of the same student the registration number is taken from,
+        // then the admission's own when the student record has none.
+        var gender = GenderNameOf(registration.StudentRegistration?.GenderId, genderNames)
+                     ?? GenderNameOf(registration.ApplicationVoucher?.StudentRegistration?.GenderId, genderNames)
+                     ?? GenderNameOf(admission?.StudentRegistration?.GenderId, genderNames)
+                     ?? GenderNameOf(admission?.GenderId, genderNames);
 
         // One entry per subject code: marks stored on two rows of one subject
         // (for example theory and practical apart) are put together.
@@ -295,6 +309,7 @@ public partial class ExamResultImportService
             FullName = fullName,
             ExamRollNo = NullIfBlank(registration.ExamRollNumber) ?? NullIfBlank(registration.SymbolNumber),
             Sgpa = ParseDecimal(registration.Sgpa),
+            Gender = gender,
             Remark = LedgerRemark(subjects),
             Subjects = subjects
         };
@@ -329,13 +344,14 @@ public partial class ExamResultImportService
 
         WriteWideHeaderRow(ws);
         var lastRow = WriteWideStudents(ws, ledger.Students.Select(student => new WideStudent(
-            ledger.ExamScheduleId,
+            ledger.CollegeCode,
             student.RegistrationNo,
             student.FullName,
             ledger.ExamTypeId,
             student.ExamRollNo,
             student.Sgpa,
             student.Remark,
+            student.Gender,
             student.Subjects
                 .Select(marks => new WideSubject(
                     marks.SubjectCode, marks.Practical, marks.Internal, marks.Theory, marks.Grade))

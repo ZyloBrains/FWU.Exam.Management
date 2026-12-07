@@ -24,6 +24,12 @@ public class ExamResultImportTests
     private const int ScheduleId = ResultImportSeed.ScheduleId;
     private const int OfferingId = MarksEntryTestSeed.CurrentOfferingId;
 
+    /// <summary>The seeded college's code (<see cref="TestData.SeedBase"/>): the wide layout's Code column.</summary>
+    internal const string TestCollegeCode = "CLG";
+
+    /// <summary>The seeded students' gender (<see cref="TestData.SeedBase"/>).</summary>
+    internal const string TestGender = "Other";
+
     [Fact]
     public void WideHeaderContract_MatchesTheAgreedColumnListExactly()
     {
@@ -671,7 +677,8 @@ public class ExamResultImportTests
         AssertWideHeaders(ws);
 
         Assert.Equal(3, ws.LastRowUsed()!.RowNumber());
-        Assert.Equal($"SCH{ScheduleId}", ws.Cell(2, ColumnOf(ws, "Code")).GetString());
+        Assert.Equal(TestCollegeCode, ws.Cell(2, ColumnOf(ws, "Code")).GetString());
+        Assert.Equal(TestGender, ws.Cell(2, ColumnOf(ws, "Gender")).GetString());
         Assert.Equal(1d, ws.Cell(2, ColumnOf(ws, "SN")).GetDouble());
         Assert.Equal("REG1", ws.Cell(2, ColumnOf(ws, "Registration No")).GetString());
         Assert.Equal("REG2", ws.Cell(3, ColumnOf(ws, "Registration No")).GetString());
@@ -697,7 +704,8 @@ public class ExamResultImportTests
         AssertWideHeaders(ws);
         Assert.Equal(2, ws.LastRowUsed()!.RowNumber());
 
-        Assert.Equal($"SCH{ScheduleId}", ws.Cell(2, ColumnOf(ws, "Code")).GetString());
+        Assert.Equal(TestCollegeCode, ws.Cell(2, ColumnOf(ws, "Code")).GetString());
+        Assert.Equal(TestGender, ws.Cell(2, ColumnOf(ws, "Gender")).GetString());
         Assert.Equal("REG1", ws.Cell(2, ColumnOf(ws, "Registration No")).GetString());
         Assert.Equal("SUB1", ws.Cell(2, ColumnOf(ws, "SUB1")).GetString());
         Assert.Equal(XLDataType.Number, ws.Cell(2, ColumnOf(ws, "TH1")).DataType);
@@ -731,6 +739,41 @@ public class ExamResultImportTests
     }
 
     [Fact]
+    public async Task Validate_WideCodeIsACollegeCode_NotAnExamScheduleId()
+    {
+        // The university's sheets carry the college code in Code (for example
+        // SCH016). Its digits are not an exam id: the student sits exam 21, and
+        // a code naming no college the student has a form at is ignored.
+        using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateService(db, cache, new TestAuditLogWriter());
+
+        var wideRow = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["SN"] = "1",
+            ["Code"] = "SCH016",
+            ["Registration No"] = "REG1",
+            ["Student Name"] = "Test Student",
+            ["Type"] = "Partial",
+            ["Exam Roll No"] = "R101",
+            ["SUB1"] = "SUB1",
+            ["TH1"] = "42",
+            ["T1"] = "42",
+            ["G1"] = "S",
+            ["Gender"] = "Male"
+        };
+
+        using var workbook = BuildWorkbook([wideRow], ResultImportWideHeaders.Required);
+        var validation = await ValidateAsync(service, workbook, scheduleId: null, offeringId: null);
+
+        Assert.True(validation.Success, string.Join("; ", validation.Errors.Select(e => e.Message)));
+        var row = Assert.Single(validation.Rows);
+        Assert.Equal("SCH016", row.CollegeCode);
+        Assert.Equal(ScheduleId, row.ExamScheduleId);
+        Assert.Equal(OfferingId, row.SubjectOfferingId);
+    }
+
+    [Fact]
     public async Task ValidateAndCommit_WideDuplicateSubjectBlocks_MergesComponentsIntoOneResult()
     {
         using var db = CreateDb(ctx =>
@@ -754,7 +797,7 @@ public class ExamResultImportTests
         var wideRow = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["SN"] = "1",
-            ["Code"] = $"SCH{ScheduleId}",
+            ["Code"] = TestCollegeCode,
             ["Registration No"] = "REG1",
             ["Student Name"] = "Test Student",
             ["Type"] = "Partial",
