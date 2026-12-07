@@ -340,6 +340,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<ICollegeAdminMarksService, CollegeAdminMarksService>();
         builder.Services.AddScoped<ITheoryMarksService, TheoryMarksService>();
         builder.Services.AddScoped<IPracticalMarksService, PracticalMarksService>();
+        builder.Services.AddScoped<IExamResultImportService, ExamResultImportService>();
         builder.Services.AddScoped<ICollegeAdminSubjectAssignmentService, CollegeAdminSubjectAssignmentService>();
         builder.Services.AddScoped<IGradeCalculationService, GradeCalculationService>();
         builder.Services.AddScoped<IPublishResultsService, PublishResultsService>();

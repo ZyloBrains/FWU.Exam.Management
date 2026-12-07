@@ -60,6 +60,33 @@ public class PublishResultsController(
         return View(preview ?? new Application.DTOs.PublishResultsPreviewDto { ExamScheduleId = examScheduleId });
     }
 
+    /// <summary>
+    /// The marksheets of an exam and college, one page per student, to check and print
+    /// before the results are published. With <paramref name="examRegistrationId"/> only
+    /// that student's marksheet is shown.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Marksheets(int examScheduleId, int collegeId, int? examRegistrationId)
+    {
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId))
+            return Forbid();
+
+        var preview = await publishResultsService.GetPreviewAsync(examScheduleId, collegeId);
+        if (preview == null) return NotFound();
+
+        if (examRegistrationId.HasValue)
+        {
+            preview.Students = preview.Students
+                .Where(s => s.ExamRegistrationId == examRegistrationId.Value)
+                .ToList();
+
+            if (preview.Students.Count == 0) return NotFound();
+        }
+
+        ViewBag.SingleStudent = examRegistrationId.HasValue;
+        return View(preview);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Publish(int examScheduleId, int collegeId)
