@@ -470,17 +470,25 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
     public async Task<ExamSlotSaveResultDto> SaveExamSlotsAsync(int examScheduleId, int batchId, int[] subjectOfferingId, int[] examCenterId, string[]? examDate, string[]? startTime, string[]? endTime, string[]? remarks)
     {
-        var schedule = await context.ExamSchedules.FindAsync(examScheduleId);
+        // The semester instance is read below and nothing loads it lazily, so include it.
+        // FindAsync left it null, and every save failed with a null reference.
+        var schedule = await context.ExamSchedules
+            .Include(e => e.SemesterInstance)
+            .FirstOrDefaultAsync(e => e.Id == examScheduleId);
         if (schedule == null)
             return new ExamSlotSaveResultDto { Errors = ["Exam schedule not found."] };
 
+        var semesterInstance = schedule.SemesterInstance;
+        if (semesterInstance == null)
+            return new ExamSlotSaveResultDto { Errors = ["This exam schedule has no semester, so its subjects cannot be scheduled."] };
+
         var validSemesterNumber = await context.Semesters
-            .Where(s => s.Id == schedule.SemesterInstance!.SemesterId)
+            .Where(s => s.Id == semesterInstance.SemesterId)
             .Select(s => (int?)s.Number)
             .FirstOrDefaultAsync();
 
         var validCurriculumVersionId = await CurriculumVersionResolver.ResolveAsync(
-            context, schedule.ProgramId, schedule.SemesterInstance!.AcademicYearId);
+            context, schedule.ProgramId, semesterInstance.AcademicYearId);
 
         var validOfferingBase = context.SubjectOfferings
             .Where(so => so.ProgramId == schedule.ProgramId

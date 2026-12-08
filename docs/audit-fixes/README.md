@@ -76,6 +76,14 @@ These change the step that publishes results, and use ids starting with P. P1 wa
 | --- | --- | --- |
 | 1 | P1 | [Marksheets to check and print before results are published](P1-marksheets-before-publishing.md) |
 
+## Exam schedule and exam form review
+
+These come from the review of exam schedules and exam form approval on 8 December 2026, and use ids starting with S. S1 is on the branch `fix/exam-slot-save-crash`.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | S1 | [Subject exam dates can be saved on an exam schedule](S1-exam-slot-save.md) |
+
 ## Deploying the branch
 
 **Before the deploy**

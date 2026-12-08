@@ -158,8 +158,10 @@ public class ExamSchedulesController(
         ViewBag.ExamSlots = details.ExamSlots;
         ViewBag.SubjectOfferings = details.SubjectOfferings;
         ViewBag.ExistingSlotsByOfferingId = details.ExistingSlotsByOfferingId;
-        ViewBag.ExamCenters = new SelectList(details.ExamCenters.Select(ec => new SelectListItem { Value = ec.Id.ToString(), Text = ec.Name }), "Value", "Text");
-        ViewBag.Batches = new SelectList(details.Batches.Select(b => new SelectListItem { Value = b.Id.ToString(), Text = b.Name }), "Value", "Text");
+        // Details.cshtml reads these two as List<SelectListItem>. A SelectList is not one,
+        // so the view got null and showed both dropdowns empty.
+        ViewBag.ExamCenters = details.ExamCenters.Select(ec => new SelectListItem { Value = ec.Id.ToString(), Text = ec.Name }).ToList();
+        ViewBag.Batches = details.Batches.Select(b => new SelectListItem { Value = b.Id.ToString(), Text = b.Name }).ToList();
 
         return View(details.Schedule);
     }
