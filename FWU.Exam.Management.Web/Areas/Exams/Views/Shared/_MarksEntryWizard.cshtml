@@ -191,8 +191,9 @@
             <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-gray-50 border-b border-gray-100">
                 <p class="text-xs font-medium text-gray-600">
                     <i class="fas fa-users text-gray-400 mr-1"></i><span id="wizardStudentCount">0 students</span>
+                    <span id="marksSaveStatus" class="ml-3 font-semibold" role="status" aria-live="polite"></span>
                 </p>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <button type="button" id="btnBack3"
                             class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
                         <i class="fas fa-arrow-left text-xs"></i> Back
@@ -200,6 +201,10 @@
                     <button type="button" id="btnPreview"
                             class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
                         <i class="fas fa-eye text-xs"></i> Preview
+                    </button>
+                    <button type="button" id="btnSaveDraft"
+                            class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
+                        <i class="fas fa-save text-xs"></i> Save Draft
                     </button>
                     <button type="button" id="btnSubmit"
                             class="inline-flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg transition-colors @accentPrimary">
@@ -304,7 +309,10 @@
             schedule: null,
             subjectId: null,
             subject: null,
-            studentsLoaded: false
+            studentsLoaded: false,
+            dirty: false,   // marks typed since the last load or save
+            editSeq: 0,     // bumped on every keystroke, to spot typing during a save
+            saving: false
         };
 
         function tenant(path) {
@@ -322,6 +330,7 @@
                 sel.append('<option value="' + o.id + '">' + esc(o.name) + '</option>');
             });
             sel.prop('disabled', !enabled);
+            sel.data('acceptedValue', '');
             sel.select2({ width: 'resolve' });
         }
 
@@ -340,8 +349,53 @@
             }
         }
 
+        var statusTone = {
+            dirty: 'text-amber-800',
+            saved: 'text-green-700',
+            error: 'text-red-700'
+        };
+
+        function setSaveStatus(kind, text) {
+            $('#marksSaveStatus')
+                .removeClass(statusTone.dirty + ' ' + statusTone.saved + ' ' + statusTone.error)
+                .addClass(kind ? statusTone[kind] : '')
+                .text(text || '');
+        }
+
+        function setDirty(dirty) {
+            if (dirty) state.editSeq++;
+            if (dirty && !state.dirty) setSaveStatus('dirty', 'Unsaved changes');
+            state.dirty = dirty;
+        }
+
+        function timeNow() {
+            return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Anything that empties the grid asks first when marks have been typed but not saved.
+        function confirmDiscard() {
+            if (!state.dirty) return true;
+            var subject = (state.subject && state.subject.name) ? ' for "' + state.subject.name + '"' : '';
+            return confirm('You have unsaved marks' + subject + '.\n\nOK discards them. Cancel keeps them so you can use Save Draft first.');
+        }
+
+        // Wraps a step-1 dropdown so a cancelled discard puts the previous choice back.
+        function onGuardedChange(selector, handler) {
+            $(selector).on('change', function () {
+                var $sel = $(this);
+                if (!confirmDiscard()) {
+                    $sel.val($sel.data('acceptedValue') || '').trigger('change.select2');
+                    return;
+                }
+                $sel.data('acceptedValue', $sel.val());
+                handler.call(this);
+            });
+        }
+
         function resetStudentsArea() {
             state.studentsLoaded = false;
+            state.dirty = false;
+            setSaveStatus(null, '');
             $('#wizardStudentsBody').empty();
             $('#wizardStudentCount').text('0 students');
             $('#subjName').text('-');
@@ -554,6 +608,7 @@
                 ? 'Internal Marks'
                 : config.mode === 'practical' ? 'Practical Marks' : 'Theory Marks');
             $('#wizardStudentCount').text(data.students.length + ' student(s)');
+            state.dirty = false;
 
             $.each(data.students, function (i, s) {
                 var tr = $('<tr class="hover:bg-gray-50"></tr>');
@@ -759,14 +814,36 @@
             });
         }
 
+        function rowHasMark(row) {
+            var v = config.mode === 'internal' ? row.TheoryInternal
+                : config.mode === 'practical' ? row.Practical
+                : row.Theory;
+            return v !== null && v !== undefined && !isNaN(v);
+        }
+
+        function setSaving(on) {
+            state.saving = on;
+            $('#btnSubmit, #btnSaveDraft, #btnPreviewSubmit')
+                .prop('disabled', on)
+                .toggleClass('opacity-60 cursor-not-allowed', on);
+        }
+
+        // submitAll = true  : save and flag the list as submitted (unchanged behaviour).
+        // submitAll = false : save what has been typed so far and flag nothing.
         function submitSave(submitAll) {
+            if (state.saving) return;
+
+            var rows = collectRows();
+            var enteredRows = rows.filter(rowHasMark);
+
             var payload = {
                 CollegeId: parseInt(getCollegeId(), 10),
                 ExamScheduleId: parseInt(state.scheduleId, 10),
                 SubjectOfferingId: parseInt(state.subjectId, 10),
                 SubmitAll: submitAll,
                 __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(),
-                Students: collectRows()
+                // A draft sends only the rows that have a mark, so it never touches students left blank.
+                Students: submitAll ? rows : enteredRows
             };
 
             if (!payload.CollegeId || !payload.ExamScheduleId || !payload.SubjectOfferingId) {
@@ -779,19 +856,56 @@
                 return;
             }
 
-            if (submitAll && !confirm('This will submit the entered marks for all students at once. Continue?')) {
+            if (!submitAll && enteredRows.length === 0) {
+                appToast.warning('No marks have been entered yet, so there is nothing to save.');
                 return;
             }
 
+            if (submitAll) {
+                var blank = rows.length - enteredRows.length;
+                var subject = (state.subject && state.subject.name) ? ' for "' + state.subject.name + '"' : '';
+                var message = 'Submit ' + marksHeaderLabel().toLowerCase() + subject + '?\n\n'
+                    + enteredRows.length + ' of ' + rows.length + ' student(s) have marks entered.';
+                if (blank > 0) {
+                    message += '\nSubmitting flags every student in this list as submitted, including the ' + blank + ' left blank.'
+                        + '\n\nTo keep working on it, choose Cancel and use Save Draft.';
+                }
+                if (!confirm(message)) return;
+            }
+
+            setSaving(true);
+            var seqAtSave = state.editSeq;
             $.post(tenant(config.baseUrl + '/' + config.saveAction), payload, function (res) {
                 if (res.success) {
-                    appToast.success(res.message);
-                    loadStudents(state.subjectId);
+                    // Marks typed while the request was running are not in it, so they stay unsaved.
+                    var typedMeanwhile = state.editSeq !== seqAtSave;
+                    state.dirty = typedMeanwhile;
+                    if (submitAll) {
+                        setSaveStatus('saved', 'Submitted at ' + timeNow());
+                        appToast.success(res.message);
+                        loadStudents(state.subjectId);
+                    } else {
+                        // The grid is left as it is so the cursor and scroll position are kept.
+                        var saved = (typeof res.savedCount === 'number') ? res.savedCount : enteredRows.length;
+                        if (saved < enteredRows.length) {
+                            setSaveStatus('error', 'Draft saved for ' + saved + ' of ' + enteredRows.length
+                                + ' student(s) at ' + timeNow() + '. The rest were not saved; their exam forms may not be cleared yet.');
+                        } else if (typedMeanwhile) {
+                            setSaveStatus('dirty', 'Draft saved at ' + timeNow() + '. Marks typed since then are not saved yet.');
+                        } else {
+                            setSaveStatus('saved', 'Draft saved at ' + timeNow() + ' (' + saved + ' student(s)). Not submitted yet.');
+                        }
+                        appToast.success('Draft saved for ' + saved + ' student(s).');
+                    }
                 } else {
+                    setSaveStatus('error', 'Not saved. ' + (res.message || 'Please try again.'));
                     appToast.error(res.message);
                 }
             }).fail(function () {
+                setSaveStatus('error', 'Save failed. Your marks are still on this page; please try again.');
                 appToast.error('Save failed. Please try again.');
+            }).always(function () {
+                setSaving(false);
             });
         }
 
@@ -838,34 +952,35 @@
                 var first = collegeSel.find('option:not(:first)').first().val();
                 if (first) {
                     collegeSel.val(first);
+                    collegeSel.data('acceptedValue', first);
                     loadAcademicYears(first);
                 }
             }
 
-            $('#FacultyId').on('change', function () {
+            onGuardedChange('#FacultyId', function () {
                 loadColleges($(this).val());
                 clearSelect($('#AcademicYearId'), '-- Select Academic Year --');
                 clearSelect($('#LevelId'), '-- Select Level --');
                 resetScheduleAndBelow();
             });
 
-            $('#CollegeId').on('change', function () {
+            onGuardedChange('#CollegeId', function () {
                 loadAcademicYears($(this).val());
                 clearSelect($('#LevelId'), '-- Select Level --');
                 resetScheduleAndBelow();
             });
 
-            $('#AcademicYearId').on('change', function () {
+            onGuardedChange('#AcademicYearId', function () {
                 loadLevels(getCollegeId(), $(this).val());
                 resetScheduleAndBelow();
             });
 
-            $('#LevelId').on('change', function () {
+            onGuardedChange('#LevelId', function () {
                 loadSchedules(getCollegeId(), $('#AcademicYearId').val(), $(this).val());
                 resetScheduleAndBelow();
             });
 
-            $('#ExamScheduleId').on('change', function () {
+            onGuardedChange('#ExamScheduleId', function () {
                 var id = $(this).val();
                 $('#scheduleDetailCard').addClass('hidden');
                 state.scheduleId = id ? parseInt(id, 10) : null;
@@ -885,6 +1000,8 @@
             $(document).on('click', '.subject-card', function () {
                 var card = $(this);
                 var id = parseInt(card.attr('data-id'), 10);
+                // Picking another subject, or un-picking this one, empties the marks grid.
+                if (!confirmDiscard()) return;
                 $('.subject-card').removeClass(config.accent.cardSelected);
                 $('.subject-card .subject-check').hide();
 
@@ -910,6 +1027,7 @@
             });
 
             $(document).on('input', '.marks-input', function () {
+                setDirty(true);
                 validateInput(this);
                 if (this.value.length >= 2) {
                     var n = nextMarksField(this);
@@ -928,6 +1046,14 @@
             $(document).on('change', '.marks-input', function () { validateInput(this); });
 
             $('#btnSubmit').on('click', function () { submitSave(true); });
+            $('#btnSaveDraft').on('click', function () { submitSave(false); });
+
+            // Closing the tab, reloading or following a menu link with unsaved marks asks first.
+            window.addEventListener('beforeunload', function (e) {
+                if (!state.dirty) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
             $('#btnPreview').on('click', function () { openPreview(); });
             $('#btnPreviewDownloadExcel').on('click', function () { downloadPreview('excel'); });
             $('#btnPreviewDownloadPdf').on('click', function () { downloadPreview('pdf'); });

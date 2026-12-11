@@ -97,7 +97,14 @@
                 @foreach (var item in Model)
                 {
                     serial++;
-                    <tr class="hover:bg-gray-50 transition-colors">
+                    <tr class="hover:bg-gray-50 transition-colors"
+                        data-payment-id="@item.Id"
+                        data-payment-student="@item.StudentName"
+                        data-payment-invoice="@item.InvoiceNumber"
+                        data-payment-amount="Rs. @item.Amount.ToString("N0")"
+                        data-payment-gateway="@item.Gateway"
+                        data-payment-exam="@item.ExamName"
+                        data-payment-time="@item.ForwardedTime.ToString("MMM dd, HH:mm")">
                         <td class="px-4 py-3 text-gray-500 text-sm">@serial</td>
                         <td class="px-4 py-3 font-medium text-gray-800">@item.StudentName</td>
                         <td class="px-4 py-3 text-gray-700 font-mono text-xs">@item.InvoiceNumber</td>
@@ -117,16 +124,16 @@
                                    class="inline-flex items-center gap-1 px-2 py-1 text-blue-600 hover:bg-blue-50 rounded-md text-xs font-medium" title="View Details">
                                     <i class="fas fa-eye"></i> View
                                 </a>
-                                <button onclick="reconcile(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-green-600 hover:bg-green-50 rounded-md text-xs font-medium" title="Verify with Gateway">
-                                    <i class="fas fa-check-circle"></i> Verify
+                                <button type="button" data-payment-action="verify" class="inline-flex items-center gap-1 px-2 py-1 text-green-600 hover:bg-green-50 rounded-md text-xs font-medium">
+                                    <i class="fas fa-check-circle" aria-hidden="true"></i> Verify with gateway
                                 </button>
                                 @if (canConfirmPayments)
                                 {
-                                    <button onclick="confirmPaid(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-amber-600 hover:bg-amber-50 rounded-md text-xs font-medium" title="Manually confirm as paid (student confirmed by phone)">
-                                        <i class="fas fa-hand-holding-usd"></i> Confirm Paid
+                                    <button type="button" data-payment-action="confirmPaid" class="inline-flex items-center gap-1 px-2 py-1 text-amber-600 hover:bg-amber-50 rounded-md text-xs font-medium" title="Manually confirm as paid (student confirmed by phone)">
+                                        <i class="fas fa-hand-holding-usd" aria-hidden="true"></i> Confirm paid
                                     </button>
-                                    <button onclick="markFailed(@item.Id)" class="inline-flex items-center gap-1 px-2 py-1 text-red-600 hover:bg-red-50 rounded-md text-xs font-medium" title="Mark as Failed">
-                                        <i class="fas fa-times-circle"></i> Failed
+                                    <button type="button" data-payment-action="markFailed" class="inline-flex items-center gap-1 px-2 py-1 text-red-600 hover:bg-red-50 rounded-md text-xs font-medium">
+                                        <i class="fas fa-times-circle" aria-hidden="true"></i> Mark failed
                                     </button>
                                 }
                             </div>
@@ -152,7 +159,14 @@
         @foreach (var item in Model)
         {
             serialM++;
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4"
+                 data-payment-id="@item.Id"
+                 data-payment-student="@item.StudentName"
+                 data-payment-invoice="@item.InvoiceNumber"
+                 data-payment-amount="Rs. @item.Amount.ToString("N0")"
+                 data-payment-gateway="@item.Gateway"
+                 data-payment-exam="@item.ExamName"
+                 data-payment-time="@item.ForwardedTime.ToString("MMM dd, HH:mm")">
                 <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
@@ -181,16 +195,16 @@
                     <a asp-action="Details" asp-area="Payments" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                         View Details
                     </a>
-                    <button onclick="reconcile(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
-                        Verify with Gateway
+                    <button type="button" data-payment-action="verify" class="flex-1 text-center py-2 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
+                        Verify with gateway
                     </button>
                     @if (canConfirmPayments)
                     {
-                        <button onclick="confirmPaid(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
-                            Confirm Paid
+                        <button type="button" data-payment-action="confirmPaid" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                            Confirm paid
                         </button>
-                        <button onclick="markFailed(@item.Id)" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
-                            Mark Failed
+                        <button type="button" data-payment-action="markFailed" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                            Mark failed
                         </button>
                     }
                 </div>
@@ -273,20 +287,18 @@
 
 @section Scripts {
     @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_PaymentActionDialog")
     <script>
-        function reconcile(id) {
-            if (!confirm('Verify this payment with the gateway?')) return;
-            $.ajax({
-                url: '@Url.Action("Reconcile", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while reconciling.'); }
-            });
-        }
+        // Verify with gateway / Confirm paid / Mark failed on one payment: every button with
+        // data-payment-action opens the shared dialog for the payment of its row or card.
+        // On success the page reloads and shows the server's message as a toast.
+        paymentAction.bind({
+            urls: {
+                verify: '@Url.Action("Reconcile", "PaymentReconciliation")',
+                confirmPaid: '@Url.Action("ConfirmPaid", "PaymentReconciliation")',
+                markFailed: '@Url.Action("MarkFailed", "PaymentReconciliation")'
+            }
+        });
 
         function reconcilePending() {
             // Pre-flight: fetch the list of payments that will be processed and
@@ -433,41 +445,6 @@
         function formatAmount(n) {
             var v = Number(n || 0);
             return 'Rs. ' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-
-        function markFailed(id) {
-            var reason = prompt('Reason for marking as failed (optional):');
-            if (reason === null) return;
-            $.ajax({
-                url: '@Url.Action("MarkFailed", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, reason: reason, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while marking as failed.'); }
-            });
-        }
-
-        function confirmPaid(id) {
-            var msg = 'Manually confirm this payment as PAID?\n\n' +
-                      'Use this only when the student has confirmed by phone that the payment ' +
-                      'was completed on the gateway. This will create the exam registration and ' +
-                      'notify the student, without checking the gateway.';
-            if (!confirm(msg)) return;
-            var remark = prompt('Remark (e.g. phone receipt/transaction reference, optional):');
-            if (remark === null) return;
-            $.ajax({
-                url: '@Url.Action("ConfirmPaid", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, remark: remark, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while confirming the payment.'); }
-            });
         }
     </script>
 }
