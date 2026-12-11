@@ -175,12 +175,10 @@ public class ExamRegistrationServiceTests
 
         var pending = Assert.Single(result.Forms, f => f.ExamRegistrationId == 1);
         Assert.True(pending.CanApprove);
-        Assert.False(pending.CanAdminApprove);
         Assert.Equal(RegistrationStatus.Pending, pending.Status);
 
         var approved = Assert.Single(result.Forms, f => f.ExamRegistrationId == 3);
         Assert.False(approved.CanApprove);
-        Assert.True(approved.CanAdminApprove);
         Assert.Equal(RegistrationStatus.CollegeVerified, approved.Status);
 
         Assert.Equal(1, result.PendingApprovalCount);
@@ -253,20 +251,6 @@ public class ExamRegistrationServiceTests
         Assert.Equal(RegistrationStatus.CollegeVerified, reg.Status);
         Assert.Null(reg.VerifiedByUsername);
         Assert.Null(reg.VerifiedDate);
-    }
-
-    [Fact]
-    public async Task ApproveExamRegistrationAsync_SetsAdminVerifiedAndApprovalTrail()
-    {
-        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);
-        var service = CreateService(db);
-
-        await service.ApproveExamRegistrationAsync(3);
-
-        var reg = db.Context.ExamRegistrations!.Single(r => r.Id == 3);
-        Assert.Equal(RegistrationStatus.AdminVerified, reg.Status);
-        Assert.Equal(AdminEmail, reg.AdminVerifiedByUsername);
-        Assert.NotNull(reg.AdminVerifiedDate);
     }
 
     [Fact]
@@ -414,6 +398,97 @@ public class ExamRegistrationServiceTests
         Assert.NotNull(model);
         Assert.False(model!.CanEdit);
         Assert.Contains("final approval", model.NotEditableReason);
+    }
+
+    // A regular form whose schedule year resolves to curriculum version 50, with
+    // the shape seen on the EEO BE Civil 8th semester form: the version's own
+    // subjects (one of them deactivated) next to old unversioned copies of the
+    // same subjects, most of them inactive.
+    private static void SeedRegularFormWithCurriculumVersion(AppDbContext ctx, string selectedSubjectIds)
+    {
+        SeedForms(ctx);
+
+        ctx.CurriculumVersions.Add(new CurriculumVersion
+        {
+            Id = 50,
+            TenantId = TestData.TenantId,
+            Name = "Batch 2081",
+            ProgramId = TestData.ProgramId,
+            EffectiveAcademicYearId = TestData.AcademicYearId,
+            IsActive = true
+        });
+        ctx.SubjectCatalogs.Add(new SubjectCatalog { Id = 3, TenantId = TestData.TenantId, SubjectCode = "SUB3", SubjectName = "Subject 3", SubjectTypeId = 1, IsActive = true });
+
+        SubjectOffering Versioned(int id, int catalogId, int displayOrder, bool isActive)
+        {
+            var offering = TestData.Offering(id, 1, TestData.ProgramId);
+            offering.SubjectCatalogId = catalogId;
+            offering.CurriculumVersionId = 50;
+            offering.DisplayOrder = displayOrder;
+            offering.IsActive = isActive;
+            return offering;
+        }
+
+        ctx.SubjectOfferings.Add(Versioned(501, 1, 1, isActive: true));
+        ctx.SubjectOfferings.Add(Versioned(502, 2, 2, isActive: true));
+        ctx.SubjectOfferings.Add(Versioned(503, 3, 3, isActive: false));
+
+        // Old unversioned copies of SUB1, kept inactive.
+        for (var id = 601; id <= 603; id++)
+        {
+            var copy = TestData.Offering(id, 1, TestData.ProgramId);
+            copy.IsActive = false;
+            ctx.SubjectOfferings.Add(copy);
+        }
+
+        ctx.PaymentRequestLogs.Local.Single(l => l.InvoiceNumber == "INV-1").SelectedSubjectIds = selectedSubjectIds;
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_ListsActiveSubjectsOfResolvedVersionOnly()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "501"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        Assert.True(model!.CanEdit);
+        // No unversioned copies (101, 301, 601-603) and no deactivated subject (503).
+        Assert.Equal(new[] { 501, 502 }, model.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 501).IsSelected);
+        Assert.False(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 502).IsSelected);
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_KeepsRegisteredSubjectThatWasDeactivated()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "501,503"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        Assert.Equal(new[] { 501, 502, 503 }, model!.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 503).IsSelected);
+    }
+
+    [Fact]
+    public async Task GetEditableSubjectsAsync_RegularForm_StaysOnUnversionedList_WhenFormUsesIt()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId),
+            ctx => SeedRegularFormWithCurriculumVersion(ctx, "101"));
+        var service = CreateService(db);
+
+        var model = await service.GetEditableSubjectsAsync(1);
+
+        Assert.NotNull(model);
+        // The form's subject is unversioned, so the active unversioned subjects are
+        // listed and the inactive copies are not.
+        Assert.Equal(new[] { 101, 301 }, model!.AvailableSubjects.Select(s => s.SubjectOfferingId));
+        Assert.True(model.AvailableSubjects.Single(s => s.SubjectOfferingId == 101).IsSelected);
     }
 
     [Fact]
@@ -956,6 +1031,86 @@ public class ExamRegistrationServiceTests
 
         var unregistered = registration.ExamSubjectResults.Single(r => r.Id == 51);
         Assert.False(unregistered.IsTheoryRegistered);
+    }
+
+    // ── Audit C10: carried-forward marks must be this student's own ──────────
+
+    // A classmate (student 2) sat the same subject in the same earlier schedule, and
+    // their result row is newer than student 1's.
+    private static void AddClassmateResult(AppDbContext ctx)
+    {
+        ctx.ApplicationVouchers.Add(TestData.Voucher(9, 2, 25));
+        var classmateReg = TestData.ExamRegistration(9, 25, 9);
+        classmateReg.CollegeId = TestData.CollegeId;
+        ctx.ExamRegistrations.Add(classmateReg);
+
+        var classmateResult = TestData.Result(99, 9, 101, TestData.Regular, "A", 25);
+        classmateResult.ObtainedMarksPractical = 99;
+        classmateResult.ObtainedMarksTheoryInternal = 98;
+        classmateResult.ObtainedMarksPracticalInternal = 97;
+        ctx.ExamSubjectResults!.Add(classmateResult);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_CarriesForwardTheStudentsOwnMarks_NotANewerClassmateResult()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var carried = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Equal(50f, carried.ObtainedMarksPractical);
+        Assert.Equal(40f, carried.ObtainedMarksTheoryInternal);
+        Assert.Equal(45f, carried.ObtainedMarksPracticalInternal);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_CarriesNothing_WhenOnlyAClassmateHasAnEarlierResult()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+            // Student 1 never sat subject 101 before.
+            ctx.ExamSubjectResults!.Remove(ctx.ExamSubjectResults.Local.Single(r => r.Id == 10));
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var added = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Null(added.ObtainedMarksPractical);
+        Assert.Null(added.ObtainedMarksTheoryInternal);
+        Assert.Null(added.ObtainedMarksPracticalInternal);
+    }
+
+    [Fact]
+    public async Task UpdateRegistrationSubjectsAsync_UsesTheStudentKey_WhenTheEarlierFormHasNoVoucher()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedPartialForm(ctx);
+            AddClassmateResult(ctx);
+            // The earlier form is tied to student 1 by the student key alone.
+            var previousReg = ctx.ExamRegistrations.Local.Single(r => r.Id == 7);
+            previousReg.ApplicationVoucherId = null;
+            previousReg.StudentRegistrationId = 1;
+        });
+        var service = CreateService(db);
+
+        var (success, message) = await service.UpdateRegistrationSubjectsAsync(6, [101, 301]);
+
+        Assert.True(success, message);
+        var carried = db.Context.ExamSubjectResults!.Single(r => r.ExamRegistrationId == 6 && r.SubjectOfferingId == 101);
+        Assert.Equal(50f, carried.ObtainedMarksPractical);
+        Assert.Equal(40f, carried.ObtainedMarksTheoryInternal);
     }
 
     private static void SeedFormsWithExistingResult(AppDbContext ctx)

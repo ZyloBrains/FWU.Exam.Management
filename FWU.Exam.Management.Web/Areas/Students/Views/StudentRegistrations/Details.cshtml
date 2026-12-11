@@ -427,7 +427,7 @@
                                 '<svg class="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
                                 '<div>' +
                                     '<p class="text-xs sm:text-sm font-medium text-green-800">Registration Number Generated</p>' +
-                                    '<p class="mt-1 text-lg font-bold text-green-700 font-mono">' + result.registrationNumber + '</p>' +
+                                    '<p class="mt-1 text-lg font-bold text-green-700 font-mono">' + esc(result.registrationNumber) + '</p>' +
                                 '</div>' +
                             '</div>';
                         // Update the badge and number in the header
@@ -438,12 +438,12 @@
                             badge.textContent = 'Registration Generated';
                         }
                     } else {
-                        alert('Error: ' + result.message);
+                        appToast.error(result.message);
                         btn.disabled = false;
                     }
                 })
                 .fail(function () {
-                    alert('An unexpected error occurred.');
+                    appToast.error('An unexpected error occurred.');
                     btn.disabled = false;
                     spinner.classList.add('hidden');
                 });

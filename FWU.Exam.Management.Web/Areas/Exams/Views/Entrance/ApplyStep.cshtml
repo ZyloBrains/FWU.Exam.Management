@@ -11,6 +11,23 @@
     var selectedProgram = ViewBag.SelectedProgram as string ?? "";
     var selectedCollege = ViewBag.SelectedCollege as string ?? "";
     var selectedAcademicYear = ViewBag.SelectedAcademicYear as string ?? "";
+
+    // The form posts exactly one CollegeId. When the schedule (or the saved application) already
+    // gives the college it is shown read-only and posted from a hidden input; the college select
+    // is rendered only when no college is given.
+    var collegeIsFixed = Model.CollegeId > 0;
+    var collegeDisplayName = selectedCollege;
+    if (collegeIsFixed && string.IsNullOrEmpty(collegeDisplayName) && ViewBag.CollegeId is SelectList collegeOptions)
+    {
+        foreach (var collegeOption in collegeOptions)
+        {
+            if (collegeOption.Value == Model.CollegeId.ToString())
+            {
+                collegeDisplayName = collegeOption.Text;
+                break;
+            }
+        }
+    }
 }
 
 <div class="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50 py-8">
@@ -76,7 +93,7 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 mb-6">
             <div class="flex items-center justify-between" id="stepProgress">
                 <div class="flex items-center">
-                    <div class="step-indicator active" data-step="1">
+                    <div class="step-indicator active" data-step="1" aria-current="step">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white bg-teal-600">1</div>
                         <span class="text-xs mt-1 font-medium text-teal-600">Program</span>
                     </div>
@@ -117,12 +134,12 @@
             <form asp-action="ApplyStep" method="post" enctype="multipart/form-data" id="entranceForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="voucherId" value="@voucherId" />
-                <div asp-validation-summary="ModelOnly" class="text-red-600 text-sm mb-4"></div>
+                <div asp-validation-summary="All" class="text-red-600 text-sm px-6 py-4" role="alert"></div>
 
                 <!-- ===== STEP 1: Program Selection ===== -->
                 <div class="step-content" id="step1">
                     <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-teal-600 to-cyan-600">
-                        <h2 class="text-base sm:text-lg font-semibold text-white">Step 1: Program Selection</h2>
+                        <h2 class="text-base sm:text-lg font-semibold text-white" tabindex="-1">Step 1: Program Selection</h2>
                         <p class="text-teal-100 text-sm">Select the program you wish to apply for</p>
                     </div>
                     <div class="px-6 py-6 space-y-5">
@@ -135,11 +152,22 @@
                                 <input type="hidden" name="AcademicYearId" value="@Model.AcademicYearId" />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">College</label>
-                                <div class="w-full px-3 py-2.5 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-700">
-                                    @(selectedCollege)
-                                </div>
-                                <input type="hidden" name="CollegeId" value="@Model.CollegeId" />
+                                @if (collegeIsFixed)
+                                {
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">College</label>
+                                    <div class="w-full px-3 py-2.5 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-700">
+                                        @(collegeDisplayName)
+                                    </div>
+                                    <input type="hidden" name="CollegeId" value="@Model.CollegeId" />
+                                }
+                                else
+                                {
+                                    <label asp-for="CollegeId" class="block text-sm font-medium text-gray-700 mb-1">Choose College *</label>
+                                    <select asp-for="CollegeId" asp-items="ViewBag.CollegeId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
+                                        <option value="">Select College</option>
+                                    </select>
+                                    <span asp-validation-for="CollegeId" class="text-red-600 text-xs"></span>
+                                }
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Program</label>
@@ -158,21 +186,12 @@
                             Entrance Fee: रू <span id="feeAmount">0</span>
                         </div>
                     </div>
-                }
-
-                <!-- College Selection (visible before steps) -->
-                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
-                    <label asp-for="CollegeId" class="block text-sm font-medium text-gray-700 mb-1">Choose College *</label>
-                    <select asp-for="CollegeId" asp-items="ViewBag.CollegeId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
-                        <option value="">Select College</option>
-                    </select>
-                    <span asp-validation-for="CollegeId" class="text-red-600 text-xs"></span>
                 </div>
 
                 <!-- ===== STEP 2: Personal Information ===== -->
                 <div class="step-content hidden" id="step2">
                     <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-teal-600 to-cyan-600">
-                        <h2 class="text-base sm:text-lg font-semibold text-white">Step 2: Personal Information</h2>
+                        <h2 class="text-base sm:text-lg font-semibold text-white" tabindex="-1">Step 2: Personal Information</h2>
                         <p class="text-teal-100 text-sm">Your personal details as per citizenship</p>
                     </div>
                     <div class="px-6 py-6 space-y-5">
@@ -199,7 +218,7 @@
                             </div>
                             <div>
                                 <label asp-for="GenderId" class="block text-sm font-medium text-gray-700 mb-1">Gender *</label>
-                                <select asp-for="GenderId" asp-items="ViewBag.GenderId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
+                                <select asp-for="GenderId" asp-items="ViewBag.GenderId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
                                     <option value="">Select Gender</option>
                                 </select>
                                 <span asp-validation-for="GenderId" class="text-red-600 text-xs"></span>
@@ -219,7 +238,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label asp-for="BloodGroup" class="block text-sm font-medium text-gray-700 mb-1">Blood Group</label>
-                                <select asp-for="BloodGroup" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                <select asp-for="BloodGroup" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                     <option value="">Select Blood Group</option>
                                     <option value="A+">A+</option>
                                     <option value="A-">A-</option>
@@ -245,7 +264,7 @@
                                 </div>
                                 <div class="relative">
                                     <label asp-for="CitizenshipDistrictId" class="block text-sm font-medium text-gray-700 mb-1">Citizenship Issued District *</label>
-                                    <select asp-for="CitizenshipDistrictId" asp-items="ViewBag.CitizenshipDistrictId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
+                                    <select asp-for="CitizenshipDistrictId" asp-items="ViewBag.CitizenshipDistrictId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
                                         <option value="">Select District</option>
                                     </select>
                                 </div>
@@ -285,7 +304,7 @@
                 <!-- ===== STEP 3: Address & Guardian ===== -->
                 <div class="step-content hidden" id="step3">
                     <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-teal-600 to-cyan-600">
-                        <h2 class="text-base sm:text-lg font-semibold text-white">Step 3: Address & Guardian Information</h2>
+                        <h2 class="text-base sm:text-lg font-semibold text-white" tabindex="-1">Step 3: Address & Guardian Information</h2>
                         <p class="text-teal-100 text-sm">Your permanent address and guardian details</p>
                     </div>
                     <div class="px-6 py-6 space-y-5">
@@ -301,19 +320,19 @@
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Province *</label>
-                                    <select id="ProvinceId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
+                                    <select id="ProvinceId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
                                         <option value="">Select Province</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">District *</label>
-                                    <select id="DistrictId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
+                                    <select id="DistrictId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
                                         <option value="">Select District</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Local Level / Municipality *</label>
-                                    <select id="LocalLevelId" name="LocalLevelId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
+                                    <select id="LocalLevelId" name="LocalLevelId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 validate-field" data-required="true">
                                         <option value="">Select Local Level</option>
                                     </select>
                                 </div>
@@ -386,7 +405,7 @@
                 <!-- ===== STEP 4: Academic Qualification ===== -->
                 <div class="step-content hidden" id="step4">
                     <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-teal-600 to-cyan-600">
-                        <h2 class="text-base sm:text-lg font-semibold text-white">Step 4: Academic Qualifications</h2>
+                        <h2 class="text-base sm:text-lg font-semibold text-white" tabindex="-1">Step 4: Academic Qualifications</h2>
                         <p class="text-teal-100 text-sm">Your previous academic records</p>
                     </div>
                     <div class="px-6 py-6 space-y-6">
@@ -397,7 +416,7 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label asp-for="PreviousLevelId" class="block text-sm font-medium text-gray-700 mb-1">Level / Examination *</label>
-                                    <select asp-for="PreviousLevelId" asp-items="ViewBag.PreviousLevelId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
+                                    <select asp-for="PreviousLevelId" asp-items="ViewBag.PreviousLevelId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500 validate-field" data-required="true">
                                         <option value="">Select Level</option>
                                     </select>
                                 </div>
@@ -421,7 +440,7 @@
                                 </div>
                                 <div>
                                     <label asp-for="PreviousDivision" class="block text-sm font-medium text-gray-700 mb-1">Division</label>
-                                    <select asp-for="PreviousDivision" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                    <select asp-for="PreviousDivision" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                         <option value="">Select</option>
                                         <option value="Distinction">Distinction</option>
                                         <option value="First">First Division</option>
@@ -438,7 +457,7 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label asp-for="PreviousLevel2Id" class="block text-sm font-medium text-gray-700 mb-1">Level / Examination</label>
-                                    <select asp-for="PreviousLevel2Id" asp-items="ViewBag.PreviousLevelId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                    <select asp-for="PreviousLevel2Id" asp-items="ViewBag.PreviousLevelId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                         <option value="">Select Level</option>
                                     </select>
                                 </div>
@@ -468,7 +487,7 @@
                                 </div>
                                 <div>
                                     <label asp-for="PreviousDivision2" class="block text-sm font-medium text-gray-700 mb-1">Division</label>
-                                    <select asp-for="PreviousDivision2" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                    <select asp-for="PreviousDivision2" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                         <option value="">Select</option>
                                         <option value="Distinction">Distinction</option>
                                         <option value="First">First Division</option>
@@ -485,7 +504,7 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label asp-for="PreviousLevel3Id" class="block text-sm font-medium text-gray-700 mb-1">Level / Examination</label>
-                                    <select asp-for="PreviousLevel3Id" asp-items="ViewBag.PreviousLevelId" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                    <select asp-for="PreviousLevel3Id" asp-items="ViewBag.PreviousLevelId" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                         <option value="">Select Level</option>
                                     </select>
                                 </div>
@@ -515,7 +534,7 @@
                                 </div>
                                 <div>
                                     <label asp-for="PreviousDivision3" class="block text-sm font-medium text-gray-700 mb-1">Division</label>
-                                    <select asp-for="PreviousDivision3" class="select2 w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
+                                    <select asp-for="PreviousDivision3" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-500">
                                         <option value="">Select</option>
                                         <option value="Distinction">Distinction</option>
                                         <option value="First">First Division</option>
@@ -531,7 +550,7 @@
                 <!-- ===== STEP 5: Documents & Submit ===== -->
                 <div class="step-content hidden" id="step5">
                     <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-teal-600 to-cyan-600">
-                        <h2 class="text-base sm:text-lg font-semibold text-white">Step 5: Documents & Review</h2>
+                        <h2 class="text-base sm:text-lg font-semibold text-white" tabindex="-1">Step 5: Documents & Review</h2>
                         <p class="text-teal-100 text-sm">Upload required documents and review your application</p>
                     </div>
                     <div class="px-6 py-6 space-y-5">
@@ -556,9 +575,9 @@
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Upload Documents (Transcript, Character, TC, Citizenship)</label>
-                                <input type="file" name="DocumentsFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple id="DocumentsFile"
+                                <input type="file" name="DocumentsFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" id="DocumentsFile"
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100" />
-                                <p class="text-xs text-gray-400 mt-1">Format: .pdf, .jpg, .png, .doc, .docx (max 2 MB)</p>
+                                <p class="text-xs text-gray-400 mt-1">One file only: put all your documents in a single file. Format: .pdf, .jpg, .jpeg, .png, .doc, .docx (max 2 MB)</p>
                                 <p id="DocumentsFileError" class="text-xs text-red-500 mt-1 hidden"></p>
                                 @if (!string.IsNullOrEmpty(Model.DocumentsPath))
                                 {
@@ -600,7 +619,7 @@
                 <!-- Navigation Buttons -->
                 <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
                     <div>
-                        <button type="button" id="prevBtn" class="hidden inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
+                        <button type="button" id="prevBtn" hidden class="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
                             <i class="fas fa-arrow-left text-xs"></i> Previous
                         </button>
                     </div>
@@ -609,7 +628,7 @@
                         <button type="button" id="nextBtn" class="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700 transition shadow-sm">
                             Next <i class="fas fa-arrow-right text-xs"></i>
                         </button>
-                        <button type="submit" id="submitBtn" class="hidden inline-flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white text-sm font-semibold rounded-lg hover:from-teal-700 hover:to-cyan-700 transition shadow-md">
+                        <button type="submit" id="submitBtn" hidden class="inline-flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white text-sm font-semibold rounded-lg hover:from-teal-700 hover:to-cyan-700 transition shadow-md">
                             <i class="fas fa-paper-plane text-xs"></i> @(isEditing ? "Update Application" : "Submit Application")
                         </button>
                     </div>
@@ -650,20 +669,24 @@
             background-size: 16px;
             padding-right: 32px;
         }
-        .select2-container--default .select2-selection--single {
-            border-color: #d1d5db;
-            border-radius: 0.5rem;
-            height: 42px;
-            padding: 6px 12px;
-            font-size: 0.875rem;
+        /* On a native select the mark sits left of the browser's own arrow. */
+        select.field-valid,
+        select.field-invalid {
+            background-position: right 28px center;
+            padding-right: 52px;
         }
-        .select2-container--default .select2-selection--single .select2-selection__arrow {
-            height: 40px;
+        /* The summary is always rendered so the browser can fill it; it takes no room while empty. */
+        #entranceForm .validation-summary-valid {
+            display: none;
         }
-        .select2-container--default.select2-container--focus .select2-selection--single,
-        .select2-container--default.select2-container--open .select2-selection--single {
-            border-color: #14b8a6 !important;
-            box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.2);
+        /* A field the browser or the server rejected, including those without a message beside them. */
+        #entranceForm .input-validation-error {
+            border-color: #ef4444 !important;
+        }
+        @@media (prefers-reduced-motion: reduce) {
+            .step-content.fade-in {
+                animation: none;
+            }
         }
     </style>
 }
@@ -676,6 +699,7 @@
         $(function () {
             var currentStep = 1;
             var totalSteps = 5;
+            var $form = $('#entranceForm');
 
             // Get existing address data for pre-population
             var addrData = $('#existingAddressData');
@@ -683,55 +707,78 @@
             var existingDistrictId = addrData.length ? parseInt(addrData.data('district-id')) : 0;
             var existingLocalLevelId = addrData.length ? parseInt(addrData.data('local-level-id')) : 0;
 
-            function updateStep(step) {
+            // The number of the step an element is in, or 0 when it is outside the steps.
+            function stepOf(el) {
+                var $step = $(el).closest('.step-content');
+                return $step.length ? (parseInt($step.attr('id').replace('step', ''), 10) || 0) : 0;
+            }
+
+            // Shows one step and hides the others, and keeps the indicator and the buttons in step.
+            // Focus goes to the heading of the step unless moveFocus is false.
+            function updateStep(step, moveFocus) {
                 currentStep = step;
-                var $next = $('#step' + step);
-                $next.removeClass('hidden');
-                // Re-init Select2 in the now-visible step (was hidden when Select2 first initialized)
-                $next.find('.select2').each(function () {
-                    var $el = $(this);
-                    $el.select2('destroy');
-                    $el.select2({
-                        width: '100%',
-                        placeholder: function () { return $(this).find('option:first').text(); },
-                        allowClear: false
-                    }).on('change', function () {
-                        if (typeof validateSingleField === 'function') validateSingleField($(this));
-                    });
-                });
-                setTimeout(function () { $next.addClass('fade-in'); }, 10);
+                var $current = $('#step' + step);
+                $('.step-content').not($current).addClass('hidden').removeClass('fade-in');
+                $current.removeClass('hidden').addClass('fade-in');
 
                 $('.step-indicator').each(function () {
-                    var s = parseInt($(this).data('step'));
-                    var circle = $(this).find('div:first');
-                    var label = $(this).find('span');
-                    if (s < step) {
-                        circle.removeClass('bg-teal-600 bg-gray-200').addClass('bg-teal-600');
-                        label.removeClass('text-teal-600 text-gray-400').addClass('text-teal-600');
-                    } else if (s === step) {
-                        circle.removeClass('bg-teal-600 bg-gray-200').addClass('bg-teal-600');
-                        label.removeClass('text-teal-600 text-gray-400').addClass('text-teal-600');
+                    var $indicator = $(this);
+                    var s = parseInt($indicator.data('step'), 10);
+                    var reached = s <= step;
+                    $indicator.toggleClass('active', s === step);
+                    if (s === step) {
+                        $indicator.attr('aria-current', 'step');
                     } else {
-                        circle.removeClass('bg-teal-600 bg-gray-200').addClass('bg-gray-200');
-                        label.removeClass('text-teal-600 text-gray-400').addClass('text-gray-400');
+                        $indicator.removeAttr('aria-current');
                     }
+                    $indicator.find('div:first')
+                        .toggleClass('bg-teal-600 text-white', reached)
+                        .toggleClass('bg-gray-200 text-gray-400', !reached);
+                    $indicator.find('span')
+                        .toggleClass('text-teal-600', reached)
+                        .toggleClass('text-gray-400', !reached);
                 });
 
                 $('.step-line').each(function () {
-                    var s = parseInt($(this).data('step'));
-                    if (s < step) {
-                        $(this).removeClass('bg-gray-200').addClass('bg-teal-500');
-                    } else {
-                        $(this).removeClass('bg-teal-500').addClass('bg-gray-200');
-                    }
+                    var s = parseInt($(this).data('step'), 10);
+                    $(this).toggleClass('bg-teal-500', s < step).toggleClass('bg-gray-200', s >= step);
                 });
 
-                $('#prevBtn').toggleClass('hidden', step === 1);
-                $('#nextBtn').toggleClass('hidden', step === totalSteps);
-                $('#submitBtn').toggleClass('hidden', step !== totalSteps);
+                // The hidden attribute, not the "hidden" class: these buttons also carry
+                // "inline-flex", which comes later in the compiled stylesheet and would win.
+                $('#prevBtn').prop('hidden', step === 1);
+                $('#nextBtn').prop('hidden', step === totalSteps);
+                $('#submitBtn').prop('hidden', step !== totalSteps);
+
+                if (moveFocus !== false) {
+                    $current.find('h2').first().trigger('focus');
+                }
             }
 
+            // Marks a select once a value is chosen. It never blocks a step: validateStep and the
+            // form's own validation decide that.
+            function validateSingleField($el) {
+                var val = $el.val() ? $el.val().toString().trim() : '';
+                var required = $el.data('required') === true || $el.data('required') === 'true';
+                $el.removeClass('field-valid field-invalid');
+                if (val) $el.addClass('field-valid');
+                return !!val || !required;
+            }
+
+            $form.on('change', '.validate-field', function () {
+                validateSingleField($(this));
+            });
+
             function validateStep(step) {
+                if (step === 1) {
+                    // Only present when the schedule does not give the college.
+                    var $college = $('select[name="CollegeId"]');
+                    if ($college.length && !$college.val()) {
+                        appToast.error('Please select a college.');
+                        $college.trigger('focus');
+                        return false;
+                    }
+                }
                 if (step === 2) {
                     var fn = $('#FirstName').val();
                     var ln = $('#LastName').val();
@@ -740,13 +787,13 @@
                     var em = $('#Email').val();
                     var mob = $('#ContactNumber').val();
                     if (!fn || !ln || !g || !dob || !em || !mob) {
-                        alert('Please fill in all required fields (First Name, Last Name, Gender, Date of Birth, Email, Mobile No).');
+                        appToast.error('Please fill in all required fields (First Name, Last Name, Gender, Date of Birth, Email, Mobile No).');
                         return false;
                     }
                 }
                 if (step === 3) {
                     if (!$('#WardNumber').val()) {
-                        alert('Please enter Ward Number.');
+                        appToast.error('Please enter Ward Number.');
                         return false;
                     }
                 }
@@ -759,13 +806,13 @@
                     : ($('input[name="ProgramId"]').val() || '-');
                 var html = '<table class="w-full text-sm">';
                 html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Name:</td><td class="py-1 text-gray-800">' +
-                    ($('#FirstName').val() || '') + ' ' + ($('#MiddleName').val() || '') + ' ' + ($('#LastName').val() || '') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Email:</td><td class="py-1 text-gray-800">' + ($('#Email').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Mobile:</td><td class="py-1 text-gray-800">' + ($('#ContactNumber').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Gender:</td><td class="py-1 text-gray-800">' + ($('#GenderId option:selected').text() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Date of Birth (BS):</td><td class="py-1 text-gray-800">' + ($('#DateOfBirthBS').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Father\'s Name:</td><td class="py-1 text-gray-800">' + ($('#FatherName').val() || '-') + '</td></tr>';
-                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Program:</td><td class="py-1 text-gray-800">' + progText + '</td></tr>';
+                    esc($('#FirstName').val() || '') + ' ' + esc($('#MiddleName').val() || '') + ' ' + esc($('#LastName').val() || '') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Email:</td><td class="py-1 text-gray-800">' + esc($('#Email').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Mobile:</td><td class="py-1 text-gray-800">' + esc($('#ContactNumber').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Gender:</td><td class="py-1 text-gray-800">' + esc($('#GenderId option:selected').text() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Date of Birth (BS):</td><td class="py-1 text-gray-800">' + esc($('#DateOfBirthBS').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Father\'s Name:</td><td class="py-1 text-gray-800">' + esc($('#FatherName').val() || '-') + '</td></tr>';
+                html += '<tr><td class="py-1 pr-4 text-gray-500 font-medium">Program:</td><td class="py-1 text-gray-800">' + esc(progText) + '</td></tr>';
                 html += '</table>';
                 $('#reviewSummary').html(html);
             }
@@ -808,9 +855,16 @@
             });
 
             $('#submitBtn').click(function (e) {
+                // Enter in a text field presses this button even while it is hidden. Before the
+                // last step that means "Next", not "Submit".
+                if (currentStep !== totalSteps) {
+                    e.preventDefault();
+                    $('#nextBtn').trigger('click');
+                    return;
+                }
                 if (!$('#agreeCheck').is(':checked')) {
                     e.preventDefault();
-                    alert('Please agree to the declaration before submitting.');
+                    appToast.error('Please agree to the declaration before submitting.');
                     return;
                 }
                 // Validate files before submit
@@ -826,31 +880,34 @@
                 }
                 if (!ok) {
                     e.preventDefault();
-                    alert('Please fix file upload errors before submitting.');
+                    appToast.error('Please fix file upload errors before submitting.');
                 }
             });
 
-            // Province/District/LocalLevel cascading
+            // Province/District/LocalLevel cascading. These are native selects: Select2 is not
+            // loaded on this page.
+            function resetSelect($select, placeholder) {
+                $select.empty().append('<option value="">' + placeholder + '</option>')
+                    .removeClass('field-valid field-invalid');
+            }
+
             function loadProvinces(callback) {
                 $.get(tenantUrl("/Exams/Entrance/GetProvinces"), function (data) {
                     var ps = $("#ProvinceId");
-                    ps.empty();
-                    ps.append('<option value="">Select Province</option>');
+                    resetSelect(ps, 'Select Province');
                     $.each(data, function (i, item) {
-                        ps.append('<option value="' + item.id + '">' + item.name + '</option>');
+                        ps.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                     });
-                    ps.select2({width:'resolve'});
                     if (callback) callback();
                 });
             }
 
+            // A new province empties both lists below it; a new district empties the local levels.
             function loadDistricts(provinceId, callback) {
-                $('#DistrictId').select2('destroy');
-                $('#LocalLevelId').select2('destroy');
+                resetSelect($("#DistrictId"), 'Select District');
+                resetSelect($("#LocalLevelId"), 'Select Local Level');
 
                 if (!provinceId) {
-                    $("#DistrictId").empty().append('<option value="">Select District</option>');
-                    $('#DistrictId').select2({width:'resolve'});
                     if (callback) callback();
                     return;
                 }
@@ -859,21 +916,18 @@
                     { provinceId: provinceId },
                     function (data) {
                         var dd = $("#DistrictId");
-                        dd.empty().append('<option value="">Select District</option>');
+                        resetSelect(dd, 'Select District');
                         $.each(data, function (i, item) {
-                            dd.append('<option value="' + item.id + '">' + item.name + '</option>');
+                            dd.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                         });
-                        dd.select2({width:'resolve'});
                         if (callback) callback();
                     });
             }
 
             function loadLocalLevels(districtId, callback) {
-                $('#LocalLevelId').select2('destroy');
+                resetSelect($("#LocalLevelId"), 'Select Local Level');
 
                 if (!districtId) {
-                    $("#LocalLevelId").empty().append('<option value="">Select Local Level</option>');
-                    $('#LocalLevelId').select2({width:'resolve'});
                     if (callback) callback();
                     return;
                 }
@@ -882,11 +936,10 @@
                     { districtId: districtId },
                     function (data) {
                         var ll = $("#LocalLevelId");
-                        ll.empty().append('<option value="">Select Local Level</option>');
+                        resetSelect(ll, 'Select Local Level');
                         $.each(data, function (i, item) {
-                            ll.append('<option value="' + item.id + '">' + item.name + '</option>');
+                            ll.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                         });
-                        ll.select2({width:'resolve'});
                         if (callback) callback();
                     });
             }
@@ -895,8 +948,10 @@
             function initAddressCascading() {
                 loadProvinces(function () {
                     if (existingProvinceId) {
+                        $("#ProvinceId").val(existingProvinceId);
                         loadDistricts(existingProvinceId, function () {
                             if (existingDistrictId) {
+                                $("#DistrictId").val(existingDistrictId);
                                 loadLocalLevels(existingDistrictId, function () {
                                     if (existingLocalLevelId) {
                                         $("#LocalLevelId").val(existingLocalLevelId);
@@ -905,46 +960,15 @@
                             }
                         });
                     }
-                    // Init Select2 for visible non-cascade selects only
-                    // (hidden step selects get initialized when their step is shown via updateStep)
-                    $('.select2:visible').each(function () {
-                        var $el = $(this);
-                        if (!$el.data('select2')) {
-                            $el.select2({
-                                width: '100%',
-                                placeholder: function () { return $(this).find('option:first').text(); },
-                                allowClear: false
-                            }).on('change', function () {
-                                validateSingleField($(this));
-                            });
-                        }
-                    });
                 });
             }
 
             $("#ProvinceId").change(function () {
-                var provinceId = $(this).val();
-                if (provinceId) {
-                    loadDistricts(provinceId);
-                } else {
-                    $('#DistrictId').select2('destroy');
-                    $('#LocalLevelId').select2('destroy');
-                    $("#DistrictId").empty().append('<option value="">Select District</option>');
-                    $("#LocalLevelId").empty().append('<option value="">Select Local Level</option>');
-                    $('#DistrictId').select2({width:'resolve'});
-                    $('#LocalLevelId').select2({width:'resolve'});
-                }
+                loadDistricts($(this).val());
             });
 
             $("#DistrictId").change(function () {
-                var districtId = $(this).val();
-                if (districtId) {
-                    loadLocalLevels(districtId);
-                } else {
-                    $('#LocalLevelId').select2('destroy');
-                    $("#LocalLevelId").empty().append('<option value="">Select Local Level</option>');
-                    $('#LocalLevelId').select2({width:'resolve'});
-                }
+                loadLocalLevels($(this).val());
             });
 
             // Check schedule status on page load using hidden input values
@@ -979,9 +1003,37 @@
                 }
             }
 
+            // jQuery Validate skips fields it cannot see, so the fields of the steps that are not
+            // shown were only ever checked by the server. Check every step in the browser, and
+            // when one fails open the first step that has an invalid field.
+            var validator = $form.data('validator');
+            if (validator) {
+                validator.settings.ignore = '';
+                $form.on('invalid-form.wizard', function (e, v) {
+                    var first = v.errorList.length ? v.errorList[0].element : null;
+                    var step = first ? stepOf(first) : 0;
+                    if (step && step !== currentStep) updateStep(step, false);
+                    appToast.error('Please correct the highlighted fields before submitting.');
+                    if (first) {
+                        setTimeout(function () { $(first).trigger('focus'); }, 0);
+                    }
+                });
+            }
+
+            // After the server rejects the form the page comes back at step 1: open the step
+            // that holds the first field error instead, so the message can be seen.
+            function showFirstServerError() {
+                var $error = $form.find('.field-validation-error, .input-validation-error').filter(function () {
+                    return $(this).hasClass('input-validation-error') || $.trim($(this).text()).length > 0;
+                }).first();
+                var step = $error.length ? stepOf($error) : 0;
+                if (step && step !== currentStep) updateStep(step, false);
+            }
+
             // Init
             checkFormStatus();
             initAddressCascading();
+            showFirstServerError();
         });
     </script>
 }

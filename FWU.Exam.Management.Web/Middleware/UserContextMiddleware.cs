@@ -11,10 +11,12 @@ namespace FWU.Exam.Management.Web.Middleware;
 
 public class UserContextMiddleware(RequestDelegate next)
 {
+    // A fixed lifetime, not a sliding one: a sliding entry never expires while the user
+    // keeps working, so a removed role or a changed college would never take effect.
     private static readonly TimeSpan _userContextCacheDuration = TimeSpan.FromMinutes(2);
     private static readonly MemoryCacheEntryOptions _cacheOptions = new()
     {
-        SlidingExpiration = _userContextCacheDuration,
+        AbsoluteExpirationRelativeToNow = _userContextCacheDuration,
         Priority = CacheItemPriority.Normal
     };
 

@@ -52,6 +52,7 @@ public static class Permissions
     public const string GroupExamRegistration = "examregistration";
     public const string GroupExamSubjectResults = "examsubjectresults";
     public const string GroupResultRecords = "resultrecords";
+    public const string GroupResults = "results";
     public const string GroupExamCenters = "examcenters";
     public const string GroupAdmitCards = "admitcards";
     public const string GroupRetotaling = "retotaling";
@@ -205,6 +206,8 @@ public static class Permissions
 
     // Payment Reconciliation
     public const string PaymentReconciliationView = "paymentreconciliation.view";
+    // Settles or closes a payment on an admin's word, without the gateway: exam office only.
+    public const string PaymentReconciliationConfirm = "paymentreconciliation.confirm";
 
     // Payment History
     public const string PaymentHistoryView = "paymenthistory.view";
@@ -345,6 +348,10 @@ public static class Permissions
     // Result Records
     public const string ResultRecordsView = "resultrecords.view";
     public const string ResultRecordsManage = "resultrecords.manage";
+
+    // Result Import / Export
+    public const string ResultsImport = "results.import";
+    public const string ResultsExport = "results.export";
 
     // Exam Centers
     public const string ExamCentersView = "examcenters.view";
@@ -524,6 +531,7 @@ public static class Permissions
         (PaymentVerificationExport, "Export Payment Verification", GroupPaymentVerification, "Export payment verification list"),
 
         (PaymentReconciliationView, "View Payment Reconciliation", GroupPaymentReconciliation, "View and reconcile stuck pending payments"),
+        (PaymentReconciliationConfirm, "Confirm or Fail Payments Manually", GroupPaymentReconciliation, "Mark a pending payment as paid or failed without gateway verification"),
 
         (PaymentHistoryView, "View Payment History", GroupPaymentHistory, "Search all payment records regardless of status"),
 
@@ -632,7 +640,7 @@ public static class Permissions
         (ExamRegistrationEdit, "Edit Exam Registrations", GroupExamRegistration, "Edit existing exam registrations"),
         (ExamRegistrationDelete, "Delete Exam Registrations", GroupExamRegistration, "Delete exam registrations"),
         (ExamRegistrationVerify, "Verify Exam Registrations", GroupExamRegistration, "Verify exam registrations at college level"),
-        (ExamRegistrationApprove, "Approve Exam Registrations", GroupExamRegistration, "Approve exam registrations at admin level"),
+        (ExamRegistrationApprove, "Set Exam Registration Status", GroupExamRegistration, "Set an exam form's status directly on the create and edit pages (exam office)"),
 
         (ExamSubjectResultsView, "View Subject Results", GroupExamSubjectResults, "View subject-wise results"),
         (ExamSubjectResultsCreate, "Create Subject Results", GroupExamSubjectResults, "Enter subject-wise marks"),
@@ -641,6 +649,9 @@ public static class Permissions
 
         (ResultRecordsView, "View Result Records", GroupResultRecords, "View published result records"),
         (ResultRecordsManage, "Manage Result Records", GroupResultRecords, "Publish and manage result records"),
+
+        (ResultsImport, "Import Results", GroupResults, "Validate and import subject results from Excel"),
+        (ResultsExport, "Export Results", GroupResults, "Export subject results to Excel"),
 
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
@@ -728,13 +739,14 @@ public static class Permissions
             ExamTypesView, ExamTypesCreate, ExamTypesEdit,
             EntranceView, EntranceApprove, EntranceReject, EntranceExport,
             PaymentVerificationView, PaymentVerificationExport,
-            PaymentReconciliationView,
+            PaymentReconciliationView, PaymentReconciliationConfirm,
             PaymentHistoryView,
 
             GradingSchemesView, GradingSchemesCreate, GradingSchemesEdit,
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify, ExamRegistrationApprove,
             ExamSubjectResultsView, ExamSubjectResultsCreate, ExamSubjectResultsEdit,
             ResultRecordsView, ResultRecordsManage,
+            ResultsImport, ResultsExport,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,
@@ -772,7 +784,8 @@ public static class Permissions
             ReportsSubjectTriplicate,
 
             AuditLogView,
-            BackupRestoreManage,
+            // BackupRestoreManage is deliberately absent: a backup holds every tenant's
+            // data and a restore replaces it, so it stays with SuperAdmin.
         ],
 
         [Role.CollegeAdmin] =
@@ -794,6 +807,8 @@ public static class Permissions
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify,
             ExamSubjectResultsView,
             ResultRecordsView, ResultRecordsManage,
+            // ResultsImport and ResultsExport are deliberately absent: importing results
+            // is for the exam offices (super admin, faculty admin), not for colleges.
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             PracticalMarksView, PracticalMarksSubmit,

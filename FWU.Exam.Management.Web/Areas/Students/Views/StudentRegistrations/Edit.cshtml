@@ -386,10 +386,10 @@
                 '<td class="py-2 pr-4">' +
                     '<select name="Qualifications.BoardId" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs">' + getBoardOptions() + '</select>' +
                 '</td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.InstituteName" value="' + (data.institute || '') + '" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Institute" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.PassedYear" value="' + (data.year || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Year" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.Percentage" value="' + (data.pct || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="%" step="0.01" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.ExamRollNumber" value="' + (data.roll || '') + '" class="w-24 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Roll No" /></td>' +
+                '<td class="py-2 pr-4"><input name="Qualifications.InstituteName" value="' + esc(data.institute || '') + '" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Institute" /></td>' +
+                '<td class="py-2 pr-4"><input name="Qualifications.PassedYear" value="' + esc(data.year || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Year" /></td>' +
+                '<td class="py-2 pr-4"><input name="Qualifications.Percentage" value="' + esc(data.pct || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="%" step="0.01" /></td>' +
+                '<td class="py-2 pr-4"><input name="Qualifications.ExamRollNumber" value="' + esc(data.roll || '') + '" class="w-24 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Roll No" /></td>' +
                 '<td class="py-2 pr-4">' +
                     '<input type="file" name="Qualifications.DocumentFile_' + idx + '" class="w-28 text-xs" accept=".pdf,.jpg,.jpeg,.png" />' +
                 '</td>' +
@@ -442,7 +442,7 @@
                 dropdown.append('<option value="">Select District</option>');
                 $.each(data, function (index, item) {
                     var selected = selectedDistrictId && item.id == selectedDistrictId ? ' selected' : '';
-                    dropdown.append(`<option value="${item.id}"${selected}>${item.name}</option>`);
+                    dropdown.append(`<option value="${item.id}"${selected}>${esc(item.name)}</option>`);
                 });
                 dropdown.select2({ width: 'resolve' });
                 if (callback) callback();
@@ -468,7 +468,7 @@
                 dropdown.append('<option value="">Select Local Level</option>');
                 $.each(data, function (index, item) {
                     var selected = selectedLocalLevelId && item.id == selectedLocalLevelId ? ' selected' : '';
-                    dropdown.append(`<option value="${item.id}"${selected}>${item.name}</option>`);
+                    dropdown.append(`<option value="${item.id}"${selected}>${esc(item.name)}</option>`);
                 });
                 dropdown.select2({ width: 'resolve' });
                 if (callback) callback();
@@ -499,7 +499,7 @@
                     dropdown.append('<option value="">Select College</option>');
                     $.each(data, function (index, item) {
                         var selected = selectedCollegeId && item.id == selectedCollegeId ? 'selected' : '';
-                        dropdown.append(`<option value="${item.id}" ${selected}>${item.name}</option>`);
+                        dropdown.append(`<option value="${item.id}" ${selected}>${esc(item.name)}</option>`);
                     });
                     if (callback) callback();
             });
@@ -524,7 +524,7 @@
                     dropdown.append('<option value="">Select Program</option>');
                     $.each(data, function (i, item) {
                         var selected = selectedProgramId && item.id == selectedProgramId ? ' selected' : '';
-                        dropdown.append(`<option value="${item.id}"${selected}>${item.name}</option>`);
+                        dropdown.append(`<option value="${item.id}"${selected}>${esc(item.name)}</option>`);
                     });
                     if (callback) callback();
             });
@@ -660,7 +660,7 @@
                                     '<svg class="h-6 w-6 text-green-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
                                     '<div>' +
                                         '<p class="text-sm font-medium text-green-800">Registration Number Generated</p>' +
-                                        '<p class="mt-1 text-lg font-bold text-green-700 font-mono">' + res.registrationNumber + '</p>' +
+                                        '<p class="mt-1 text-lg font-bold text-green-700 font-mono">' + esc(res.registrationNumber) + '</p>' +
                                     '</div>' +
                                 '</div>';
                         }

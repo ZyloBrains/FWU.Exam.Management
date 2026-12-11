@@ -78,8 +78,8 @@ public class SubjectTriplicateService(AppDbContext context, IUserContext userCon
                 .ThenInclude(esr => esr.SubjectOffering)
                     .ThenInclude(so => so!.SubjectCatalog)
             .Where(er => er.ExamScheduleId == examScheduleId
-                      && er.IsActive
-                      && er.Status >= RegistrationStatus.CollegeVerified)
+                      && er.IsActive)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .AsNoTracking()
             .AsQueryable();
 

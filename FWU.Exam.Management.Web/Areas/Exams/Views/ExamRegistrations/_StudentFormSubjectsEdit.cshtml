@@ -30,11 +30,14 @@
         }
         else
         {
-            <form class="edit-subjects-form" asp-action="UpdateStudentFormSubjects" asp-area="Exams" method="post">
+            @* The form fills the modal and only the subject list scrolls, so a long
+               list stays reachable and Save stays on screen (overflow-hidden lets
+               the flex item shrink below its content). *@
+            <form class="edit-subjects-form flex flex-col flex-1 overflow-hidden" asp-action="UpdateStudentFormSubjects" asp-area="Exams" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.ExamRegistrationId" />
 
-                <div class="px-5 py-4 overflow-y-auto">
+                <div class="px-5 py-4 overflow-y-auto flex-1">
                     <div class="edit-subjects-error hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600"></div>
                     <p class="text-xs text-gray-500 mb-3">
                         Tick the subjects the student should be registered for. Unticked subjects will be removed from this exam form.

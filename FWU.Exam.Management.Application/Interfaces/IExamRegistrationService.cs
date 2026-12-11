@@ -10,12 +10,13 @@ public interface IExamRegistrationService
     Task<(List<ExamRegistration> Items, int TotalCount)> GetExamRegistrationsAsync(int page, int pageSize, string? search, string sort, string sortDir, int? examScheduleId = null, int? collegeId = null);
     Task<List<ExamRegistration>> GetFilteredItemsAsync(string? search, int? collegeId = null);
     Task<ExamRegistration?> GetExamRegistrationByIdAsync(int id);
-    Task CreateExamRegistrationAsync(ExamRegistration examRegistration);
-    Task UpdateExamRegistrationAsync(ExamRegistration examRegistration);
+    /// <summary>False when the college is outside the caller's scope. <paramref name="canSetStatus"/> is true only for the exam office.</summary>
+    Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus);
+    /// <summary>False when the registration (or its new college) is outside the caller's scope.</summary>
+    Task<bool> UpdateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus);
     Task DeleteExamRegistrationAsync(int id);
     Task<bool> ExamRegistrationExistsAsync(int id);
-    Task VerifyExamRegistrationAsync(int id);
-    Task ApproveExamRegistrationAsync(int id);
+    Task<bool> VerifyExamRegistrationAsync(int id);
     Task<(bool Success, string Message)> RejectExamRegistrationAsync(int id, string? reason);
     Task<ExamRegistrationSelectListsDto> GetSelectListDataAsync(ExamRegistration? examRegistration = null);
     Task<ExamFormsAdminResult> GetStudentExamFormsAsync(int? academicYearId, int? levelId, int? examScheduleId, string? search, int page, int pageSize);

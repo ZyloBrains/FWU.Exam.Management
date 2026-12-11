@@ -22,6 +22,7 @@ public class PublishResultsController(
     {
         var schedule = await context.ExamSchedules
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Include(s => s.SemesterInstance)
             .ThenInclude(s => s!.AcademicYear)
             .Include(s => s.Program)
@@ -52,14 +53,47 @@ public class PublishResultsController(
         if (!collegeId.HasValue)
             return View(new Application.DTOs.PublishResultsPreviewDto { ExamScheduleId = examScheduleId });
 
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId.Value))
+            return Forbid();
+
         var preview = await publishResultsService.GetPreviewAsync(examScheduleId, collegeId.Value);
         return View(preview ?? new Application.DTOs.PublishResultsPreviewDto { ExamScheduleId = examScheduleId });
+    }
+
+    /// <summary>
+    /// The marksheets of an exam and college, one page per student, to check and print
+    /// before the results are published. With <paramref name="examRegistrationId"/> only
+    /// that student's marksheet is shown.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Marksheets(int examScheduleId, int collegeId, int? examRegistrationId)
+    {
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId))
+            return Forbid();
+
+        var preview = await publishResultsService.GetPreviewAsync(examScheduleId, collegeId);
+        if (preview == null) return NotFound();
+
+        if (examRegistrationId.HasValue)
+        {
+            preview.Students = preview.Students
+                .Where(s => s.ExamRegistrationId == examRegistrationId.Value)
+                .ToList();
+
+            if (preview.Students.Count == 0) return NotFound();
+        }
+
+        ViewBag.SingleStudent = examRegistrationId.HasValue;
+        return View(preview);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Publish(int examScheduleId, int collegeId)
     {
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId))
+            return Forbid();
+
         var userId = userContext.UserId;
         var result = await publishResultsService.PublishResultsAsync(examScheduleId, collegeId, userId ?? "system");
 
@@ -78,14 +112,19 @@ public class PublishResultsController(
         return RedirectToAction("Preview", new { examScheduleId, collegeId });
     }
 
+    // The college and schedule ids arrive from the query string or a form, so both are
+    // checked against what the signed-in admin is allowed to manage: a college admin only
+    // their own college, a faculty admin only their faculty's colleges and programs.
+    private async Task<bool> CanManageResultsForAsync(int examScheduleId, int collegeId) =>
+        await context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId) &&
+        await context.ExamSchedules.AsNoTracking().ApplyScope(userContext).AnyAsync(s => s.Id == examScheduleId);
+
     private async Task<List<SelectListItem>> GetCollegesForScheduleAsync(int examScheduleId)
     {
         var query = context.ExamRegistrations
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Where(r => r.ExamScheduleId == examScheduleId && r.IsActive);
-
-        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-            query = query.Where(r => r.CollegeId == userContext.CollegeId.Value);
 
         return await query
             .Select(r => r.College!)

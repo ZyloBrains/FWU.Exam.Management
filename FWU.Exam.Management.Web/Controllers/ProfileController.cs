@@ -170,7 +170,7 @@ public class ProfileController(
             return RedirectToAction(nameof(Edit));
         }
 
-        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+        if (!FWU.Exam.Management.Domain.Validation.EmailAddressRules.IsValid(email))
         {
             TempData["ErrorMessage"] = "The email on your account is not a valid email address. Update it before requesting verification.";
             return RedirectToAction(nameof(Edit));
@@ -300,13 +300,13 @@ public class ProfileController(
             var trimmedEmail = email.Trim();
             if (trimmedEmail.Length > 50)
                 errors.Add("Email cannot exceed 50 characters.");
-            else if (!System.Text.RegularExpressions.Regex.IsMatch(trimmedEmail, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            else if (!FWU.Exam.Management.Domain.Validation.EmailAddressRules.IsValid(trimmedEmail))
                 errors.Add("Please enter a valid email address.");
 
             if (errors.Count == 0 && !string.Equals(trimmedEmail, user.Email, StringComparison.OrdinalIgnoreCase))
             {
                 var currentEmailValid = !string.IsNullOrWhiteSpace(user.Email)
-                    && System.Text.RegularExpressions.Regex.IsMatch(user.Email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+                    && FWU.Exam.Management.Domain.Validation.EmailAddressRules.IsValid(user.Email);
 
                 if (currentEmailValid && await userManager.IsEmailConfirmedAsync(user))
                 {

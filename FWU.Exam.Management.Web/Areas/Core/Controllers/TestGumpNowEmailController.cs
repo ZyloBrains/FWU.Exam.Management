@@ -1,12 +1,14 @@
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Web.Authorization;
 using FWU.Exam.Management.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
 [Area("Core")]
+[RequirePermission("gumpnowemail.edit")]
 public class TestGumpNowEmailController(IGumpNowEmailService gumpNowEmailService, IAuditLogWriter auditLogWriter) : Controller
 {
     public IActionResult Index()
@@ -20,6 +22,7 @@ public class TestGumpNowEmailController(IGumpNowEmailService gumpNowEmailService
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(TestGumpNowEmailViewModel model)
     {
         if (!ModelState.IsValid)

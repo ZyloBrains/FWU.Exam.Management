@@ -27,8 +27,15 @@ public class ExamRegistrationsController(
     IPermissionService permissionService,
     UserManager<AppUser> userManager,
     AppDbContext context,
-    IUserContext userContext) : Controller
+    IUserContext userContext,
+    IAuthorizationService authorizationService) : Controller
 {
+    // Status and SGPA decide who sits an exam and what a result says, so only the exam
+    // office (examregistration.approve) may set them from the create/edit forms.
+    private async Task<bool> CanSetStatusAsync() =>
+        (await authorizationService.AuthorizeAsync(
+            User, $"{RequirePermissionAttribute.PolicyPrefix}examregistration.approve")).Succeeded;
+
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "Id", string sortDir = "asc", int pageSize = 10, int? examScheduleId = null, int? collegeId = null)
     {
         var (items, totalCount) = await examRegistrationService.GetExamRegistrationsAsync(page, pageSize, search, sort, sortDir, examScheduleId, collegeId);
@@ -54,6 +61,7 @@ public class ExamRegistrationsController(
     {
         var selectLists = await examRegistrationService.GetSelectListDataAsync();
         PopulateDropdowns(selectLists);
+        ViewBag.CanSetStatus = await CanSetStatusAsync();
         return View();
     }
 
@@ -62,14 +70,19 @@ public class ExamRegistrationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("ExamScheduleId,CollegeId,AcademicYearId,ExamCenterId,ProgramsId,ExamRollNumber,FeeEnclosed,AttendancePercentage,RegistrationDate,Status,Remarks,IsActive")] ExamRegistration examRegistration)
     {
+        var canSetStatus = await CanSetStatusAsync();
         if (ModelState.IsValid)
         {
-            await examRegistrationService.CreateExamRegistrationAsync(examRegistration);
-            TempData["SuccessMessage"] = "Exam registration created successfully!";
-            return RedirectToAction(nameof(Index));
+            if (await examRegistrationService.CreateExamRegistrationAsync(examRegistration, canSetStatus))
+            {
+                TempData["SuccessMessage"] = "Exam registration created successfully!";
+                return RedirectToAction(nameof(Index));
+            }
+            ModelState.AddModelError(nameof(ExamRegistration.CollegeId), "You can only create registrations for a college you manage.");
         }
         var selectLists = await examRegistrationService.GetSelectListDataAsync(examRegistration);
         PopulateDropdowns(selectLists, examRegistration);
+        ViewBag.CanSetStatus = canSetStatus;
         return View(examRegistration);
     }
 
@@ -83,6 +96,7 @@ public class ExamRegistrationsController(
 
         var selectLists = await examRegistrationService.GetSelectListDataAsync(examRegistration);
         PopulateDropdowns(selectLists, examRegistration);
+        ViewBag.CanSetStatus = await CanSetStatusAsync();
         return View(examRegistration);
     }
 
@@ -93,11 +107,13 @@ public class ExamRegistrationsController(
     {
         if (id != examRegistration.Id) return NotFound();
 
+        var canSetStatus = await CanSetStatusAsync();
         if (ModelState.IsValid)
         {
             try
             {
-                await examRegistrationService.UpdateExamRegistrationAsync(examRegistration);
+                if (!await examRegistrationService.UpdateExamRegistrationAsync(examRegistration, canSetStatus))
+                    return NotFound();
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -110,6 +126,7 @@ public class ExamRegistrationsController(
         }
         var selectLists = await examRegistrationService.GetSelectListDataAsync(examRegistration);
         PopulateDropdowns(selectLists, examRegistration);
+        ViewBag.CanSetStatus = canSetStatus;
         return View(examRegistration);
     }
 
@@ -152,18 +169,10 @@ public class ExamRegistrationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Verify(int id, int? academicYearId, int? levelId, int? examScheduleId, string? search, int page = 1)
     {
-        await examRegistrationService.VerifyExamRegistrationAsync(id);
-        TempData["SuccessMessage"] = "Student exam form approved successfully!";
-        return RedirectToAction(nameof(StudentForms), new { academicYearId, levelId, examScheduleId, search, page });
-    }
-
-    [RequirePermission("examregistration.approve")]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(int id, int? academicYearId, int? levelId, int? examScheduleId, string? search, int page = 1)
-    {
-        await examRegistrationService.ApproveExamRegistrationAsync(id);
-        TempData["SuccessMessage"] = "Exam registration approved successfully!";
+        if (await examRegistrationService.VerifyExamRegistrationAsync(id))
+            TempData["SuccessMessage"] = "Student exam form approved successfully!";
+        else
+            TempData["ErrorMessage"] = "This exam form could not be approved. It may already be processed or is not one of your college's forms.";
         return RedirectToAction(nameof(StudentForms), new { academicYearId, levelId, examScheduleId, search, page });
     }
 
@@ -219,7 +228,6 @@ public class ExamRegistrationsController(
             : new List<string>();
 
         ViewBag.ShowActions = showActions;
-        ViewBag.CanAdminApprove = userPerms.Contains("examregistration.approve");
         ViewBag.CanEditSubjects = userPerms.Contains("examregistration.edit");
         ViewBag.CanReject = userPerms.Contains("examregistration.verify");
         ViewBag.AcademicYearId = academicYearId;
@@ -309,7 +317,7 @@ public class ExamRegistrationsController(
 
         foreach (var item in items)
         {
-            sb.AppendLine($"{item.Id},{(item.ApplicationVoucher?.StudentName ?? "").EscapeCsv()},{(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "").EscapeCsv()},{(item.ExamSchedule?.ExamScheduleName ?? "").EscapeCsv()},{(item.College?.Name ?? "").EscapeCsv()},{item.Status},{item.RegistrationDate?.ToString("yyyy-MM-dd")},{item.FeeEnclosed}");
+            sb.AppendLine($"{item.Id},{(item.ApplicationVoucher?.StudentName ?? "").EscapeCsv()},{(item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "").EscapeCsv()},{(item.ExamSchedule?.ExamScheduleName ?? "").EscapeCsv()},{(item.College?.Name ?? "").EscapeCsv()},{RegistrationStatusOptions.Label(item.Status).EscapeCsv()},{item.RegistrationDate?.ToString("yyyy-MM-dd")},{item.FeeEnclosed}");
         }
 
         var csvBytes = Encoding.UTF8.GetBytes(sb.ToString());
@@ -347,7 +355,7 @@ public class ExamRegistrationsController(
             worksheet.Cell(row, 3).Value = item.ApplicationVoucher?.StudentRegistration?.RegistrationNumber ?? "";
             worksheet.Cell(row, 4).Value = item.ExamSchedule?.ExamScheduleName ?? "";
             worksheet.Cell(row, 5).Value = item.College?.Name ?? "";
-            worksheet.Cell(row, 6).Value = item.Status.ToString();
+            worksheet.Cell(row, 6).Value = RegistrationStatusOptions.Label(item.Status);
             worksheet.Cell(row, 7).Value = item.RegistrationDate?.ToString("yyyy-MM-dd") ?? "";
             worksheet.Cell(row, 8).Value = item.FeeEnclosed;
             row++;

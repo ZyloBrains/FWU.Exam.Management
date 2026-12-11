@@ -70,10 +70,13 @@
                         <label asp-for="RegistrationDate" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Registration Date</label>
                         <input asp-for="RegistrationDate" type="date" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" />
                     </div>
-                    <div>
-                        <label asp-for="Status" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Status</label>
-                        <select asp-for="Status" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" asp-items="Html.GetEnumSelectList<FWU.Exam.Management.Domain.Enums.RegistrationStatus>()"></select>
-                    </div>
+                    @if (ViewBag.CanSetStatus as bool? ?? false)
+                    {
+                        <div>
+                            <label asp-for="Status" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Status</label>
+                            <select asp-for="Status" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" asp-items="FWU.Exam.Management.Web.Helpers.RegistrationStatusOptions.For(Html, Model?.Status)"></select>
+                        </div>
+                    }
                     <div>
                         <label asp-for="Remarks" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
                         <textarea asp-for="Remarks" rows="2" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>

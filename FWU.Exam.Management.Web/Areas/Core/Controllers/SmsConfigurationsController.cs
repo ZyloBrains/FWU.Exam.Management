@@ -1,5 +1,6 @@
 using System.Text;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FWU.Exam.Management.Infrastructure;
@@ -7,11 +8,15 @@ using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Extensions;
+using FWU.Exam.Management.Domain.Validation;
 using FWU.Exam.Management.Web.Authorization;
 
 namespace FWU.Exam.Management.Web.Areas.Core.Controllers;
 
+// These settings are shared by every tenant and hold the gateway key, so they belong
+// to the system administrator only, whatever permissions a tenant's roles have.
 [Area("Core")]
+[Authorize(Roles = Role.SuperAdmin)]
 [RequirePermission("sms.view")]
 public class SmsConfigurationsController(AppDbContext context, IAuditLogWriter auditLogWriter) : Controller
 {
@@ -170,6 +175,9 @@ public class SmsConfigurationsController(AppDbContext context, IAuditLogWriter a
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,ApiUrl,ApiKey,Mode,Tags,IsActive")] SmsConfiguration smsConfiguration)
     {
+        if (!MessagingGatewayRules.IsAllowedUrl(smsConfiguration.ApiUrl))
+            ModelState.AddModelError(nameof(SmsConfiguration.ApiUrl), MessagingGatewayRules.NotAllowedMessage);
+
         if (ModelState.IsValid)
         {
             context.Add(smsConfiguration);
@@ -198,6 +206,9 @@ public class SmsConfigurationsController(AppDbContext context, IAuditLogWriter a
     public async Task<IActionResult> Edit(int id, [Bind("Id,ApiUrl,ApiKey,Mode,Tags,IsActive")] SmsConfiguration smsConfiguration)
     {
         if (id != smsConfiguration.Id) return NotFound();
+
+        if (!MessagingGatewayRules.IsAllowedUrl(smsConfiguration.ApiUrl))
+            ModelState.AddModelError(nameof(SmsConfiguration.ApiUrl), MessagingGatewayRules.NotAllowedMessage);
 
         if (ModelState.IsValid)
         {

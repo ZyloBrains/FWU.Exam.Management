@@ -27,6 +27,45 @@ public class StudentDashboardService(
     // re-executed once per schedule per helper in the Exam Forms listing.
     private readonly Dictionary<string, List<int>> _studentExamRegistrationIdsCache = new(StringComparer.Ordinal);
 
+    // Exam Forms / Dashboard evaluate eligibility once per re-exam schedule, and
+    // PayExamFee calls both helpers again. Memoize the per-semester answers for the
+    // lifetime of the request instead of re-running the same result query N times.
+    private readonly Dictionary<(string UserId, int SemesterId, int ProgramId), List<ExamSubjectResult>> _latestResultsCache = [];
+    private readonly Dictionary<(string UserId, int SemesterId, int ProgramId), bool> _hasAnyResultsCache = [];
+
+    // Dashboard, Profile, PayExamFee, ApplyAgain and several helpers all resolve
+    // the same admission for the signed-in user within one request.
+    private readonly Dictionary<string, StudentAdmission?> _studentAdmissionCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StudentAdmission?> _admissionByAppUserCache = new(StringComparer.Ordinal);
+
+    private void InvalidateSemesterResultCaches()
+    {
+        _latestResultsCache.Clear();
+        _hasAnyResultsCache.Clear();
+    }
+
+    private void InvalidateAdmissionCaches(string userId)
+    {
+        _studentAdmissionCache.Remove(userId);
+        _admissionByAppUserCache.Remove(userId);
+    }
+
+    private async Task<StudentAdmission?> FindAdmissionByAppUserIdAsync(string userId)
+    {
+        if (_admissionByAppUserCache.TryGetValue(userId, out var cached))
+            return cached;
+
+        // Preserve the old admission choice: prefer an active row, then the newest.
+        var admission = await context.StudentAdmissions!
+            .AsNoTracking()
+            .OrderByDescending(sa => sa.IsActive)
+            .ThenByDescending(sa => sa.Id)
+            .FirstOrDefaultAsync(sa => sa.AppUserId == userId);
+
+        _admissionByAppUserCache[userId] = admission;
+        return admission;
+    }
+
     public async Task<StudentRegistration?> GetStudentRegistrationByEmailAsync(string email)
     {
         return await RegistrationQuery()
@@ -35,9 +74,7 @@ public class StudentDashboardService(
 
     public async Task<StudentRegistration?> GetStudentRegistrationByUserIdAsync(string userId)
     {
-        var admission = await context.StudentAdmissions!
-            .AsNoTracking()
-            .FirstOrDefaultAsync(sa => sa.AppUserId == userId);
+        var admission = await FindAdmissionByAppUserIdAsync(userId);
         if (admission != null)
         {
             var registration = await RegistrationQuery()
@@ -594,15 +631,9 @@ public class StudentDashboardService(
 
             if (target.IsSupplementary && previousScheduleIds is { Count: > 0 })
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == offeringId
-                               && previousScheduleIds.Contains(esr.ExamScheduleId ?? 0)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                // Only this student's own earlier result is carried forward.
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, studentRegistrationId, offeringId, previousScheduleIds);
 
                 if (previousResult != null)
                 {
@@ -659,6 +690,8 @@ public class StudentDashboardService(
         }
 
         await context.SaveChangesAsync();
+        _studentExamRegistrationIdsCache.Remove(userId);
+        InvalidateSemesterResultCaches();
         logger.LogInformation("ReapplyExamRegistrationAsync: ExamRegistration {RegId} re-applied for scheduleId={ScheduleId}, userId={UserId}, subjects={SubjectCount}",
             target.Id, examScheduleId, userId, finalIds.Count);
 
@@ -778,6 +811,35 @@ public class StudentDashboardService(
         return registrations;
     }
 
+    public async Task<ExamSubjectResult?> GetOwnPublishedSubjectResultAsync(string userId, int examSubjectResultId)
+    {
+        var ownFormIds = await GetStudentExamRegistrationIdsAsync(userId);
+        if (ownFormIds.Count == 0) return null;
+
+        var result = await context.ExamSubjectResults!
+            .AsNoTracking()
+            .Include(esr => esr.SubjectOffering)
+                .ThenInclude(so => so!.SubjectCatalog)
+            .Include(esr => esr.ExamRegistration)
+            .FirstOrDefaultAsync(esr => esr.Id == examSubjectResultId
+                                     && esr.IsActive
+                                     && ownFormIds.Contains(esr.ExamRegistrationId));
+        if (result?.ExamRegistration == null) return null;
+
+        // Marks are the student's to see only once the result is published, which is
+        // what puts it on their marksheet.
+        var registration = await GetStudentRegistrationByUserIdAsync(userId);
+        if (string.IsNullOrEmpty(registration?.RegistrationNumber)) return null;
+
+        var examScheduleId = result.ExamRegistration.ExamScheduleId;
+        var published = await context.ResultRecords!
+            .AsNoTracking()
+            .AnyAsync(rr => rr.RegistrationNumber == registration.RegistrationNumber
+                         && rr.ExamScheduleId == examScheduleId);
+
+        return published ? result : null;
+    }
+
     public async Task<List<ExamSubjectResult>> GetExamSubjectResultsForStudentAsync(string userId, int examScheduleId)
     {
         var studentErIds = await GetStudentExamRegistrationIdsAsync(userId);
@@ -801,10 +863,133 @@ public class StudentDashboardService(
             .ToList();
     }
 
+    public async Task<PaymentCompletionOutcome> CompletePaymentOnceAsync(
+        int logId, string reference, string responseData, string? responseMessage, Func<Task> completeRegistrationAsync)
+    {
+        var snapshot = await context.Set<PaymentRequestLog>()
+            .AsNoTracking()
+            .Where(prl => prl.Id == logId)
+            .Select(prl => new { prl.PaymentProvider, prl.PaymentRequestLogStatus, prl.ExamScheduleId, prl.StudentRegistrationId })
+            .FirstOrDefaultAsync();
+        if (snapshot == null)
+            return PaymentCompletionOutcome.NotFound;
+        if (snapshot.PaymentRequestLogStatus == 1)
+            return PaymentCompletionOutcome.AlreadyCompleted;
+
+        // Only real gateway references are deduplicated across logs. Waiver and manual
+        // confirmation references are internal and say nothing about money received.
+        var isGatewayProvider =
+            string.Equals(snapshot.PaymentProvider, PaymentProviders.Khalti, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(snapshot.PaymentProvider, PaymentProviders.Esewa, StringComparison.OrdinalIgnoreCase);
+        var settlementKey = isGatewayProvider && !string.IsNullOrWhiteSpace(reference)
+            ? $"{snapshot.PaymentProvider}:{reference.Trim()}"
+            : null;
+
+        if (settlementKey != null)
+        {
+            // Covers rows completed before GatewaySettlementKey existed; the unique index
+            // covers two logs racing each other with the same reference.
+            var usedByAnotherLog = await context.Set<PaymentRequestLog>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(prl => prl.Id != logId
+                              && prl.PaymentRequestLogStatus == 1
+                              && (prl.GatewaySettlementKey == settlementKey
+                                  || (prl.PaymentProvider == snapshot.PaymentProvider
+                                      && (prl.ProviderTransactionId == reference || prl.TransactionId == reference))));
+            if (usedByAnotherLog)
+            {
+                logger.LogWarning("CompletePaymentOnceAsync: reference {Reference} already settled another log; refusing to complete logId={LogId}",
+                    reference, logId);
+                return PaymentCompletionOutcome.DuplicateGatewayTransaction;
+            }
+        }
+
+        // Join the caller's transaction when there is one; otherwise own it.
+        var transaction = context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+        try
+        {
+            // Two different logs for the same student and schedule (a double click that
+            // created two payment attempts) must not both create an exam registration.
+            // The registration step checks "does one exist?" before inserting, so the
+            // completions are run one at a time per student and schedule. The lock is
+            // released when the transaction ends.
+            if (snapshot.StudentRegistrationId.HasValue && context.Database.IsSqlServer())
+            {
+                var lockResource = $"exam-form:{snapshot.ExamScheduleId}:{snapshot.StudentRegistrationId.Value}";
+                await context.Database.ExecuteSqlInterpolatedAsync($@"
+DECLARE @lockResult int;
+EXEC @lockResult = sp_getapplock @Resource = {lockResource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.', 1;");
+            }
+
+            // The claim: exactly one caller can move the log from "not paid" to "paid".
+            // A concurrent caller blocks on the row lock until this transaction ends,
+            // then matches zero rows (or proceeds, if this one rolled back).
+            int claimed;
+            try
+            {
+                claimed = await context.Set<PaymentRequestLog>()
+                    .Where(prl => prl.Id == logId && prl.PaymentRequestLogStatus != 1)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(prl => prl.PaymentRequestLogStatus, (int?)1)
+                        .SetProperty(prl => prl.PaymentStatus, PaymentStatusValues.Completed)
+                        .SetProperty(prl => prl.GatewaySettlementKey, settlementKey));
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 2601 or 2627)
+            {
+                // Unique index on GatewaySettlementKey: another log completed with the
+                // same gateway reference between the check above and this statement.
+                if (transaction != null) await transaction.RollbackAsync();
+                logger.LogWarning("CompletePaymentOnceAsync: reference {Reference} was settled concurrently by another log; logId={LogId} left untouched",
+                    reference, logId);
+                return PaymentCompletionOutcome.DuplicateGatewayTransaction;
+            }
+
+            if (claimed == 0)
+            {
+                if (transaction != null) await transaction.RollbackAsync();
+                return PaymentCompletionOutcome.AlreadyCompleted;
+            }
+
+            await completeRegistrationAsync();
+            await UpdatePaymentRequestLogAsync(logId, reference, true, responseData, responseMessage);
+
+            if (transaction != null) await transaction.CommitAsync();
+            return PaymentCompletionOutcome.Completed;
+        }
+        catch
+        {
+            if (transaction != null) await transaction.RollbackAsync();
+            // Drop half-saved entities so a later SaveChanges on this context cannot
+            // write the "paid" state that was just rolled back.
+            context.ChangeTracker.Clear();
+            throw;
+        }
+        finally
+        {
+            if (transaction != null) await transaction.DisposeAsync();
+        }
+    }
+
     public async Task UpdatePaymentRequestLogAsync(int logId, string transactionId, bool isSuccess, string responseData, string? responseMessage = null)
     {
         var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(prl => prl.Id == logId);
         if (log == null) return;
+
+        // The claim in CompletePaymentOnceAsync is a set-based UPDATE the change tracker
+        // does not see, so refresh a previously tracked copy before deciding anything.
+        await context.Entry(log).ReloadAsync();
+
+        // A completed payment is final: a late or replayed "failed" callback must not
+        // turn a paid log back into an unpaid one.
+        if (!isSuccess && log.PaymentRequestLogStatus == 1)
+        {
+            logger.LogWarning("UpdatePaymentRequestLogAsync: ignored a failure update for completed logId={LogId}", logId);
+            return;
+        }
 
         log.TransactionId = transactionId;
         log.ProviderTransactionId = string.IsNullOrEmpty(transactionId) ? log.ProviderTransactionId : transactionId;
@@ -997,26 +1182,16 @@ public class StudentDashboardService(
             .AsNoTracking()
             .FirstOrDefaultAsync(sr => sr.Id == studentRegistrationId);
 
-        var admission = await context.StudentAdmissions!
-            .AsNoTracking()
-            .FirstOrDefaultAsync(sa => sa.AppUserId == userId);
+        var admission = await FindAdmissionByAppUserIdAsync(userId);
 
-        if (admission == null && studentReg != null)
+        // A student's admission is the one their own registration points at. It is never
+        // picked by college and program: that hands a classmate's admission, semester
+        // enrolment and fee exemption to whichever student applies first, for good.
+        if (admission == null && studentReg?.StudentAdmissionId != null)
         {
             admission = await context.StudentAdmissions!
                 .AsNoTracking()
-                .FirstOrDefaultAsync(sa => sa.CollegeId == studentReg.CollegeId
-                                        && sa.ProgramsId == studentReg.ProgramId
-                                        && sa.IsActive);
-
-            if (admission == null && schedule.CollegeId > 0)
-            {
-                admission = await context.StudentAdmissions!
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(sa => sa.CollegeId == schedule.CollegeId
-                                            && sa.ProgramsId == schedule.ProgramId
-                                            && sa.IsActive);
-            }
+                .FirstOrDefaultAsync(sa => sa.Id == studentReg.StudentAdmissionId.Value);
         }
 
         if (admission != null && string.IsNullOrEmpty(admission.AppUserId))
@@ -1028,6 +1203,7 @@ public class StudentDashboardService(
             {
                 trackedAdmission.AppUserId = userId;
                 await context.SaveChangesAsync();
+                InvalidateAdmissionCaches(userId);
                 logger.LogInformation("CreateExamRegistrationAsync: Linked AppUserId={UserId} to admissionId={AdmissionId}", userId, trackedAdmission.Id);
             }
         }
@@ -1098,6 +1274,7 @@ public class StudentDashboardService(
             IsActive = true,
             IsAppliedByStudent = true,
             ApplicationVoucherId = voucher.Id,
+            StudentRegistrationId = studentReg?.Id,
             IsSupplementary = IsReExamType(schedule.ExamType?.Name)
         };
 
@@ -1108,6 +1285,7 @@ public class StudentDashboardService(
         }
         await context.SaveChangesAsync();
         _studentExamRegistrationIdsCache.Remove(userId);
+        InvalidateSemesterResultCaches();
         logger.LogInformation("CreateExamRegistrationAsync: ExamRegistration created. RegId={RegId}, ScheduleId={ScheduleId}, UserId={UserId}, VoucherId={VoucherId}", registration.Id, examScheduleId, userId, voucher.Id);
 
         // Resolve the batch grading scheme once so every row created below is
@@ -1153,16 +1331,9 @@ public class StudentDashboardService(
 
             if (registration.IsSupplementary && previousScheduleIds != null && previousScheduleIds.Count > 0)
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == subjectOfferingId
-                               && esr.ExamScheduleId.HasValue
-                               && previousScheduleIds.Contains(esr.ExamScheduleId.Value)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                // Only this student's own earlier result is carried forward.
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, studentReg?.Id, subjectOfferingId, previousScheduleIds);
 
                 if (previousResult != null)
                 {
@@ -1244,6 +1415,10 @@ public class StudentDashboardService(
 
     public async Task<bool> HasAnyExamResultsInSemesterAsync(string userId, int semesterId, int programId)
     {
+        var cacheKey = (userId, semesterId, programId);
+        if (_hasAnyResultsCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
         var scheduleIds = await context.ExamSchedules!
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -1253,12 +1428,20 @@ public class StudentDashboardService(
             .Select(es => es.Id)
             .ToListAsync();
 
-        if (scheduleIds.Count == 0) return false;
+        if (scheduleIds.Count == 0)
+        {
+            _hasAnyResultsCache[cacheKey] = false;
+            return false;
+        }
 
         var studentErIds = await GetStudentExamRegistrationIdsAsync(userId);
-        if (studentErIds.Count == 0) return false;
+        if (studentErIds.Count == 0)
+        {
+            _hasAnyResultsCache[cacheKey] = false;
+            return false;
+        }
 
-        return await context.ExamSubjectResults!
+        var hasResults = await context.ExamSubjectResults!
             .AsNoTracking()
             .Where(esr => esr.ExamScheduleId.HasValue
                        && scheduleIds.Contains(esr.ExamScheduleId.Value)
@@ -1268,6 +1451,9 @@ public class StudentDashboardService(
                        && studentErIds.Contains(esr.ExamRegistrationId)
                        && !string.IsNullOrEmpty(esr.GradeLetter))
             .AnyAsync();
+
+        _hasAnyResultsCache[cacheKey] = hasResults;
+        return hasResults;
     }
 
     public async Task<bool> IsEligibleForReExamAsync(string userId, ExamSchedule schedule, StudentRegistration student)
@@ -1375,6 +1561,10 @@ public class StudentDashboardService(
 
     private async Task<List<ExamSubjectResult>> GetLatestResultsPerSubjectForSemesterAsync(string userId, int semesterId, int programId)
     {
+        var cacheKey = (userId, semesterId, programId);
+        if (_latestResultsCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
         var scheduleIds = await context.ExamSchedules!
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -1384,33 +1574,65 @@ public class StudentDashboardService(
             .Select(es => es.Id)
             .ToListAsync();
 
-        if (scheduleIds.Count == 0) return [];
+        if (scheduleIds.Count == 0)
+        {
+            _latestResultsCache[cacheKey] = [];
+            return [];
+        }
 
         var studentErIds = await GetStudentExamRegistrationIdsAsync(userId);
 
-        // Keep the legacy fallback (no voucher-linked registrations -> all results
-        // for the semester) but as a separate branch. The old "empty || contains"
-        // OR made EF emit a predicate that prevented an index seek on ExamScheduleId
-        // for every student who does have registrations.
-        var registrationQuery = context.ExamRegistrations!
+        // Never fall back to "all results for the semester" when the student has no
+        // voucher-linked registrations: that matched every student's graded rows,
+        // leaked other students' failures and drove the database to 100% DTU.
+        // Legacy admin-created registrations have no student link at all, so the
+        // only safe answer for this student is "no results".
+        if (studentErIds.Count == 0)
+        {
+            _latestResultsCache[cacheKey] = [];
+            return [];
+        }
+
+        // Project only the columns the eligibility checks need. Loading the full
+        // 30+ column rows just to group them in memory was the other half of the
+        // cost: every re-exam schedule repeated the same wide result set.
+        var rows = await context.ExamRegistrations!
             .AsNoTracking()
-            .Where(er => scheduleIds.Contains(er.ExamScheduleId) && er.IsActive);
-
-        if (studentErIds.Count > 0)
-            registrationQuery = registrationQuery.Where(er => studentErIds.Contains(er.Id));
-
-        var results = await registrationQuery
+            .Where(er => scheduleIds.Contains(er.ExamScheduleId)
+                      && er.IsActive
+                      && studentErIds.Contains(er.Id))
             .SelectMany(er => er.ExamSubjectResults!)
             .Where(esr => esr.IsActive
                        && (!string.IsNullOrEmpty(esr.GradeLetter)
                         || !string.IsNullOrEmpty(esr.GradeLetterTheory)
                         || !string.IsNullOrEmpty(esr.GradeLetterPractical)))
+            .OrderByDescending(esr => esr.Id)
+            .Select(esr => new
+            {
+                esr.Id,
+                esr.SubjectOfferingId,
+                esr.GradeLetter,
+                esr.GradeLetterTheory,
+                esr.GradeLetterPractical
+            })
             .ToListAsync();
 
-        return results
-            .GroupBy(esr => esr.SubjectOfferingId)
-            .Select(g => g.OrderByDescending(esr => esr.Id).First())
+        // Ordered by Id descending, so the first row per offering is the latest.
+        var results = rows
+            .GroupBy(r => r.SubjectOfferingId)
+            .Select(g => g.First())
+            .Select(r => new ExamSubjectResult
+            {
+                Id = r.Id,
+                SubjectOfferingId = r.SubjectOfferingId,
+                GradeLetter = r.GradeLetter,
+                GradeLetterTheory = r.GradeLetterTheory,
+                GradeLetterPractical = r.GradeLetterPractical
+            })
             .ToList();
+
+        _latestResultsCache[cacheKey] = results;
+        return results;
     }
 
     private static bool IsFailedResult(ExamSubjectResult esr) =>
@@ -1457,37 +1679,34 @@ public class StudentDashboardService(
 
     private async Task<StudentAdmission?> ResolveStudentAdmissionAsync(string userId)
     {
-        var admission = await context.StudentAdmissions!
-            .AsNoTracking()
-            .OrderByDescending(sa => sa.IsActive)
-            .ThenByDescending(sa => sa.Id)
-            .FirstOrDefaultAsync(sa => sa.AppUserId == userId);
-        if (admission != null) return admission;
+        if (_studentAdmissionCache.TryGetValue(userId, out var cached))
+            return cached;
 
-        var user = await context.Users.FindAsync(userId);
-        if (user?.UserName == null) return null;
-
-        var sr = await context.StudentRegistrations!
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.RegistrationNumber == user.UserName);
-        if (sr == null) return null;
-
-        if (sr.StudentAdmissionId.HasValue)
+        var resolved = await FindAdmissionByAppUserIdAsync(userId);
+        if (resolved == null)
         {
-            return await context.StudentAdmissions!
-                .AsNoTracking()
-                .FirstOrDefaultAsync(sa => sa.Id == sr.StudentAdmissionId.Value);
+            var user = await context.Users.FindAsync(userId);
+            if (user?.UserName != null)
+            {
+                var sr = await context.StudentRegistrations!
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.RegistrationNumber == user.UserName);
+
+                // Only the admission the student's own registration points at. A student
+                // whose registration has none yet has no admission here; the old fallback
+                // (newest active admission in the same college and program) showed them a
+                // classmate's semester and, worse, a classmate's fee exemption.
+                if (sr?.StudentAdmissionId != null)
+                {
+                    resolved = await context.StudentAdmissions!
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(sa => sa.Id == sr.StudentAdmissionId.Value);
+                }
+            }
         }
 
-        if (!sr.ProgramId.HasValue) return null;
-
-        return await context.StudentAdmissions!
-            .AsNoTracking()
-            .OrderByDescending(sa => sa.IsActive)
-            .ThenByDescending(sa => sa.Id)
-            .FirstOrDefaultAsync(sa => sa.CollegeId == sr.CollegeId
-                                    && sa.ProgramsId == sr.ProgramId
-                                    && sa.IsActive);
+        _studentAdmissionCache[userId] = resolved;
+        return resolved;
     }
 
     public async Task<bool> IsStudentFeeExemptAsync(string userId)
@@ -2173,6 +2392,16 @@ public class StudentDashboardService(
     {
         var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(prl => prl.Id == logId);
         if (log == null) return null;
+
+        await context.Entry(log).ReloadAsync();
+
+        // A completed payment is final: a repeat callback that can no longer be
+        // verified must not push a paid log back to "pending verification".
+        if (log.PaymentRequestLogStatus == 1)
+        {
+            logger.LogWarning("MarkPaymentLogPendingVerificationAsync: ignored for completed logId={LogId}", logId);
+            return log;
+        }
 
         log.PaymentRequestLogStatus = 3;
         log.PaymentStatus = PaymentStatusValues.Pending;

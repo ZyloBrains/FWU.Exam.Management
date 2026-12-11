@@ -11,10 +11,12 @@ using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
+[EnableRateLimiting("account-recovery")]
 public class ForgotPasswordModel(UserManager<AppUser> userManager, INotificationService notificationService, IAuditLogWriter auditLogWriter) : PageModel
 {
 

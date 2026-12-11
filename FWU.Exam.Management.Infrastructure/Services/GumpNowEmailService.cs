@@ -74,7 +74,14 @@ public class GumpNowEmailService(AppDbContext context, HttpClient httpClient) : 
 
         try
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, config.ApiUrl)
+            // The address comes from the database. Never post the gateway key anywhere
+            // but the provider, whatever has been saved there.
+            if (!FWU.Exam.Management.Domain.Validation.MessagingGatewayRules.TryGetAllowedUri(config.ApiUrl, out var gatewayUri))
+                throw new InvalidOperationException(
+                    "Message not sent: the configured gateway address is not the provider's. " +
+                    FWU.Exam.Management.Domain.Validation.MessagingGatewayRules.NotAllowedMessage);
+
+            var request = new HttpRequestMessage(HttpMethod.Post, gatewayUri)
             {
                 Content = JsonContent.Create(payload)
             };

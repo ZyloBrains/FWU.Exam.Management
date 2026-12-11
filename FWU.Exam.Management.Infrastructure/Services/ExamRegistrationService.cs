@@ -55,6 +55,7 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
     {
         return await context.ExamRegistrations
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Include(e => e.ExamSchedule)
             .Include(e => e.College)
             .Include(e => e.ExamCenter)
@@ -67,26 +68,73 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
-    public async Task CreateExamRegistrationAsync(ExamRegistration examRegistration)
+    // Every by-id read and write below goes through the caller's scope, so a college
+    // admin can only touch their own college's registrations.
+    private IQueryable<ExamRegistration> ScopedRegistrations() =>
+        context.ExamRegistrations.ApplyScope(userContext);
+
+    private Task<bool> IsCollegeInScopeAsync(int collegeId) =>
+        context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId);
+
+    public async Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
+        if (!await IsCollegeInScopeAsync(examRegistration.CollegeId))
+            return false;
+
+        // Only the exam office picks a status or SGPA. Everyone else starts a registration
+        // as Pending and moves it through Verify / Approve.
+        if (!canSetStatus)
+        {
+            examRegistration.Status = RegistrationStatus.Pending;
+            examRegistration.Sgpa = null;
+        }
+        else if (!Enum.IsDefined(examRegistration.Status))
+        {
+            examRegistration.Status = RegistrationStatus.Pending;
+        }
+
         context.ExamRegistrations.Add(examRegistration);
         await context.SaveChangesAsync();
+        return true;
     }
 
-    public async Task UpdateExamRegistrationAsync(ExamRegistration examRegistration)
+    public async Task<bool> UpdateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
-        var existing = await context.ExamRegistrations.FindAsync(examRegistration.Id);
-        if (existing != null)
+        var existing = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == examRegistration.Id);
+        if (existing == null)
+            return false;
+
+        if (examRegistration.CollegeId != existing.CollegeId && !await IsCollegeInScopeAsync(examRegistration.CollegeId))
+            return false;
+
+        // Copy only what the edit form posts. Tenant, voucher, symbol number, roll-number
+        // coding and the verification trail are not on the form and must stay as stored.
+        existing.ExamScheduleId = examRegistration.ExamScheduleId;
+        existing.CollegeId = examRegistration.CollegeId;
+        existing.AcademicYearId = examRegistration.AcademicYearId;
+        existing.ExamCenterId = examRegistration.ExamCenterId;
+        existing.ProgramsId = examRegistration.ProgramsId;
+        existing.ExamRollNumber = examRegistration.ExamRollNumber;
+        existing.FeeEnclosed = examRegistration.FeeEnclosed;
+        existing.AttendancePercentage = examRegistration.AttendancePercentage;
+        existing.RegistrationDate = examRegistration.RegistrationDate;
+        existing.Remarks = examRegistration.Remarks;
+        existing.IsActive = examRegistration.IsActive;
+
+        if (canSetStatus)
         {
-            examRegistration.TenantId = existing.TenantId;
-            context.Entry(existing).CurrentValues.SetValues(examRegistration);
-            await context.SaveChangesAsync();
+            if (Enum.IsDefined(examRegistration.Status))
+                existing.Status = examRegistration.Status;
+            existing.Sgpa = examRegistration.Sgpa;
         }
+
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteExamRegistrationAsync(int id)
     {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
+        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
         if (examRegistration != null)
         {
             examRegistration.IsActive = false;
@@ -96,31 +144,20 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
 
     public async Task<bool> ExamRegistrationExistsAsync(int id)
     {
-        return await context.ExamRegistrations.AnyAsync(e => e.Id == id);
+        return await ScopedRegistrations().AnyAsync(e => e.Id == id);
     }
 
-    public async Task VerifyExamRegistrationAsync(int id)
+    public async Task<bool> VerifyExamRegistrationAsync(int id)
     {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
-        if (examRegistration != null && examRegistration.Status == RegistrationStatus.Pending)
-        {
-            examRegistration.Status = RegistrationStatus.CollegeVerified;
-            examRegistration.VerifiedByUsername = await ResolveUsernameAsync();
-            examRegistration.VerifiedDate = DateTime.UtcNow;
-            await context.SaveChangesAsync();
-        }
-    }
+        var examRegistration = await ScopedRegistrations().FirstOrDefaultAsync(e => e.Id == id);
+        if (examRegistration == null || examRegistration.Status != RegistrationStatus.Pending)
+            return false;
 
-    public async Task ApproveExamRegistrationAsync(int id)
-    {
-        var examRegistration = await context.ExamRegistrations.FindAsync(id);
-        if (examRegistration != null && examRegistration.Status == RegistrationStatus.CollegeVerified)
-        {
-            examRegistration.Status = RegistrationStatus.AdminVerified;
-            examRegistration.AdminVerifiedByUsername = await ResolveUsernameAsync();
-            examRegistration.AdminVerifiedDate = DateTime.UtcNow;
-            await context.SaveChangesAsync();
-        }
+        examRegistration.Status = RegistrationStatus.CollegeVerified;
+        examRegistration.VerifiedByUsername = await ResolveUsernameAsync();
+        examRegistration.VerifiedDate = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return true;
     }
 
     public async Task<(bool Success, string Message)> RejectExamRegistrationAsync(int id, string? reason)
@@ -446,35 +483,28 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                           && so.Semester != null && so.Semester.Number == semesterNumber
                           && (so.CurriculumVersionId == null
                               || (so.CurriculumVersionId != null && versionedLegs.Contains(so.CurriculumVersionId.Value))))
-                .OrderBy(so => so.DisplayOrder)
                 .ToListAsync();
 
-            offerings = [];
-            foreach (var leg in candidateLegs)
-            {
-                var legRows = pool.Where(so => so.CurriculumVersionId == leg).ToList();
-                if (legRows.Count == 0) continue;
-                if (selectedIds.Count == 0 || legRows.Any(so => selectedIds.Contains(so.Id)))
-                {
-                    offerings = legRows;
-                    break;
-                }
-                if (offerings.Count == 0)
-                {
-                    offerings = legRows;
-                }
-            }
+            offerings = PickEditableOfferings(pool, candidateLegs, selectedIds);
         }
         else if (semesterNumber > 0)
         {
-            offerings = await context.SubjectOfferings
+            // Regular forms: the schedule year's curriculum version, else the
+            // unversioned subjects - the same list the student chose from when
+            // applying (StudentDashboardService.GetSubjectOfferingsForScheduleAsync).
+            var candidateLegs = new List<int?>();
+            if (resolvedVersion.HasValue) candidateLegs.Add(resolvedVersion);
+            candidateLegs.Add(null);
+
+            var pool = await context.SubjectOfferings
                 .AsNoTracking()
                 .Include(so => so.SubjectCatalog)
                 .Where(so => so.ProgramId == schedule.ProgramId
                           && so.Semester != null && so.Semester.Number == semesterNumber
                           && (resolvedVersion == null || so.CurriculumVersionId == resolvedVersion.Value || so.CurriculumVersionId == null))
-                .OrderBy(so => so.DisplayOrder)
                 .ToListAsync();
+
+            offerings = PickEditableOfferings(pool, candidateLegs, selectedIds);
         }
         else
         {
@@ -501,6 +531,34 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             .ToList();
 
         return dto;
+    }
+
+    // The subjects an exam form can be edited to. A "leg" is the set of offerings
+    // of one curriculum version (null = unversioned). The form keeps the leg it
+    // already uses (first candidate holding a registered subject), else the first
+    // candidate with active subjects. Only active subjects are offered, as on the
+    // student's apply page: old copies of a subject are kept inactive, and listing
+    // them repeated each subject many times. A subject the form already has stays
+    // listed even if inactive or from another leg, so saving never drops it unseen.
+    private static List<SubjectOffering> PickEditableOfferings(
+        List<SubjectOffering> pool, List<int?> candidateLegs, HashSet<int> selectedIds)
+    {
+        var legIndex = candidateLegs.FindIndex(leg =>
+            pool.Any(so => so.CurriculumVersionId == leg && selectedIds.Contains(so.Id)));
+        if (legIndex < 0)
+        {
+            legIndex = candidateLegs.FindIndex(leg =>
+                pool.Any(so => so.CurriculumVersionId == leg && so.IsActive));
+        }
+        var hasLeg = legIndex >= 0;
+        var chosenLeg = hasLeg ? candidateLegs[legIndex] : null;
+
+        return pool
+            .Where(so => selectedIds.Contains(so.Id)
+                      || (hasLeg && so.CurriculumVersionId == chosenLeg && so.IsActive))
+            .OrderBy(so => so.DisplayOrder)
+            .ThenBy(so => so.Id)
+            .ToList();
     }
 
     public async Task<(bool Success, string Message)> UpdateRegistrationSubjectsAsync(
@@ -632,6 +690,10 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             }
         }
 
+        // Marks are only ever carried forward from this same student's earlier result.
+        var formStudentRegistrationId = matchedLog.StudentRegistrationId
+            ?? await ExamRegistrationBinder.ResolveStudentRegistrationIdAsync(context, er);
+
         HashSet<int>? previousScheduleIds = null;
         if (isReExam)
         {
@@ -670,15 +732,8 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
 
             if (isReExam && previousScheduleIds is { Count: > 0 })
             {
-                var previousResult = await context.ExamSubjectResults!
-                    .AsNoTracking()
-                    .Where(esr => esr.SubjectOfferingId == offeringId
-                               && previousScheduleIds.Contains(esr.ExamScheduleId ?? 0)
-                               && esr.ExamRegistration != null
-                               && esr.ExamRegistration.IsActive
-                               && esr.IsActive)
-                    .OrderByDescending(esr => esr.Id)
-                    .FirstOrDefaultAsync();
+                var previousResult = await ExamRegistrationBinder.FindPreviousResultForStudentAsync(
+                    context, formStudentRegistrationId, offeringId, previousScheduleIds);
 
                 if (previousResult != null)
                 {
@@ -1176,7 +1231,6 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                 VerifiedByUsername = er.VerifiedByUsername,
                 VerifiedDate = er.VerifiedDate,
                 CanApprove = er.Status == RegistrationStatus.Pending,
-                CanAdminApprove = er.Status == RegistrationStatus.CollegeVerified,
                 CanEditSubjects = canEditSubjects
             };
         }).ToList();

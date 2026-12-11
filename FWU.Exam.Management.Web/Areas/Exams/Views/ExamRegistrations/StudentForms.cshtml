@@ -216,21 +216,6 @@
                                         data-id="@item.ExamRegistrationId" data-show-actions="false" title="View Detail">
                                     <i class="fas fa-eye text-xs"></i>
                                 </button>
-                                @if (item.CanAdminApprove && HasPerm("examregistration.approve"))
-                                {
-                                    <form method="post" asp-action="Approve" asp-area="Exams" onsubmit="return confirm('Final approve this student exam form?');">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@item.ExamRegistrationId" />
-                                        <input type="hidden" name="academicYearId" value="@currentAcademicYearId" />
-                                        <input type="hidden" name="levelId" value="@currentLevelId" />
-                                        <input type="hidden" name="examScheduleId" value="@currentExamScheduleId" />
-                                        <input type="hidden" name="search" value="@currentSearch" />
-                                        <input type="hidden" name="page" value="@currentPage" />
-                                        <button type="submit" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors" title="Final Approve">
-                                            <i class="fas fa-check-double text-xs"></i>
-                                        </button>
-                                    </form>
-                                }
                             </div>
                         </td>
                     </tr>
@@ -275,21 +260,6 @@
                             data-id="@item.ExamRegistrationId" data-show-actions="true"><i class="fas fa-edit mr-1"></i> Edit</button>
                     <button type="button" class="review-btn flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
                             data-id="@item.ExamRegistrationId" data-show-actions="false"><i class="fas fa-eye mr-1"></i> Detail</button>
-                    @if (item.CanAdminApprove && HasPerm("examregistration.approve"))
-                    {
-                        <form method="post" asp-action="Approve" asp-area="Exams" onsubmit="return confirm('Final approve this student exam form?');">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@item.ExamRegistrationId" />
-                            <input type="hidden" name="academicYearId" value="@currentAcademicYearId" />
-                            <input type="hidden" name="levelId" value="@currentLevelId" />
-                            <input type="hidden" name="examScheduleId" value="@currentExamScheduleId" />
-                            <input type="hidden" name="search" value="@currentSearch" />
-                            <input type="hidden" name="page" value="@currentPage" />
-                            <button type="submit" class="flex-1 text-center py-2 text-xs font-medium text-emerald-600 bg-emerald-50 rounded-lg hover:bg-emerald-100">
-                                <i class="fas fa-check-double mr-1"></i> Final Approve
-                            </button>
-                        </form>
-                    }
                 </div>
             </div>
         }
@@ -371,14 +341,14 @@
             $schedule.select2({ minimumResultsForSearch: -1, width: 'resolve' });
 
             function resetSelect($sel, placeholder) {
-                $sel.select2('destroy').empty().append('<option value="">' + placeholder + '</option>').select2({ minimumResultsForSearch: -1, width: 'resolve' });
+                $sel.select2('destroy').empty().append('<option value="">' + esc(placeholder) + '</option>').select2({ minimumResultsForSearch: -1, width: 'resolve' });
             }
 
             function fillSelect($sel, items, placeholder, selected) {
-                $sel.select2('destroy').empty().append('<option value="">' + placeholder + '</option>');
+                $sel.select2('destroy').empty().append('<option value="">' + esc(placeholder) + '</option>');
                 if (items && items.length) {
                     items.forEach(function (item) {
-                        $sel.append('<option value="' + item.id + '">' + item.name + '</option>');
+                        $sel.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                     });
                 }
                 $sel.val(selected || '').select2({ minimumResultsForSearch: -1, width: 'resolve' });
@@ -495,13 +465,9 @@
                 }
             });
 
+            // The app's top-right toast (_ToastMessages), so every message looks the same.
             function showToast(message, isSuccess) {
-                var $toast = $('<div class="fixed top-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2"></div>')
-                    .addClass(isSuccess ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')
-                    .html('<i class="fas ' + (isSuccess ? 'fa-check-circle' : 'fa-exclamation-circle') + '"></i><span></span>');
-                $toast.find('span').text(message);
-                $('body').append($toast);
-                setTimeout(function () { $toast.fadeOut(300, function () { $toast.remove(); }); }, 4000);
+                window.appToast.show(message, isSuccess ? 'success' : 'error');
             }
 
             $(document).on('submit', '.edit-subjects-form', function (e) {

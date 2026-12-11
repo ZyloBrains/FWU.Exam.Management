@@ -34,6 +34,21 @@ public interface IStudentDashboardService
     Task<int> CreatePaymentRequestLogAsync(int examScheduleId, int studentRegistrationId, decimal amount, string paymentMethod, string invoiceNumber, string? fullName = null, string? email = null, string? mobileNumber = null, string? dateOfBirthAd = null, string? transactionUuid = null);
     Task<int> CreatePaymentRequestLogWithSubjectsAsync(int examScheduleId, int studentRegistrationId, decimal amount, string paymentMethod, string invoiceNumber, Dictionary<int, ReExamLegs> subjectSelection, string? fullName = null, string? email = null, string? mobileNumber = null, string? dateOfBirthAd = null, string? transactionUuid = null);
     Task UpdatePaymentRequestLogAsync(int logId, string transactionId, bool isSuccess, string responseData, string? responseMessage = null);
+
+    /// <summary>
+    /// Completes a payment log exactly once. The log is claimed with a single conditional
+    /// UPDATE, then <paramref name="completeRegistrationAsync"/> runs and the completion is
+    /// recorded, all in one database transaction. A second caller for the same log (repeat
+    /// callback, double click, reconciliation racing a callback) gets
+    /// <see cref="PaymentCompletionOutcome.AlreadyCompleted"/> and the registration step is
+    /// not run again. If the registration step throws, nothing is committed.
+    /// </summary>
+    /// <param name="logId">The payment log to complete.</param>
+    /// <param name="reference">Gateway transaction reference (or an internal reference for waivers and manual confirmation).</param>
+    /// <param name="responseData">Raw gateway payload stored on the response log.</param>
+    /// <param name="responseMessage">Human-readable note stored on the response log.</param>
+    /// <param name="completeRegistrationAsync">Creates or revives the exam registration for this payment.</param>
+    Task<PaymentCompletionOutcome> CompletePaymentOnceAsync(int logId, string reference, string responseData, string? responseMessage, Func<Task> completeRegistrationAsync);
     Task UpdatePaymentRequestLogTransactionIdAsync(int logId, string transactionId);
 
     /// <summary>
@@ -54,6 +69,11 @@ public interface IStudentDashboardService
     Task CreateExamRegistrationAsync(int examScheduleId, string userId, decimal amount, List<int> subjectOfferingIds, int studentRegistrationId, Dictionary<int, ReExamLegs>? subjectLegs = null);
     Task<List<ExamRegistration>> GetStudentExamRegistrationsAsync(string userId);
     Task<List<ExamSubjectResult>> GetExamSubjectResultsForStudentAsync(string userId, int examScheduleId);
+    /// <summary>
+    /// One subject result, only when it sits on one of this student's own exam forms and
+    /// the result for that exam has been published to them. Null for anyone else's.
+    /// </summary>
+    Task<ExamSubjectResult?> GetOwnPublishedSubjectResultAsync(string userId, int examSubjectResultId);
     Task<int?> GetCurrentSemesterIdForStudentAsync(string userId);
     Task<Semester?> GetCurrentSemesterForStudentAsync(string userId);
     Task<bool> HasFailedSubjectsInSemesterAsync(string userId, int semesterId, int programId);

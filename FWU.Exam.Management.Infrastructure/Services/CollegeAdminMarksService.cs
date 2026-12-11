@@ -555,13 +555,15 @@ public class CollegeAdminMarksService(
 
         var result = new BulkSaveResult { Success = true };
 
-        var validRegistrationIds = await context.ExamRegistrations
+        // Registration id -> the tenant that owns it. A new result row is stored in its
+        // registration's tenant, never a fixed one, so the owning faculty can see it.
+        var registrationTenants = await context.ExamRegistrations
             .Where(er => er.ExamScheduleId == dto.ExamScheduleId
                 && er.CollegeId == effectiveCollege
-                && er.IsActive
-                && er.Status >= RegistrationStatus.CollegeVerified)
-            .Select(er => er.Id)
-            .ToHashSetAsync();
+                && er.IsActive)
+            .Where(RegistrationStatusRules.Cleared)
+            .Select(er => new { er.Id, er.TenantId })
+            .ToDictionaryAsync(er => er.Id, er => er.TenantId);
 
         Dictionary<int, int?> batchSchemes = [];
         if (isReExam)
@@ -595,7 +597,7 @@ public class CollegeAdminMarksService(
         {
             try
             {
-                if (!validRegistrationIds.Contains(student.ExamRegistrationId)) continue;
+                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationTenantId)) continue;
 
                 ExamSubjectResult? entity = isReExam
                     ? resultsByRegistration.GetValueOrDefault(student.ExamRegistrationId)
@@ -606,7 +608,7 @@ public class CollegeAdminMarksService(
                 {
                     entity = new ExamSubjectResult
                     {
-                        TenantId = 1,
+                        TenantId = registrationTenantId,
                         ExamRegistrationId = student.ExamRegistrationId,
                         ExamTypeId = schedule.ExamTypeId,
                         SubjectOfferingId = dto.SubjectOfferingId,
@@ -1011,7 +1013,7 @@ public class CollegeAdminMarksService(
                 {
                     var newResult = new ExamSubjectResult
                     {
-                        TenantId = 1,
+                        TenantId = examReg.TenantId,
                         ExamRegistrationId = examReg.Id,
                         ExamTypeId = examTypeId,
                         SubjectOfferingId = subjectOfferingId,

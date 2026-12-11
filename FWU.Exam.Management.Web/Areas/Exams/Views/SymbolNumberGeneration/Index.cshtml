@@ -54,7 +54,7 @@
     {
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 text-center">
             <i class="fas fa-info-circle text-3xl text-gray-300 mb-3"></i>
-            <p class="text-sm text-gray-500">No verified registrations found for this schedule.</p>
+            <p class="text-sm text-gray-500">No exam forms approved by the college for this schedule.</p>
         </div>
     }
 
@@ -282,7 +282,7 @@
                     </div>
                     <div>
                         <div class="text-sm font-semibold text-green-800">All Symbol Numbers Assigned</div>
-                        <div class="text-xs text-green-600">Every verified student in this schedule has a symbol number. You can still correct individual numbers below.</div>
+                        <div class="text-xs text-green-600">Every approved student in this schedule has a symbol number. You can still correct individual numbers below.</div>
                     </div>
                 </div>
             </div>
@@ -378,7 +378,8 @@
                                         @if (!string.IsNullOrEmpty(s.SymbolNumber))
                                         {
                                             <form method="post" asp-action="UnassignSymbolNumber" asp-area="Exams"
-                                                  onsubmit="return confirm('Unassign symbol number @s.SymbolNumber for @s.StudentName?');">
+                                                  data-confirm="Unassign symbol number @s.SymbolNumber for @s.StudentName?"
+                                                  onsubmit="return confirm(this.dataset.confirm);">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="registrationId" value="@s.RegistrationId" />
                                                 <input type="hidden" name="examScheduleId" value="@Model.ExamScheduleId" />
@@ -445,7 +446,7 @@
             });
             if (ids.length === 0) {
                 e.preventDefault();
-                alert('No assigned students are visible on this page.');
+                appToast.warning('No assigned students are visible on this page.');
                 return;
             }
             if (!confirm('Unassign all ' + ids.length + ' symbol number(s) shown on this page? They can be regenerated anytime.')) {

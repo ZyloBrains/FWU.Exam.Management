@@ -172,7 +172,7 @@
 
             $.getJSON(tenantUrl("/Subjects/SubjectOfferings/GetSemestersByProgram"), { programId: programId }, function (data) {
                 var html = '<option value="">-- Select Semester --</option>' + data.map(function (s) {
-                    return '<option value="' + s.semesterId + '">' + s.semesterName + '</option>';
+                    return '<option value="' + s.semesterId + '">' + esc(s.semesterName) + '</option>';
                 }).join('');
                 $('#SemesterId').html(html);
                 initSelect2('#SemesterId');
@@ -196,7 +196,7 @@
 
             $.getJSON(tenantUrl("/Subjects/SubjectOfferings/GetCurriculumVersionsByProgram"), { programId: programId }, function (data) {
                 var html = '<option value="">-- Select Curriculum Version --</option>' + data.map(function (v) {
-                    return '<option value="' + v.id + '">' + v.name + '</option>';
+                    return '<option value="' + v.id + '">' + esc(v.name) + '</option>';
                 }).join('');
                 versionSelect.html(html);
                 initSelect2('#CurriculumVersionId');
@@ -221,11 +221,11 @@
                     if (response.success) {
                         location.reload();
                     } else {
-                        alert('Error: ' + response.message);
+                        appToast.error(response.message);
                     }
                 },
                 error: function () {
-                    alert('An error occurred while archiving.');
+                    appToast.error('An error occurred while archiving.');
                 }
             });
         }

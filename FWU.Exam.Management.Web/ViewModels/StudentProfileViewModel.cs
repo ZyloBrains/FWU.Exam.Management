@@ -144,6 +144,11 @@ public class ExamPaymentViewModel
 
 public class MarksheetViewModel
 {
+    /// <summary>
+    /// True once the result is published. An unpublished marksheet names the exam only:
+    /// it carries no subjects, grades, GPA or pass/fail outcome.
+    /// </summary>
+    public bool IsPublished { get; set; }
     public string? RegistrationNumber { get; set; }
     public string? StudentName { get; set; }
     public string? Program { get; set; }

@@ -215,7 +215,7 @@
                 var ddl = $('#LevelId');
                 ddl.empty().append('<option value="">Select Level</option>');
                 $.each(data, function (i, item) {
-                    ddl.append('<option value="' + item.id + '">' + item.levelName + '</option>');
+                    ddl.append('<option value="' + item.id + '">' + esc(item.levelName) + '</option>');
                 });
                 ddl.select2('destroy').select2({ width: 'resolve', minimumResultsForSearch: 0 });
                 @if (isSearchResult)
@@ -229,7 +229,7 @@
 
         function resetDropdown(selector, placeholder) {
             $(selector).select2('destroy');
-            $(selector).empty().append('<option value="">' + placeholder + '</option>');
+            $(selector).empty().append('<option value="">' + esc(placeholder) + '</option>');
             $(selector).prop('disabled', true);
             $(selector).select2({ width: 'resolve', minimumResultsForSearch: 0 });
         }
@@ -271,7 +271,7 @@
                 var ddl = $('#ProgramId');
                 ddl.empty().append('<option value="">Select Program</option>');
                 $.each(data, function (i, item) {
-                    ddl.append('<option value="' + item.id + '">' + item.name + '</option>');
+                    ddl.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                 });
                 enableDropdown('#ProgramId');
                 @if (isSearchResult)
@@ -298,7 +298,7 @@
                 var ddl = $('#SemesterId');
                 ddl.empty().append('<option value="">Select Year Part</option>');
                 $.each(data, function (i, item) {
-                    ddl.append('<option value="' + item.id + '">' + item.name + '</option>');
+                    ddl.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                 });
                 enableDropdown('#SemesterId');
                 @if (isSearchResult)
@@ -325,7 +325,7 @@
                 var ddl = $('#ExamTypeId');
                 ddl.empty().append('<option value="">Select Exam Type</option>');
                 $.each(data, function (i, item) {
-                    ddl.append('<option value="' + item.id + '">' + item.name + '</option>');
+                    ddl.append('<option value="' + item.id + '">' + esc(item.name) + '</option>');
                 });
                 enableDropdown('#ExamTypeId');
                 @if (isSearchResult)
@@ -352,7 +352,7 @@
                 var ddl = $('#SubjectOfferingId');
                 ddl.empty().append('<option value="">Select Subject</option>');
                 $.each(data, function (i, item) {
-                    ddl.append('<option value="' + item.id + '">' + item.code + ' - ' + item.name + '</option>');
+                    ddl.append('<option value="' + item.id + '">' + esc(item.code) + ' - ' + esc(item.name) + '</option>');
                 });
                 enableDropdown('#SubjectOfferingId');
                 @if (isSearchResult)

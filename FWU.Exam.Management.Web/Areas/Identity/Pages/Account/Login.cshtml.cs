@@ -14,12 +14,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using FWU.Exam.Management.Infrastructure.Data.Models;
+using FWU.Exam.Management.Web.Helpers;
 
 namespace FWU.Exam.Management.Web.Areas.Identity.Pages.Account;
 
 [AllowAnonymous]
+[EnableRateLimiting("login")]
 public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUser> userManager, AppDbContext context, ILogger<LoginModel> logger, IAuditLogWriter auditLogWriter, ITenantContext tenantContext) : PageModel
 {
     private const string MustChangePasswordClaimType = "must_change_password";
@@ -100,12 +103,47 @@ public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUse
                     await auditLogWriter.LogAsync(ActivityTypes.UserLoginLockedOut,
                         $"Login blocked for locked-out user {Input.EmailOrRegNumber}",
                         new { username = Input.EmailOrRegNumber, reason = "locked_out" }, AuditSeverity.Warning);
-                    return RedirectToPage("./Lockout");
+                    return await AccountLockoutPageHelper.RedirectToLockoutAsync(this, userManager, user);
                 }
 
                 if (!await userManager.CheckPasswordAsync(user, Input.Password))
                 {
                     logger.LogWarning("Login failed for {Input} - invalid password", Input.EmailOrRegNumber);
+
+                    // Identity does not enforce lockout unless failed attempts are recorded.
+                    // Ensure existing accounts participate too, not only newly created ones.
+                    var lockoutEnabledResult = await userManager.SetLockoutEnabledAsync(user, true);
+                    if (!lockoutEnabledResult.Succeeded)
+                    {
+                        logger.LogError("Could not enable lockout for user {UserId}: {Errors}",
+                            user.Id, string.Join("; ", lockoutEnabledResult.Errors.Select(error => error.Code)));
+                        ModelState.AddModelError(string.Empty, "Unable to process the sign-in attempt. Please try again.");
+                        return Page();
+                    }
+
+                    var accessFailedResult = await userManager.AccessFailedAsync(user);
+                    if (!accessFailedResult.Succeeded)
+                    {
+                        logger.LogError("Could not record a failed sign-in for user {UserId}: {Errors}",
+                            user.Id, string.Join("; ", accessFailedResult.Errors.Select(error => error.Code)));
+                        if (await userManager.IsLockedOutAsync(user))
+                        {
+                            return await AccountLockoutPageHelper.RedirectToLockoutAsync(this, userManager, user);
+                        }
+
+                        ModelState.AddModelError(string.Empty, "Unable to process the sign-in attempt. Please try again.");
+                        return Page();
+                    }
+
+                    if (await userManager.IsLockedOutAsync(user))
+                    {
+                        logger.LogWarning("User account locked out after repeated failures: {Input}", Input.EmailOrRegNumber);
+                        await auditLogWriter.LogAsync(ActivityTypes.UserLoginLockedOut,
+                            $"Login blocked for locked-out user {Input.EmailOrRegNumber}",
+                            new { username = Input.EmailOrRegNumber, reason = "max_failed_attempts" }, AuditSeverity.Warning);
+                        return await AccountLockoutPageHelper.RedirectToLockoutAsync(this, userManager, user);
+                    }
+
                     await auditLogWriter.LogAsync(ActivityTypes.UserLoginFailed,
                         $"Login failed for {Input.EmailOrRegNumber} - user not found or invalid credentials",
                         new { username = Input.EmailOrRegNumber, reason = "invalid_credentials" }, AuditSeverity.Warning);
@@ -123,6 +161,15 @@ public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUse
                         new { username = Input.EmailOrRegNumber, reason = "email_not_confirmed" }, AuditSeverity.Warning);
                     ModelState.AddModelError(string.Empty,
                         "Please verify your email before logging in with it. You can also log in with your registration number, or resend the verification email.");
+                    return Page();
+                }
+
+                var resetFailuresResult = await userManager.ResetAccessFailedCountAsync(user);
+                if (!resetFailuresResult.Succeeded)
+                {
+                    logger.LogError("Could not reset failed sign-in state for user {UserId}: {Errors}",
+                        user.Id, string.Join("; ", resetFailuresResult.Errors.Select(error => error.Code)));
+                    ModelState.AddModelError(string.Empty, "Unable to complete the sign-in. Please try again.");
                     return Page();
                 }
 

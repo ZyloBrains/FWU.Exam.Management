@@ -7,6 +7,7 @@ using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Interfaces;
+using FWU.Exam.Management.Infrastructure.Data;
 using FWU.Exam.Management.Infrastructure.Data.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public class PaymentReconciliationService(
     INotificationService notificationService,
     UserManager<AppUser> userManager,
     IAuditLogWriter auditLogWriter,
+    IUserContext userContext,
     ILogger<PaymentReconciliationService> logger) : IPaymentReconciliationService
 {
     // Prevents two concurrent "Check All Pending" runs (e.g. two admins clicking
@@ -29,10 +31,18 @@ public class PaymentReconciliationService(
     // processing the same payments. Static because the service is scoped.
     private static readonly SemaphoreSlim _batchLock = new(1, 1);
 
+    // Every admin-facing read and write goes through this, so a college admin can only
+    // list, verify, confirm or fail payments of their own college's students. The
+    // background poller has no signed-in user and uses AllTenantLogs() instead.
+    private IQueryable<PaymentRequestLog> ScopedLogs() =>
+        context.Set<PaymentRequestLog>().ApplyScope(userContext);
+
+    private IQueryable<PaymentRequestLog> AllTenantLogs() => context.Set<PaymentRequestLog>();
+
     public async Task<(List<PaymentReconciliationListDto> Items, int TotalCount)> GetPendingPaymentsAsync(
         string? search, DateTime? fromDate, DateTime? toDate, int page, int pageSize)
     {
-        var query = context.Set<PaymentRequestLog>()
+        var query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)
@@ -80,9 +90,12 @@ public class PaymentReconciliationService(
         return (items, totalCount);
     }
 
-    public async Task<PaymentReconciliationResult> ReconcilePaymentAsync(int logId)
+    public Task<PaymentReconciliationResult> ReconcilePaymentAsync(int logId) =>
+        ReconcilePaymentCoreAsync(logId, ScopedLogs());
+
+    private async Task<PaymentReconciliationResult> ReconcilePaymentCoreAsync(int logId, IQueryable<PaymentRequestLog> logs)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await logs
             .Include(l => l.PaymentType)
             .FirstOrDefaultAsync(l => l.Id == logId);
 
@@ -265,10 +278,16 @@ public class PaymentReconciliationService(
     private async Task<PaymentReconciliationResult> CompletePaymentAsync(
         PaymentRequestLog log, string transactionCode, string responseData, string responseMessage)
     {
-        await CompleteExamRegistrationAsync(log);
+        // Claim the log, create the registration and record the completion in one
+        // transaction, so a student callback, a second admin or the background poller
+        // working on the same payment cannot complete it twice.
+        var outcome = await dashboardService.CompletePaymentOnceAsync(
+            log.Id, transactionCode, responseData, responseMessage,
+            () => CompleteExamRegistrationAsync(log));
 
-        // Update log status.
-        await UpdateLogAsync(log, transactionCode, true, responseData, responseMessage);
+        var notCompleted = await DescribeUncompletedOutcomeAsync(log, transactionCode, outcome);
+        if (notCompleted != null)
+            return notCompleted;
 
         // Send notification.
         await SendConfirmationAsync(log, transactionCode);
@@ -284,6 +303,33 @@ public class PaymentReconciliationService(
             Message = "Payment verified and completed successfully.",
             GatewayStatus = "COMPLETE"
         };
+    }
+
+    // Maps every outcome except Completed to the result shown to the admin; returns
+    // null when this call completed the payment and the caller should carry on.
+    private async Task<PaymentReconciliationResult?> DescribeUncompletedOutcomeAsync(
+        PaymentRequestLog log, string reference, PaymentCompletionOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case PaymentCompletionOutcome.Completed:
+                return null;
+
+            case PaymentCompletionOutcome.AlreadyCompleted:
+                return new PaymentReconciliationResult { Success = true, Message = "Payment is already marked as paid." };
+
+            case PaymentCompletionOutcome.DuplicateGatewayTransaction:
+                var message = $"Gateway transaction '{reference}' has already settled another payment. This payment was not confirmed; manual review required.";
+                await LogResponseAsync(log, reference, message, success: false);
+                await auditLogWriter.LogAsync(ActivityTypes.PaymentVerificationFailed,
+                    "Gateway transaction reference already used by another payment log",
+                    new { logId = log.Id, invoice = log.InvoiceNumber, reference, reason = "duplicate_gateway_transaction" },
+                    AuditSeverity.Warning, entityName: "PaymentRequestLog", entityId: log.Id.ToString());
+                return new PaymentReconciliationResult { Success = false, Message = message };
+
+            default:
+                return new PaymentReconciliationResult { Success = false, Message = "Payment log not found." };
+        }
     }
 
     // Replicates the canonical post-payment registration logic (see
@@ -357,8 +403,11 @@ public class PaymentReconciliationService(
                     return admission.AppUserId;
             }
 
-            // Try by registration number == user name.
-            if (!string.IsNullOrWhiteSpace(studentReg?.RegistrationNumber))
+            // Try by registration number == user name, unless another registration in any
+            // tenant carries the same number: the account of that name may belong to the
+            // other registration's student.
+            if (!string.IsNullOrWhiteSpace(studentReg?.RegistrationNumber)
+                && !await RegistrationNumberOwnership.IsHeldByAnotherRegistrationAsync(context, studentReg.RegistrationNumber, studentReg.Id))
             {
                 var byRegNumber = await userManager.FindByNameAsync(studentReg.RegistrationNumber);
                 if (byRegNumber != null) return byRegNumber.Id;
@@ -390,32 +439,6 @@ public class PaymentReconciliationService(
         {
             logger.LogWarning(ex, "SendConfirmationAsync: failed to send notification for logId={LogId}", log.Id);
         }
-    }
-
-    private async Task UpdateLogAsync(PaymentRequestLog log, string transactionId, bool isSuccess, string responseData, string? responseMessage = null)
-    {
-        log.TransactionId = transactionId;
-        if (!string.IsNullOrEmpty(transactionId))
-            log.ProviderTransactionId = transactionId;
-        log.PaymentRequestLogStatus = isSuccess ? 1 : 0;
-        log.PaymentStatus = isSuccess ? PaymentStatusValues.Completed : PaymentStatusValues.Failed;
-        if (isSuccess)
-        {
-            log.PaidAt ??= DateTime.UtcNow;
-            log.VerifiedAt ??= DateTime.UtcNow;
-        }
-        context.Set<PaymentRequestLog>().Update(log);
-
-        context.Set<PaymentResponseLog>().Add(new PaymentResponseLog
-        {
-            PaymentRequestLogId = log.Id,
-            ResponseTimestamp = DateTime.UtcNow,
-            IsSuccess = isSuccess,
-            ResponseMessage = responseMessage ?? (isSuccess ? "Payment reconciled via gateway" : "Payment failed during reconciliation"),
-            FullResponse = responseData
-        });
-
-        await context.SaveChangesAsync();
     }
 
     private async Task LogResponseAsync(PaymentRequestLog log, string? transactionId, string message, bool success)
@@ -511,7 +534,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentReconciliationResult> MarkPaymentFailedAsync(int logId, string reason)
     {
-        var log = await context.Set<PaymentRequestLog>().FirstOrDefaultAsync(l => l.Id == logId);
+        var log = await ScopedLogs().FirstOrDefaultAsync(l => l.Id == logId);
         if (log == null)
             return new PaymentReconciliationResult { Success = false, Message = "Payment log not found." };
 
@@ -546,7 +569,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentReconciliationResult> ConfirmPaymentManuallyAsync(int logId, string? remark)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await ScopedLogs()
             .Include(l => l.PaymentType)
             .FirstOrDefaultAsync(l => l.Id == logId);
         if (log == null)
@@ -558,16 +581,22 @@ public class PaymentReconciliationService(
         if (log.PaymentRequestLogStatus == 2)
             return new PaymentReconciliationResult { Success = false, Message = "This payment was already closed as terminal (could not be confirmed)." };
 
-        // Complete the registration (paid status, exam registration, admit-card
-        // eligibility) exactly like the gateway confirmation path, so the student
-        // receives the same result as a normally completed payment.
-        await CompleteExamRegistrationAsync(log);
-
         var remarkText = string.IsNullOrWhiteSpace(remark) ? "No remark provided" : remark;
         var reference = log.TransactionId ?? $"ADMIN-{logId}";
         var responseMessage = $"Payment manually confirmed as paid by admin. Remark: {remarkText}";
 
-        await UpdateLogAsync(log, reference, true, remarkText, responseMessage);
+        // Complete the registration (paid status, exam registration, admit-card
+        // eligibility) exactly like the gateway confirmation path, so the student
+        // receives the same result as a normally completed payment. Claimed and
+        // completed in one transaction, so two admins clicking together (or an admin
+        // racing a gateway callback) cannot create two registrations.
+        var outcome = await dashboardService.CompletePaymentOnceAsync(
+            logId, reference, remarkText, responseMessage,
+            () => CompleteExamRegistrationAsync(log));
+
+        var notCompleted = await DescribeUncompletedOutcomeAsync(log, reference, outcome);
+        if (notCompleted != null)
+            return notCompleted;
 
         await SendConfirmationAsync(log, reference);
 
@@ -582,7 +611,9 @@ public class PaymentReconciliationService(
     public async Task<int> ReconcilePendingBatchAsync()
     {
         var cutoff = DateTime.UtcNow.AddMinutes(-5);
-        var pendingIds = await context.Set<PaymentRequestLog>()
+        // Runs from the background poller with no signed-in user: works on every
+        // pending payment of the tenant, never through the per-admin scope.
+        var pendingIds = await AllTenantLogs()
             .AsNoTracking()
             .Where(l => (l.PaymentRequestLogStatus == null || l.PaymentRequestLogStatus == 0 || l.PaymentRequestLogStatus == 3)
                      && l.StudentRegistrationId != null
@@ -594,7 +625,7 @@ public class PaymentReconciliationService(
         var reconciled = 0;
         foreach (var id in pendingIds)
         {
-            var result = await ReconcilePaymentAsync(id);
+            var result = await ReconcilePaymentCoreAsync(id, AllTenantLogs());
             if (result.Success) reconciled++;
         }
 
@@ -606,7 +637,7 @@ public class PaymentReconciliationService(
     {
         // Declared as the non-ordered base interface so .Take(...) (which returns
         // IQueryable, not IOrderedQueryable) can be assigned back to it.
-        IQueryable<PaymentRequestLog> query = context.Set<PaymentRequestLog>()
+        IQueryable<PaymentRequestLog> query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Where(l => (l.PaymentRequestLogStatus == null || l.PaymentRequestLogStatus == 0 || l.PaymentRequestLogStatus == 3)
@@ -643,7 +674,7 @@ public class PaymentReconciliationService(
     public async Task<(List<PaymentHistoryListDto> Items, int TotalCount)> GetPaymentHistoryAsync(
         string? search, string? status, string? gateway, DateTime? fromDate, DateTime? toDate, int page, int pageSize)
     {
-        var query = context.Set<PaymentRequestLog>()
+        var query = ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)
@@ -716,7 +747,7 @@ public class PaymentReconciliationService(
 
     public async Task<PaymentHistoryDetailDto?> GetPaymentHistoryDetailAsync(int logId)
     {
-        var log = await context.Set<PaymentRequestLog>()
+        var log = await ScopedLogs()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.ExamSchedule)

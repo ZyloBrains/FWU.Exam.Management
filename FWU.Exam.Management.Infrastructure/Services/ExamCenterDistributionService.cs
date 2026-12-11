@@ -13,8 +13,8 @@ public class ExamCenterDistributionService(AppDbContext context) : IExamCenterDi
         var registrations = await context.ExamRegistrations
             .Where(er => er.ExamScheduleId == examScheduleId
                 && er.IsActive
-                && er.Status >= RegistrationStatus.CollegeVerified
                 && er.SymbolNumber != null)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .OrderBy(er => er.SymbolNumber)
             .ToListAsync();
 
@@ -92,7 +92,8 @@ public class ExamCenterDistributionService(AppDbContext context) : IExamCenterDi
             .AsNoTracking()
             .Include(er => er.College)
             .Include(er => er.ExamCenter)
-            .Where(er => er.ExamScheduleId == examScheduleId && er.IsActive && er.Status >= RegistrationStatus.CollegeVerified)
+            .Where(er => er.ExamScheduleId == examScheduleId && er.IsActive)
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
             .OrderBy(er => er.SymbolNumber)
             .Select(er => new DistributedStudentInfo
             {
@@ -123,7 +124,8 @@ public class ExamCenterDistributionService(AppDbContext context) : IExamCenterDi
     public async Task<int> GetRegisteredCountAsync(int examScheduleId)
     {
         return await context.ExamRegistrations
-            .CountAsync(er => er.ExamScheduleId == examScheduleId && er.IsActive && er.Status >= RegistrationStatus.CollegeVerified);
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
+            .CountAsync(er => er.ExamScheduleId == examScheduleId && er.IsActive);
     }
 
     public async Task<int> GetAssignedCountAsync(int examScheduleId)
@@ -135,7 +137,8 @@ public class ExamCenterDistributionService(AppDbContext context) : IExamCenterDi
     public async Task<int> GetUnassignedCountAsync(int examScheduleId)
     {
         return await context.ExamRegistrations
-            .CountAsync(er => er.ExamScheduleId == examScheduleId && er.IsActive && er.Status >= RegistrationStatus.CollegeVerified && er.ExamCenterId == null);
+            .Where(Domain.Constants.RegistrationStatusRules.Cleared)
+            .CountAsync(er => er.ExamScheduleId == examScheduleId && er.IsActive && er.ExamCenterId == null);
     }
 
     public async Task<Dictionary<int, int>> GetCenterDistributionCountsAsync(int examScheduleId)

@@ -378,12 +378,12 @@
                     <tr class="hover:bg-gray-50 transition-colors" style="cursor: pointer" onclick="window.location.href='${base}/Exams/AdmitCards/Details/${item.id}'">
                         <td class="px-4 py-3 text-gray-500">${(page - 1) * pageSize + index + 1}</td>
                         <td class="px-4 py-3">
-                            <div class="font-medium text-gray-800">${item.admitCardNumber || '-'}</div>
+                            <div class="font-medium text-gray-800">${esc(item.admitCardNumber || '-')}</div>
                         </td>
-                        <td class="px-4 py-3 text-gray-600">${scheduleName}</td>
-                        <td class="px-4 py-3 text-gray-600">${studentName}</td>
-                        <td class="px-4 py-3 text-gray-600 font-mono text-xs">${regNo}</td>
-                        <td class="px-4 py-3 text-gray-600 text-xs">${generatedDate}</td>
+                        <td class="px-4 py-3 text-gray-600">${esc(scheduleName)}</td>
+                        <td class="px-4 py-3 text-gray-600">${esc(studentName)}</td>
+                        <td class="px-4 py-3 text-gray-600 font-mono text-xs">${esc(regNo)}</td>
+                        <td class="px-4 py-3 text-gray-600 text-xs">${esc(generatedDate)}</td>
                         <td class="px-4 py-3">${renderStatusBadge(item.isActive)}</td>
                         <td class="px-4 py-3 text-right">
                             <div class="flex items-center justify-end gap-1">
@@ -417,19 +417,19 @@
                                     <span class="text-xs font-bold text-indigo-700">${(page - 1) * pageSize + index + 1}</span>
                                 </div>
                                 <div>
-                                    <h3 class="font-semibold text-gray-800 text-sm">${item.admitCardNumber || '-'}</h3>
-                                    <p class="text-xs text-gray-500">${scheduleName}</p>
+                                    <h3 class="font-semibold text-gray-800 text-sm">${esc(item.admitCardNumber || '-')}</h3>
+                                    <p class="text-xs text-gray-500">${esc(scheduleName)}</p>
                                 </div>
                             </div>
                             <div>${renderStatusBadge(item.isActive)}</div>
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-sm border-t border-gray-100 pt-3">
                             <div class="text-gray-500">Student</div>
-                            <div class="text-gray-800">${studentName}</div>
+                            <div class="text-gray-800">${esc(studentName)}</div>
                             <div class="text-gray-500">Reg No</div>
-                            <div class="text-gray-800 font-mono text-xs">${regNo}</div>
+                            <div class="text-gray-800 font-mono text-xs">${esc(regNo)}</div>
                             <div class="text-gray-500">Generated</div>
-                            <div class="text-gray-800">${generatedDate}</div>
+                            <div class="text-gray-800">${esc(generatedDate)}</div>
                         </div>
                         <div class="flex items-center gap-2 pt-3 mt-2 border-t border-gray-100">
                             <a href="${base}/Exams/AdmitCards/Details/${item.id}" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
@@ -514,13 +514,13 @@
                     });
                     const result = await response.json();
                     if (result.success) {
-                        alert(result.message);
+                        appToast.success(result.message);
                         loadData();
                     } else {
-                        alert('Error: ' + result.message);
+                        appToast.error(result.message);
                     }
                 } catch (error) {
-                    alert('An error occurred while deleting.');
+                    appToast.error('An error occurred while deleting.');
                 }
             };
 

@@ -86,21 +86,62 @@
             </div>
         </div>
 
+        @if (Model.NotClearedCount > 0)
+        {
+            <div role="status" class="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-900">
+                <i class="fas fa-info-circle mt-0.5" aria-hidden="true"></i>
+                <p>
+                    @Model.NotClearedCount exam form@(Model.NotClearedCount == 1 ? " is" : "s are") not included because
+                    @(Model.NotClearedCount == 1 ? "it is" : "they are") awaiting college approval, withheld or rejected.
+                    Their results are not published, and publishing removes any result published for them before.
+                </p>
+            </div>
+        }
+
+        @if (Model.NotPublishedHereCount > 0)
+        {
+            <div role="alert" class="flex items-start gap-3 bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-800">
+                <i class="fas fa-exclamation-triangle mt-0.5" aria-hidden="true"></i>
+                <p>
+                    This schedule and college already have @Model.NotPublishedHereCount result@(Model.NotPublishedHereCount == 1 ? "" : "s")
+                    that were not published in this system, such as results imported from the old system.
+                    Publishing deletes every result of the schedule and college, so it is not available here.
+                </p>
+            </div>
+        }
+
         <!-- Student Results -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-300 overflow-hidden">
             <div class="p-4 border-b bg-gray-50 flex items-center justify-between">
                 <h2 class="text-base font-semibold text-gray-700">
                     <i class="fas fa-users mr-2 text-green-500"></i>Student Results Preview
                 </h2>
-                <form asp-action="Publish" method="post" class="inline">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="examScheduleId" value="@ViewBag.ExamScheduleId" />
-                    <input type="hidden" name="collegeId" value="@Model.CollegeId" />
-                    <button type="submit" onclick="return confirm('Are you sure you want to publish results for @Model.TotalStudents students? This will replace any existing published results for this schedule and college.')"
-                            class="px-5 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition shadow-md">
-                        <i class="fas fa-cloud-upload-alt mr-1"></i> Confirm Publish (@Model.TotalStudents students)
+                <div class="flex flex-wrap items-center gap-2">
+                <a asp-action="Marksheets" asp-route-examScheduleId="@ViewBag.ExamScheduleId" asp-route-collegeId="@Model.CollegeId"
+                   target="_blank" rel="noopener"
+                   class="px-4 py-2 bg-white border border-indigo-200 text-indigo-700 text-sm font-semibold rounded-lg hover:bg-indigo-50 transition shadow-sm">
+                    <i class="fas fa-file-alt mr-1"></i> All Marksheets
+                </a>
+                @if (Model.NotPublishedHereCount > 0)
+                {
+                    <button type="button" disabled title="Results not published in this system are already stored for this schedule and college."
+                            class="px-5 py-2 bg-gray-400 text-white text-sm font-semibold rounded-lg cursor-not-allowed shadow-md">
+                        <i class="fas fa-ban mr-1"></i> Publishing not available
                     </button>
-                </form>
+                }
+                else
+                {
+                    <form asp-action="Publish" method="post" class="inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="examScheduleId" value="@ViewBag.ExamScheduleId" />
+                        <input type="hidden" name="collegeId" value="@Model.CollegeId" />
+                        <button type="submit" onclick="return confirm('Are you sure you want to publish results for @Model.TotalStudents students? This will replace any existing published results for this schedule and college.')"
+                                class="px-5 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition shadow-md">
+                            <i class="fas fa-cloud-upload-alt mr-1"></i> Confirm Publish (@Model.TotalStudents students)
+                        </button>
+                    </form>
+                }
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -114,6 +155,8 @@
                             <th class="px-3 py-2 text-center font-semibold text-gray-600">DOB</th>
                             <th class="px-3 py-2 text-center font-semibold text-gray-600">GPA</th>
                             <th class="px-3 py-2 text-center font-semibold text-gray-600">Result</th>
+                            <th class="px-3 py-2 text-center font-semibold text-gray-600">Published</th>
+                            <th class="px-3 py-2 text-center font-semibold text-gray-600">Marksheet</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -141,6 +184,28 @@
                                         <span class="px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-700 rounded-full">
                                             <i class="fas fa-times mr-1"></i>Fail
                                         </span>
+                                    }
+                                </td>
+                                <td class="px-3 py-2 text-center text-xs">
+                                    @if (student.IsPublished)
+                                    {
+                                        <span class="px-2 py-0.5 font-semibold bg-sky-100 text-sky-700 rounded-full">Yes</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-gray-400">No</span>
+                                    }
+                                </td>
+                                <td class="px-3 py-2 text-center">
+                                    <a asp-action="Marksheets" asp-route-examScheduleId="@ViewBag.ExamScheduleId" asp-route-collegeId="@Model.CollegeId"
+                                       asp-route-examRegistrationId="@student.ExamRegistrationId" target="_blank" rel="noopener"
+                                       class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-md hover:bg-indigo-100 border border-indigo-200/50">
+                                        <i class="fas fa-file-alt text-[10px]"></i> View
+                                    </a>
+                                    @if (student.GradesDifferingFromCalculation > 0)
+                                    {
+                                        <i class="fas fa-exclamation-triangle text-amber-500 ml-1"
+                                           title="@student.GradesDifferingFromCalculation stored grade(s) differ from the grade publishing calculates from the marks."></i>
                                     }
                                 </td>
                             </tr>

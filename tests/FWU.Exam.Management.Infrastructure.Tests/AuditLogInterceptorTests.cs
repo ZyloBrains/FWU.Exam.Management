@@ -233,4 +233,96 @@ public class AuditLogInterceptorTests
         Assert.Equal(2, logs.Count);
         Assert.Equal(new[] { "1", "2" }, logs.Select(l => l.EntityId).OrderBy(x => x).ToArray());
     }
+
+    // ----- Audit H6: credentials never reach the audit log -----
+
+    [Fact]
+    public void SavingChanges_NewUser_RecordsThatCredentialsWereSetButNotTheirValues()
+    {
+        using var fx = new InterceptorFixture();
+        var user = TestData.User("user-9", "new@test.com");
+        user.PasswordHash = "AQAAAAIAAYagAAAAEH-real-hash";
+        user.SecurityStamp = "STAMP-SECRET";
+        fx.Context.Users.Add(user);
+        fx.Context.SaveChanges();
+
+        var log = fx.Context.AuditLogs.Single(l => l.EntityName == "AppUser");
+        Assert.DoesNotContain("AQAAAAIAAYagAAAAEH-real-hash", log.ChangesJson);
+        Assert.DoesNotContain("STAMP-SECRET", log.ChangesJson);
+        Assert.Contains("\"field\":\"PasswordHash\",\"old\":null,\"new\":\"***\"", log.ChangesJson);
+        Assert.Contains("new@test.com", log.ChangesJson);
+    }
+
+    [Fact]
+    public void SavingChanges_PasswordChange_IsRecordedWithoutEitherHash()
+    {
+        using var fx = new InterceptorFixture();
+        var user = TestData.User("user-9", "new@test.com");
+        user.PasswordHash = "OLD-HASH-VALUE";
+        fx.Context.Users.Add(user);
+        fx.Context.SaveChanges();
+
+        user.PasswordHash = "NEW-HASH-VALUE";
+        fx.Context.SaveChanges();
+
+        var log = fx.Context.AuditLogs.Single(l => l.EntityName == "AppUser" && l.Action == "Updated");
+        Assert.DoesNotContain("OLD-HASH-VALUE", log.ChangesJson);
+        Assert.DoesNotContain("NEW-HASH-VALUE", log.ChangesJson);
+        Assert.Contains("\"field\":\"PasswordHash\",\"old\":\"***\",\"new\":\"***\"", log.ChangesJson);
+    }
+
+    [Fact]
+    public void SavingChanges_GatewaySettings_KeepTheKeysOutOfTheLog()
+    {
+        using var fx = new InterceptorFixture();
+        fx.Context.SmsConfigurations.Add(new SmsConfiguration
+        {
+            ApiUrl = "https://message.gumpnow.com/api/v1/sms/send/",
+            ApiKey = "sms-gateway-key",
+            IsActive = true
+        });
+        fx.Context.SmtpConfigurations.Add(new SmtpConfiguration
+        {
+            Host = "smtp.test.com",
+            From = "exam@test.com",
+            Port = 587,
+            UserName = "mailer",
+            Password = "smtp-password-value",
+            IsActive = true
+        });
+        fx.Context.SaveChanges();
+
+        var all = string.Join(" ", fx.Context.AuditLogs.Select(l => l.ChangesJson));
+        Assert.DoesNotContain("sms-gateway-key", all);
+        Assert.DoesNotContain("smtp-password-value", all);
+        Assert.Contains("https://message.gumpnow.com/api/v1/sms/send/", all);
+        Assert.Contains("smtp.test.com", all);
+    }
+
+    [Fact]
+    public void SavingChanges_SmsAndEmailLogs_AreNotCopiedIntoTheAuditLog()
+    {
+        using var fx = new InterceptorFixture();
+        fx.Context.SmsLogs.Add(new SmsLog
+        {
+            ToAddr = "9812345678",
+            Message = "Your password is 2062-01-01",
+            Status = "Success",
+            SentAt = DateTime.UtcNow
+        });
+        fx.Context.GumpNowEmailLogs.Add(new GumpNowEmailLog
+        {
+            ToAddr = "student@test.com",
+            Subject = "Reset your password",
+            ContextJson = "{\"link\":\"https://exam.test/reset?code=SECRET-CODE\"}",
+            Status = "Success",
+            SentAt = DateTime.UtcNow
+        });
+        fx.Context.SaveChanges();
+
+        Assert.Empty(fx.Context.AuditLogs.Where(l => l.EntityName == "SmsLog" || l.EntityName == "GumpNowEmailLog"));
+        var all = string.Join(" ", fx.Context.AuditLogs.Select(l => l.ChangesJson));
+        Assert.DoesNotContain("2062-01-01", all);
+        Assert.DoesNotContain("SECRET-CODE", all);
+    }
 }

@@ -11,8 +11,18 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
 {
     private static readonly ConcurrentDictionary<(int SchemeId, string Grade), decimal?> GradePointCache = new();
 
+    // Bulk marks entry calls AssignGrades once per student. Both lookups below used
+    // to hit the database for every row; the service is scoped to one request, so
+    // memoizing the scheme graph here removes hundreds of synchronous queries.
+    private readonly Dictionary<int, Domain.Entities.GradingScheme?> _schemeByIdCache = [];
+    private readonly Dictionary<(int ProgramId, int? AcademicYearId), Domain.Entities.GradingScheme?> _schemeByProgramCache = [];
+
     public Domain.Entities.GradingScheme? ResolveSchemeForProgram(int programId, int? academicYearId = null)
     {
+        var cacheKey = (programId, academicYearId);
+        if (_schemeByProgramCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
         var schemeId = context.GradingSchemePrograms
             .AsNoTracking()
             .Where(gsp => gsp.ProgramId == programId && gsp.IsActive)
@@ -23,12 +33,28 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
             .FirstOrDefault();
 
         if (schemeId == 0)
+        {
+            _schemeByProgramCache[cacheKey] = null;
             return null;
+        }
 
-        return context.GradingSchemes
+        var scheme = ResolveSchemeById(schemeId);
+        _schemeByProgramCache[cacheKey] = scheme;
+        return scheme;
+    }
+
+    private Domain.Entities.GradingScheme? ResolveSchemeById(int schemeId)
+    {
+        if (_schemeByIdCache.TryGetValue(schemeId, out var cached))
+            return cached;
+
+        var scheme = context.GradingSchemes
             .AsNoTracking()
             .Include(s => s.GradeDefinitions)
             .FirstOrDefault(s => s.Id == schemeId);
+
+        _schemeByIdCache[schemeId] = scheme;
+        return scheme;
     }
 
     public GradeResult CalculateGrade(float totalMarks, SubjectOffering subjectOffering, Domain.Entities.GradingScheme? gradingScheme = null)
@@ -43,9 +69,7 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
 
         if (totalFullMarks == 0) totalFullMarks = 1;
 
-        var percentage = (totalMarks / totalFullMarks) * 100f;
-
-        return ResolvePercentage(percentage, gradingScheme);
+        return ResolvePercentage(ToPercentage(totalMarks, totalFullMarks), gradingScheme);
     }
 
     public GradeResult CalculateTheoryGrade(float? theoryMarks, float? theoryInternalMarks, SubjectOffering offering, Domain.Entities.GradingScheme? gradingScheme = null)
@@ -57,12 +81,11 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         if (full <= 0) return NoPart();
 
         var obtained = theoryMarks.Value + (offering.HasInternal ? (theoryInternalMarks ?? 0f) : 0f);
-        var percentage = (obtained / full) * 100f;
 
         if (gradingScheme == null)
             gradingScheme = ResolveSchemeForProgram(offering.ProgramId);
 
-        return ResolvePercentage(percentage, gradingScheme);
+        return ResolvePercentage(ToPercentage(obtained, full), gradingScheme);
     }
 
     public GradeResult CalculatePracticalGrade(float? practicalMarks, SubjectOffering offering, Domain.Entities.GradingScheme? gradingScheme = null)
@@ -73,12 +96,10 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         var full = offering.PracticalFullMarks ?? 0f;
         if (full <= 0) return NoPart();
 
-        var percentage = (practicalMarks.Value / full) * 100f;
-
         if (gradingScheme == null)
             gradingScheme = ResolveSchemeForProgram(offering.ProgramId);
 
-        return ResolvePercentage(percentage, gradingScheme);
+        return ResolvePercentage(ToPercentage(practicalMarks.Value, full), gradingScheme);
     }
 
     public void AssignGrades(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false)
@@ -87,12 +108,7 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         // wins; without one the newest program-wide scheme still applies.
         Domain.Entities.GradingScheme? gradingScheme = null;
         if (result.GradingSchemeId.HasValue)
-        {
-            gradingScheme = context.GradingSchemes
-                .AsNoTracking()
-                .Include(s => s.GradeDefinitions)
-                .FirstOrDefault(s => s.Id == result.GradingSchemeId.Value);
-        }
+            gradingScheme = ResolveSchemeById(result.GradingSchemeId.Value);
 
         AssignGradesWithScheme(result, offering, gradingScheme, isSupplementary);
     }
@@ -145,28 +161,48 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         }
     }
 
-    private GradeResult ResolvePercentage(float percentage, Domain.Entities.GradingScheme? gradingScheme)
+    /// <summary>
+    /// The percentage a grade is decided on: worked out in decimal and rounded once, to
+    /// two places, half away from zero. 67 out of 75 is 89.33, not 89.33333206176758.
+    /// </summary>
+    private static decimal ToPercentage(float obtained, float fullMarks)
+    {
+        const float limit = 1_000_000f;
+        if (!float.IsFinite(obtained) || !float.IsFinite(fullMarks) || fullMarks <= 0
+            || Math.Abs(obtained) > limit || fullMarks > limit)
+            throw new InvalidOperationException(
+                $"Marks {obtained} out of {fullMarks} cannot be graded: both must be ordinary numbers and full marks must be above zero.");
+
+        return Math.Round((decimal)obtained / (decimal)fullMarks * 100m, 2, MidpointRounding.AwayFromZero);
+    }
+
+    private GradeResult ResolvePercentage(decimal percentage, Domain.Entities.GradingScheme? gradingScheme)
     {
         if (gradingScheme?.GradeDefinitions != null && gradingScheme.GradeDefinitions.Count != 0)
         {
-            var percentageDecimal = (decimal)percentage;
+            // The grade is the highest band whose floor the percentage reaches. Bands are
+            // stored with whole-number ceilings (80-89, 90-100), so also requiring
+            // "percentage <= ceiling" left 89.33% in no band at all, and the old fallback
+            // then graded it C. A scheme that has no band for a percentage is a setup
+            // error to fix, never something to guess around.
             var matched = gradingScheme.GradeDefinitions
-                .Where(gd => percentageDecimal >= gd.MinPercentage && percentageDecimal <= gd.MaxPercentage)
-                .OrderBy(gd => gd.DisplayOrder)
-                .FirstOrDefault();
+                .Where(gd => percentage >= gd.MinPercentage)
+                .OrderByDescending(gd => gd.MinPercentage)
+                .ThenBy(gd => gd.DisplayOrder)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException(
+                    $"No grade band covers {percentage}% in grading scheme {gradingScheme.Id} ('{gradingScheme.Name}'). Check the marks and the scheme's lowest band.");
 
-            if (matched != null)
+            return new GradeResult
             {
-                return new GradeResult
-                {
-                    GradeLetter = matched.GradeLetter,
-                    GradePoint = matched.GradePoint,
-                    IsPass = matched.IsPass,
-                    Remark = matched.Remark
-                };
-            }
+                GradeLetter = matched.GradeLetter,
+                GradePoint = matched.GradePoint,
+                IsPass = matched.IsPass,
+                Remark = matched.Remark
+            };
         }
 
+        // No grading scheme is mapped to the program at all: the built-in pass/fail scale.
         return new GradeResult
         {
             GradeLetter = percentage >= 40 ? "C" : "F",

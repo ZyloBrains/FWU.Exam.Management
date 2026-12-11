@@ -254,7 +254,8 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
                     return RedirectToAction(nameof(Index), new { enrollmentStatus = 0 });
                 }
 
-                await enrollmentService.UpdateEnrollmentAsync(enrollment);
+                if (!await enrollmentService.UpdateEnrollmentAsync(enrollment))
+                    return NotFound();
                 TempData["SuccessMessage"] = "Semester enrollment updated successfully!";
             }
             catch (DbUpdateConcurrencyException)
