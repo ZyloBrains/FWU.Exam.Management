@@ -179,7 +179,7 @@
                             <p class="text-[11px] text-indigo-100 font-mono truncate" x-text="s.registrationNumber"></p>
                         </div>
                     </div>
-                    <a x-bind:href="'@Url.Action("Transfer", "StudentTransfers", new { area = "Students" })/' + s.id"
+                    <a x-bind:href="'@Url.Action(action: "Transfer", "StudentTransfers", new { area = "Students" })/' + s.id"
                        class="shrink-0 ml-2 inline-flex items-center gap-1 px-3 py-1.5 bg-white/20 text-white text-xs font-medium rounded-lg hover:bg-white/30 transition-colors">
                         <i class="fas fa-exchange-alt text-[10px]"></i> Transfer
                     </a>

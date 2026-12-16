@@ -62,6 +62,36 @@ public class StudentTransfersController(
         return new List<int>();
     }
 
+    /// <summary>
+    /// Students this user may transfer, judged by where the student is today.
+    /// <para>
+    /// CanTransferToTargetAsync only checks the destination, so without this a CollegeAdmin
+    /// or FacultyAdmin could open Transfer/{id} for a student outside their own college or
+    /// faculty (the tenant filter alone does not stop that) and move the student into theirs.
+    /// The search, the form and the post all use this one rule, so the search never lists
+    /// a student the post then refuses. Unrecognised roles resolve to nothing.
+    /// </para>
+    /// </summary>
+    private IQueryable<StudentRegistration> ApplySourceStudentScope(IQueryable<StudentRegistration> query)
+    {
+        if (userContext.IsSuperAdmin) return query;
+
+        if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+        {
+            var facultyId = userContext.FacultyId.Value;
+            return query.Where(s => s.FacultyId == facultyId
+                                    || (s.Program != null && s.Program.FacultyId == facultyId));
+        }
+
+        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
+        {
+            var collegeId = userContext.CollegeId.Value;
+            return query.Where(s => s.CollegeId == collegeId);
+        }
+
+        return query.Where(s => false);
+    }
+
     public async Task<IActionResult> Index()
     {
         var collegeIds = await GetUserCollegeIdsAsync();
@@ -92,10 +122,9 @@ public class StudentTransfersController(
         if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Trim().Length < 2)
             return Json(new List<object>());
 
-        var collegeIds = await GetUserCollegeIdsAsync();
         var term = searchTerm.Trim().ToLower();
 
-        var query = context.StudentRegistrations
+        var query = ApplySourceStudentScope(context.StudentRegistrations)
             .Include(s => s.AcademicYear)
             .Include(s => s.Level)
             .Include(s => s.Faculty)
@@ -111,9 +140,6 @@ public class StudentTransfersController(
                 (s.FirstName != null && s.FirstName.ToLower().Contains(term)) ||
                 (s.LastName != null && s.LastName.ToLower().Contains(term)) ||
                 ((s.FirstName + " " + s.LastName).ToLower().Contains(term)));
-
-        if (collegeIds != null)
-            query = query.Where(s => collegeIds.Contains(s.CollegeId));
 
         if (levelId.HasValue)
             query = query.Where(s => s.LevelId == levelId.Value);
@@ -158,6 +184,10 @@ public class StudentTransfersController(
     [HttpGet]
     public async Task<IActionResult> Transfer(int id)
     {
+        // Out-of-scope students read as "not found" rather than leaking that they exist.
+        if (!await ApplySourceStudentScope(context.StudentRegistrations.AsNoTracking()).AnyAsync(s => s.Id == id))
+            return NotFound();
+
         var student = await studentRegistrationService.GetStudentRegistrationByIdAsync(id);
         if (student == null) return NotFound();
 
@@ -224,7 +254,7 @@ public class StudentTransfersController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Transfer(int id, int levelId, int facultyId, int collegeId, int programId, int academicYearId, int semesterId, string? transferReason)
     {
-        var student = await context.StudentRegistrations
+        var student = await ApplySourceStudentScope(context.StudentRegistrations)
             .Include(s => s.StudentAdmission)
             .FirstOrDefaultAsync(s => s.Id == id);
         if (student == null) return NotFound();
@@ -276,15 +306,27 @@ public class StudentTransfersController(
             return RedirectToAction(nameof(Transfer), new { id });
         }
 
-        // Program has no tenant of its own, so the faculty's tenant is the tenant the
-        // student ends up in. A faculty with no tenant of its own resolves to the central
-        // one. This genuinely differs from the student's current tenant in normal use:
-        // Engineering is administered by the Engineering Exam Office, so an OCE student
-        // moving into Engineering changes tenant, and the closed history rows stay behind
-        // in the old tenant. That is the intended outcome, so it is not blocked here.
+        // Program has no tenant of its own, so the faculty's tenant (central when the faculty
+        // has none) is the exam office that would own the student after the transfer.
+        //
+        // Moving a student to another exam office is refused. TenantSaveChangesInterceptor
+        // never lets an existing row change tenant (KeepStoredTenant), so the registration
+        // and admission would silently stay in the old tenant while only the new semester
+        // enrollment was created in the new one: the new office could not see the student
+        // and the old one would lose their current enrollment. The current tenant is
+        // resolved the same way the form resolves it, so the form and this check agree.
         var targetTenantId = TenantDefaults.Resolve(faculty.TenantId);
         var targetTenantName = faculty.TenantName ?? "Central (default)";
-        var tenantChanged = student.TenantId > 0 && targetTenantId != student.TenantId;
+        var currentTenantId = student.TenantId > 0 ? student.TenantId : TenantDefaults.CentralTenantId;
+        var admissionTenantId = student.StudentAdmission?.TenantId ?? 0;
+        if (targetTenantId != currentTenantId
+            || (admissionTenantId > 0 && admissionTenantId != targetTenantId))
+        {
+            TempData["ErrorMessage"] = $"The selected faculty belongs to a different exam office ('{targetTenantName}'). " +
+                                       "Moving a student between exam offices is not supported yet. " +
+                                       "Choose a faculty run by the student's current exam office.";
+            return RedirectToAction(nameof(Transfer), new { id });
+        }
 
         var program = await context.Programs
             .AsNoTracking()
@@ -393,8 +435,11 @@ public class StudentTransfersController(
                 // just closed are deactivated (which is what removes the student from the
                 // previous program), rows on a still-active semester just follow the new
                 // college. See UpdateExamRegistrationCollegesAsync for why ProgramsId is
-                // left alone on history.
-                if (programChanged || collegeChanged)
+                // left alone on history. This runs whenever enrollments were recreated, not
+                // only on a program change: an academic-year change closes the enrollments
+                // too, and skipping it left their exam registrations active, so the student
+                // stayed on the old batch's exam lists.
+                if (recreateEnrollments || collegeChanged)
                     await UpdateExamRegistrationCollegesAsync(student.StudentAdmission.Id, collegeId);
             }
 
@@ -403,10 +448,8 @@ public class StudentTransfersController(
             student.ProgramId = programId;
             student.FacultyId = program.FacultyId;
             student.AcademicYearId = academicYearId;
-            // Stamped explicitly rather than left to TenantSaveChangesInterceptor, which only
-            // fills in Added rows. This also repairs a legacy student whose tenant was never
-            // set, since TenantId 0 falls through to the faculty's tenant.
-            student.TenantId = targetTenantId;
+            // TenantId is deliberately not touched: cross-tenant transfers are refused above,
+            // and TenantSaveChangesInterceptor would revert a change to it anyway.
 
             context.StudentRegistrations.Update(student);
             await context.SaveChangesAsync();
@@ -417,7 +460,6 @@ public class StudentTransfersController(
                 admission.CollegeId = collegeId;
                 admission.ProgramsId = programId;
                 admission.AcademicYearId = academicYearId;
-                admission.TenantId = targetTenantId;
 
                 context.StudentAdmissions.Update(admission);
                 await context.SaveChangesAsync();
@@ -457,8 +499,6 @@ public class StudentTransfersController(
             {
                 message = $"Student {studentName} college updated to {(await context.Colleges.FindAsync(collegeId))?.Name ?? "N/A"} (enrollments preserved).";
             }
-            if (tenantChanged)
-                message += $" The student now sits under tenant '{targetTenantName}'; their semester enrollment data is not moved by this change.";
             TempData["SuccessMessage"] = message;
         }
         catch (Exception ex)
@@ -466,6 +506,9 @@ public class StudentTransfersController(
             TempData["ErrorMessage"] = $"Transfer failed: {ex.Message}";
         }
 
+        // The reason is only carried for a retry of THIS student's form. Leaving it in
+        // TempData would prefill it into the next student's transfer form.
+        TempData.Remove("TransferReason");
         return RedirectToAction(nameof(Index));
     }
 

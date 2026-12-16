@@ -14,8 +14,6 @@
     // The tenant the student is on today. The target tenant is derived from the selected
     // faculty in the browser, because a faculty is the only thing that carries a tenant.
     var currentTenantName = ViewBag.CurrentTenantName as string ?? "Central (default)";
-    var historyEnrollmentCount = enrollments.Count(e =>
-        e.EnrollmentStatus != FWU.Exam.Management.Domain.Enums.StudentEnrollmentStatus.Active);
 }
 
 <div class="space-y-6">
@@ -473,127 +471,19 @@
                 </div>
             </div>
 
-            <!-- Tenant Impact: only when the selected faculty resolves to a different tenant -->
+            <!-- Tenant block: shown when the selected faculty belongs to a different exam office.
+                 Cross-tenant transfers are refused by the server (an existing row can never
+                 change tenant), so the form says so up front and keeps the submit disabled. -->
             <div id="tenantImpact" class="hidden mt-8 pt-6 border-t border-gray-200">
-                <div class="flex items-center gap-2 mb-4">
-                    <div class="w-6 h-6 bg-purple-100 rounded-full flex items-center justify-center">
-                        <i class="fas fa-building text-purple-500 text-xs"></i>
-                    </div>
-                    <h3 class="text-sm font-bold text-purple-600 uppercase tracking-wide">Tenant Impact</h3>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
-                        <i class="fas fa-arrow-right-arrow-left mr-1"></i>
-                        Cross-exam-office
-                    </span>
-                </div>
-
-                <div class="bg-purple-50 border border-purple-200 rounded-lg p-4 mb-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-xs font-semibold text-purple-700 uppercase tracking-wide shrink-0">Moves to</span>
-                            <span class="text-sm font-bold text-purple-900 truncate" id="dTenantTargetName">—</span>
-                        </div>
-                        <div class="flex items-center gap-2 text-xs text-purple-600">
-                            <span>from</span>
-                            <span class="font-medium" id="dTenantSourceName">@currentTenantName</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <!-- MOVES -->
-                    <div class="bg-green-50 border border-green-200 rounded-lg p-4">
-                        <div class="flex items-center gap-2 mb-3">
-                            <i class="fas fa-arrow-right text-green-500 text-xs"></i>
-                            <h4 class="text-xs font-bold text-green-700 uppercase tracking-wide">Moves to the new tenant</h4>
-                        </div>
-                        <ul class="space-y-2 text-xs text-green-800">
-                            <li class="flex items-start gap-2">
-                                <i class="fas fa-check text-green-500 mt-0.5 text-[10px]"></i>
-                                <span>
-                                    <span class="font-semibold">Student record</span> &mdash; level, college, faculty,
-                                    program and academic year are re-pointed, and its tenant is restamped.
-                                </span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <i class="fas fa-check text-green-500 mt-0.5 text-[10px]"></i>
-                                <span>
-                                    <span class="font-semibold">Admission record</span> &mdash; college, program and
-                                    academic year follow the student.
-                                </span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <i class="fas fa-check text-green-500 mt-0.5 text-[10px]"></i>
-                                <span>
-                                    <span class="font-semibold">New semester enrollment</span> &mdash; created in the
-                                    new tenant, so the new exam office sees the student immediately.
-                                </span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <i class="fas fa-check text-green-500 mt-0.5 text-[10px]"></i>
-                                <span>
-                                    <span class="font-semibold">Portal login</span> &mdash; the linked user account's
-                                    college and faculty are updated to match.
-                                </span>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <!-- STAYS -->
-                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                        <div class="flex items-center gap-2 mb-3">
-                            <i class="fas fa-lock text-amber-500 text-xs"></i>
-                            <h4 class="text-xs font-bold text-amber-700 uppercase tracking-wide">Stays in the old tenant</h4>
-                        </div>
-                        @if (historyEnrollmentCount == 0)
-                        {
-                            <p class="text-xs text-amber-700">
-                                No closed semesters to leave behind &mdash; the student has no completed history on
-                                this program, so nothing is stranded in the previous tenant.
-                            </p>
-                        }
-                        else
-                        {
-                            <ul class="space-y-2 text-xs text-amber-800">
-                                <li class="flex items-start gap-2">
-                                    <i class="fas fa-exclamation-triangle text-amber-500 mt-0.5 text-[10px]"></i>
-                                    <span>
-                                        <span class="font-semibold">@historyEnrollmentCount closed semester enrollment(s)</span>
-                                        remain in <span class="font-semibold">@currentTenantName</span> with their
-                                        credits, fees, GPA and results intact &mdash; they are never deleted.
-                                    </span>
-                                </li>
-                                <li class="flex items-start gap-2">
-                                    <i class="fas fa-exclamation-triangle text-amber-500 mt-0.5 text-[10px]"></i>
-                                    <span>
-                                        <span class="font-semibold">Historical exam registrations</span> on those closed
-                                        semesters are deactivated, not deleted, so the student drops out of the old
-                                        program's exam lists.
-                                    </span>
-                                </li>
-                                <li class="flex items-start gap-2">
-                                    <i class="fas fa-circle-info text-amber-500 mt-0.5 text-[10px]"></i>
-                                    <span>
-                                        <span class="font-semibold">Marks are safe</span> &mdash; result records are
-                                        keyed by registration number and are not touched by this transfer.
-                                    </span>
-                                </li>
-                            </ul>
-                        }
-                    </div>
-                </div>
-
-                <div class="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <div class="flex items-start gap-2">
-                        <i class="fas fa-exclamation-triangle text-amber-500 text-sm mt-0.5"></i>
+                <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-ban text-red-500 text-sm mt-0.5"></i>
                         <div>
-                            <p class="text-xs font-medium text-amber-800">This split is visible to both exam offices</p>
-                            <p class="text-xs text-amber-700 mt-1">
-                                The student's live record lives in <span class="font-semibold" id="dTenantWarnTarget">the new tenant</span>
-                                and their completed semesters stay in <span class="font-semibold" id="dTenantWarnSource">@currentTenantName</span>.
-                                Each tenant's reports only see its own data, so the old exam office keeps the credit and
-                                result history while the new one sees only the current enrollment. If this student needs
-                                their full transcript in one place, request a transcript from
-                                <span class="font-semibold" id="dTenantWarnSource2">@currentTenantName</span> before the transfer.
+                            <p class="text-sm font-semibold text-red-800">Transfers between exam offices are not supported yet</p>
+                            <p class="text-xs text-red-700 mt-1">
+                                The selected faculty is run by <span class="font-semibold" id="dTenantTargetName">another exam office</span>,
+                                but this student belongs to <span class="font-semibold">@currentTenantName</span>.
+                                Choose a faculty run by <span class="font-semibold">@currentTenantName</span> to continue.
                             </p>
                         </div>
                     </div>
@@ -739,11 +629,11 @@
             document.getElementById("dNewTenant").textContent = targetTenantName || "—";
             if (tenantChanged) {
                 document.getElementById("dTenantTargetName").textContent = targetTenantName;
-                document.getElementById("dTenantWarnTarget").textContent = targetTenantName;
-                document.getElementById("dTenantWarnSource").textContent = _current.tenantName;
-                document.getElementById("dTenantWarnSource2").textContent = _current.tenantName;
             }
             document.getElementById("tenantImpact").classList.toggle("hidden", !tenantChanged);
+            // The server refuses a move to another exam office, so keep the submit disabled.
+            _tenantBlocked = tenantChanged;
+            refreshSubmitState();
 
             setArrow("arrowLevel", levelChanged);
             setArrow("arrowCollege", collegeChanged);
@@ -778,10 +668,9 @@
 
             var confirmText = document.getElementById("confirmText");
             if (tenantChanged) {
-                confirmText.textContent = "This will change the student's program and faculty, and move them to the " +
-                    "tenant '" + targetTenantName + "'. The student's record, admission and new enrollment move to " +
-                    "that tenant; their closed semesters stay in '" + _current.tenantName + "' as history. " +
-                    "See the Tenant Impact panel below.";
+                confirmText.textContent = "The selected faculty belongs to a different exam office ('" + targetTenantName +
+                    "'). Moving a student between exam offices is not supported yet, so this transfer cannot be " +
+                    "submitted. Choose a faculty run by '" + _current.tenantName + "'.";
             } else if (programChanged) {
                 confirmText.textContent = "This will change the student's program and faculty. Prior semester enrollments are closed and kept as history (credits, fees and results preserved), and the student is enrolled into the target semester you select. The tenant stays '" + _current.tenantName + "'.";
             } else if (yearChanged || !_current.hasEnrollment) {
@@ -804,6 +693,15 @@
         var _facultySeq = 0, _collegeSeq = 0, _programSeq = 0, _cascadeBusy = false;
         var _facultyTenants = {};
         var _facultyTenantIds = {};
+        var _tenantBlocked = false;
+
+        // The submit button is gated on the confirmation box, a non-empty reason, and the
+        // target faculty being in the student's own exam office, so none of those can be posted.
+        function refreshSubmitState() {
+            var confirmed = $("#confirmTransfer").is(":checked");
+            var reason = ($("#TransferReason").val() || "").trim();
+            $("#btnTransfer").prop("disabled", _tenantBlocked || !confirmed || reason.length === 0);
+        }
 
         function resetSelect(id, placeholder) {
             var el = $("#" + id);
@@ -1004,14 +902,6 @@
                 updateDiagram();
             });
 
-            // The submit button is gated on BOTH the confirmation box and a non-empty
-            // reason, so an empty reason can never be posted.
-            function refreshSubmitState() {
-                var confirmed = $("#confirmTransfer").is(":checked");
-                var reason = ($("#TransferReason").val() || "").trim();
-                $("#btnTransfer").prop("disabled", !confirmed || reason.length === 0);
-            }
-
             $("#confirmTransfer").change(refreshSubmitState);
             $("#TransferReason").on("input", refreshSubmitState);
             refreshSubmitState();
@@ -1040,6 +930,16 @@
                     alert("Please enter a reason for this transfer. It is required.");
                     return false;
                 }
+                // Mirrors the server: moving a student to another exam office is refused.
+                // Compared by id, not name, so a faculty without a tenant is not a change.
+                var newTenantId = _facultyTenantIds[faculty];
+                if (newTenantId && newTenantId !== _current.tenantId) {
+                    e.preventDefault();
+                    alert("The selected faculty belongs to a different exam office ('" +
+                          (_facultyTenants[faculty] || "another exam office") + "'). " +
+                          "Moving a student between exam offices is not supported yet.");
+                    return false;
+                }
                 var newProgramId = parseInt(program);
                 var newFacultyId = parseInt(faculty);
                 var newYearId = parseInt(ay);
@@ -1053,33 +953,6 @@
                     msg = "This will change the student's FACULTY. Their program, semester enrollments and results are preserved. Continue?";
                 } else {
                     msg = "This will update the student's college. Semester enrollments will be preserved. Continue?";
-                }
-                // The faculty decides the tenant. When it differs from the student's current
-                // tenant the student record moves and their closed history stays behind, so
-                // say so up front rather than only in the success message. Compared by id,
-                // not name, so a faculty without a tenant is not reported as a change.
-                var newTenantId = _facultyTenantIds[faculty];
-                if (newTenantId && newTenantId !== _current.tenantId) {
-                    msg += "\n\nTENANT CHANGE\n" +
-                           "The selected faculty is administered by tenant '" +
-                           (_facultyTenants[faculty] || _current.tenantName) +
-                           "', not '" + _current.tenantName + "'.\n\n" +
-                           "Moves to the new tenant:\n" +
-                           "  - Student record, admission record and portal login\n" +
-                           (recreateEnrollments
-                               ? "  - The new semester enrollment you selected\n"
-                               : "  - No new semester enrollment is created for this change\n") +
-                           "\n" +
-                           "Stays in '" + _current.tenantName + "':\n" +
-                           (recreateEnrollments
-                               ? _current.enrollmentCount > 0
-                                   ? "  - " + _current.enrollmentCount + " closed semester enrollment(s), with credits, fees and results\n" +
-                                     "  - Their exam registrations are deactivated, not deleted\n"
-                                   : "  - No prior semester enrollment to close\n"
-                               : "  - " + _current.enrollmentCount + " existing semester enrollment(s) are left in place\n") +
-                           "\n" +
-                           "Each tenant only sees its own data, so a full transcript has to be requested\n" +
-                           "from '" + _current.tenantName + "' before the transfer.\n\nContinue?";
                 }
                 if (!confirm(msg)) {
                     e.preventDefault();
