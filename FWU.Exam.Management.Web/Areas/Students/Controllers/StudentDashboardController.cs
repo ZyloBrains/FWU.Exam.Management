@@ -1028,6 +1028,9 @@ public class StudentDashboardController(
         var user = await userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
+        if (await RejectIfDeadlinePassedAsync(examScheduleId) is { } deadlineResult)
+            return deadlineResult;
+
         var missingFields = await GetMissingMandatoryProfileFieldsAsync(user);
         if (missingFields.Count > 0)
         {
@@ -1105,6 +1108,9 @@ public class StudentDashboardController(
     {
         var user = await userManager.GetUserAsync(User);
         if (user == null) return Challenge();
+
+        if (await RejectIfDeadlinePassedAsync(examScheduleId) is { } deadlineResult)
+            return deadlineResult;
 
         var missingFields = await GetMissingMandatoryProfileFieldsAsync(user);
         if (missingFields.Count > 0)
@@ -1622,6 +1628,9 @@ public class StudentDashboardController(
     {
         var user = await userManager.GetUserAsync(User);
         if (user == null) return Challenge();
+
+        if (await RejectIfDeadlinePassedAsync(examScheduleId) is { } deadlineResult)
+            return deadlineResult;
 
         var missingFields = await GetMissingMandatoryProfileFieldsAsync(user);
         if (missingFields.Count > 0)
@@ -2566,5 +2575,20 @@ public class StudentDashboardController(
             ?? schedule.EndDate?.ToDateTime(TimeOnly.MinValue).Date;
 
         return effectiveDate.HasValue && DateTime.Now.Date > effectiveDate.Value;
+    }
+
+    // The pay page checks the deadline when it loads, but a page left open past the
+    // deadline can still post. Re-check here so no payment starts and no form is
+    // registered after the window closes (the extended-date charge also stops
+    // applying then, so a late post would otherwise skip the late fee).
+    private async Task<IActionResult?> RejectIfDeadlinePassedAsync(int examScheduleId)
+    {
+        var schedule = await dashboardService.GetExamScheduleByIdAsync(examScheduleId);
+        if (schedule == null) return NotFound("Exam schedule not found.");
+
+        if (!IsScheduleDeadlinePassed(schedule)) return null;
+
+        TempData["ErrorMessage"] = "The deadline for this exam form has passed.";
+        return RedirectToAction(nameof(ExamForms));
     }
 }
