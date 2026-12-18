@@ -581,6 +581,7 @@ public class SubjectOfferingsController : Controller
     }
 
     [HttpPost]
+    [RequirePermission("subjectofferings.edit")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, [Bind("Id,TenantId,SubjectCatalogId,ProgramId,SemesterId,CurriculumVersionId,IsActive,IsCompulsory,DisplayOrder,HasTheory,HasPractical,HasInternal,TheoryFullMarks,TheoryPassMarks,PracticalFullMarks,PracticalPassMarks,InternalTheoryFullMarks,InternalTheoryPassMarks")] SubjectOffering subjectOffering,
         int? returnProgramId, int? returnSemesterId, int? returnCurriculumVersionId)

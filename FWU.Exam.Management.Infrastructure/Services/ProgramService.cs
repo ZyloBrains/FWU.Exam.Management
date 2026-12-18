@@ -80,12 +80,28 @@ public class ProgramService(AppDbContext context, IUserContext userContext) : IP
 
     public async Task CreateProgramAsync(Program program)
     {
+        // The form has no faculty field. A faculty admin's new program belongs to their
+        // faculty; without it the program is missing from their own list.
+        if (program.FacultyId == null && !userContext.IsSuperAdmin
+            && userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+            program.FacultyId = userContext.FacultyId;
+
         context.Programs.Add(program);
         await context.SaveChangesAsync();
     }
 
     public async Task UpdateProgramAsync(Program program)
     {
+        // The form has no faculty field: keep the stored faculty instead of clearing it.
+        if (program.FacultyId == null)
+        {
+            program.FacultyId = await context.Programs
+                .AsNoTracking()
+                .Where(p => p.Id == program.Id)
+                .Select(p => p.FacultyId)
+                .FirstOrDefaultAsync();
+        }
+
         context.Programs.Update(program);
         await context.SaveChangesAsync();
     }

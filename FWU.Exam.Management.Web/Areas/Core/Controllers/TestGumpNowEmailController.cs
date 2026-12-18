@@ -120,7 +120,7 @@ public class TestGumpNowEmailController(IGumpNowEmailService gumpNowEmailService
                     <tr>
                         <td style='background-color:#f9fafb;padding:20px 40px;text-align:center;border-top:1px solid #e5e7eb;'>
                             <p style='color:#9ca3af;font-size:11px;margin:0;'>
-                                &copy; @DateTime.Now.Year FWU Examination System. All Rights Reserved.
+                                &copy; " + DateTime.Now.Year + @" FWU Examination System. All Rights Reserved.
                             </p>
                         </td>
                     </tr>

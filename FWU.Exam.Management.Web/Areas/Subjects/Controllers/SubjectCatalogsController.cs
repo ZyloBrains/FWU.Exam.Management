@@ -40,6 +40,7 @@ public class SubjectCatalogsController : Controller
     }
 
     [HttpPost]
+    [RequirePermission("subjects.create")]
     public async Task<IActionResult> ImportExcel(IFormFile file)
     {
         if (file == null || file.Length == 0)
