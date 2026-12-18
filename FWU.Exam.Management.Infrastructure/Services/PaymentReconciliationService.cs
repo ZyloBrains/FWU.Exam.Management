@@ -145,7 +145,11 @@ public class PaymentReconciliationService(
 
     private async Task<PaymentReconciliationResult> ReconcileESewaAsync(PaymentRequestLog log)
     {
-        var transactionUuid = log.TransactionId ?? log.InvoiceNumber;
+        // The uuid sent to eSewa is kept in ProviderReferenceId. TransactionId is
+        // overwritten by a failed callback (with eSewa's own code, or nothing).
+        var transactionUuid = !string.IsNullOrEmpty(log.ProviderReferenceId) ? log.ProviderReferenceId
+            : !string.IsNullOrEmpty(log.TransactionId) ? log.TransactionId
+            : log.InvoiceNumber;
         if (string.IsNullOrEmpty(transactionUuid))
         {
             await LogResponseAsync(log, null, $"Could not reconcile eSewa payment logId={log.Id}: no transaction UUID stored.", success: false);

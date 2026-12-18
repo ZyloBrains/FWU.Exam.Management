@@ -42,7 +42,7 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
         var code = voucherNumber.Trim();
 
         // 1. Exact voucher number match
-        var voucher = await BuildBaseQuery().FirstOrDefaultAsync(v => v.VoucherNumber == code);
+        var voucher = await ApplyRoleScope(BuildBaseQuery()).FirstOrDefaultAsync(v => v.VoucherNumber == code);
         if (voucher != null)
             return await MapSingleAsync(voucher);
 
@@ -50,7 +50,7 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
         if (code.Length >= 6)
         {
             var last6 = code[^6..];
-            var candidates = await BuildBaseQuery()
+            var candidates = await ApplyRoleScope(BuildBaseQuery())
                 .Where(v => v.VoucherNumber != null && v.VoucherNumber.Length >= 6)
                 .ToListAsync();
             var suffixMatch = candidates.FirstOrDefault(v => v.VoucherNumber![^6..] == last6);
@@ -68,7 +68,7 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
 
     private async Task<PaymentRequestLog?> FindPaymentLogByCodeAsync(string code)
     {
-        var logs = context.Set<PaymentRequestLog>()
+        IQueryable<PaymentRequestLog> logs = context.Set<PaymentRequestLog>()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Include(l => l.StudentRegistration)
@@ -76,6 +76,25 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
             .Include(l => l.ExamSchedule).ThenInclude(s => s!.Program)
             .Include(l => l.ExamSchedule).ThenInclude(s => s!.College)
             .Include(l => l.ExamSchedule).ThenInclude(s => s!.SemesterInstance).ThenInclude(si => si!.AcademicYear);
+
+        // Same reach as the list: a look-up by code must not show another college's
+        // or another faculty's payment.
+        if (!userContext.IsSuperAdmin)
+        {
+            if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
+            {
+                var collegeId = userContext.CollegeId.Value;
+                logs = logs.Where(l => l.CollegeId == collegeId
+                    || (l.StudentRegistration != null && l.StudentRegistration.CollegeId == collegeId)
+                    || (l.ExamSchedule != null && l.ExamSchedule.CollegeId == collegeId));
+            }
+            else if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+            {
+                var facultyId = userContext.FacultyId.Value;
+                logs = logs.Where(l => l.ExamSchedule != null && l.ExamSchedule.Program != null
+                    && l.ExamSchedule.Program.FacultyId == facultyId);
+            }
+        }
 
         // Khalti/E-Sewa transaction id written on callback verification
         var byTransaction = await logs
@@ -153,19 +172,35 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
             .Include(v => v.ExamSchedule).ThenInclude(s => s!.SemesterInstance).ThenInclude(si => si!.AcademicYear)
             .AsNoTracking();
 
+    private IQueryable<ApplicationVoucher> ApplyRoleScope(IQueryable<ApplicationVoucher> query)
+    {
+        if (userContext.IsSuperAdmin) return query;
+
+        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
+        {
+            // A schedule set up in the app carries no college of its own, so a college's
+            // payments are also those of its students.
+            var collegeId = userContext.CollegeId.Value;
+            return query.Where(v =>
+                (v.ExamSchedule != null && v.ExamSchedule.CollegeId == collegeId)
+                || (v.StudentRegistration != null && v.StudentRegistration.CollegeId == collegeId));
+        }
+
+        if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+        {
+            var facultyId = userContext.FacultyId.Value;
+            return query.Where(v => v.ExamSchedule != null && v.ExamSchedule.Program != null
+                && v.ExamSchedule.Program.FacultyId == facultyId);
+        }
+
+        return query;
+    }
+
     private IQueryable<ApplicationVoucher> BuildQuery(
         string? search, DateTime? fromDate, DateTime? toDate,
         string sort, string sortDir)
     {
-        var query = BuildBaseQuery();
-
-        if (!userContext.IsSuperAdmin)
-        {
-            if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-                query = query.Where(v => v.ExamSchedule != null && v.ExamSchedule.CollegeId == userContext.CollegeId.Value);
-            else if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
-                query = query.Where(v => v.ExamSchedule != null && v.ExamSchedule.Program != null && v.ExamSchedule.Program.FacultyId == userContext.FacultyId.Value);
-        }
+        var query = ApplyRoleScope(BuildBaseQuery());
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -228,14 +263,15 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
 
         var scheduleIds = vouchers.Select(v => v.ExamScheduleId).Distinct().ToList();
         var studentNames = vouchers.Select(v => v.StudentName).Where(n => n != null).Select(n => n!).Distinct().ToList();
-        var contactNumbers = vouchers.Select(v => v.ContactNumber).Where(c => c != null).Select(c => c!).Distinct().ToList();
+        // A voucher stores a missing contact number as "", a payment log as null: treat them alike.
+        var contactNumbers = vouchers.Select(v => v.ContactNumber ?? "").Distinct().ToList();
 
         var logs = await context.Set<PaymentRequestLog>()
             .AsNoTracking()
             .Include(l => l.PaymentType)
             .Where(l => scheduleIds.Contains(l.ExamScheduleId)
                      && (studentNames.Count == 0 || (l.FullName != null && studentNames.Contains(l.FullName)))
-                     && (contactNumbers.Count == 0 || (l.MobileNumber != null && contactNumbers.Contains(l.MobileNumber))))
+                     && (contactNumbers.Count == 0 || contactNumbers.Contains(l.MobileNumber ?? "")))
             .OrderByDescending(l => l.ForwardedTimestamp)
             .Select(l => new { l.Id, l.ExamScheduleId, l.FullName, l.MobileNumber, l.TransactionId, l.ForwardedTimestamp, GatewayName = l.PaymentType != null ? l.PaymentType.PaymentTypeName : null })
             .ToListAsync();
@@ -245,7 +281,7 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
             var log = logs.FirstOrDefault(l =>
                 l.ExamScheduleId == v.ExamScheduleId &&
                 l.FullName == v.StudentName &&
-                l.MobileNumber == v.ContactNumber);
+                (l.MobileNumber ?? "") == (v.ContactNumber ?? ""));
             map[v.Id] = new GatewayPaymentInfo(log?.TransactionId, log?.GatewayName, log?.ForwardedTimestamp);
         }
 
@@ -274,6 +310,7 @@ public class PaymentVerificationService(AppDbContext context, IUserContext userC
             TransactionCode = gatewayPayment.TransactionCode,
             PaymentGateway = gatewayPayment.GatewayName,
             RequestedTime = gatewayPayment.RequestedTime ?? v.Timestamp ?? v.VoucherDate,
+            RegistrationNumber = v.StudentRegistration?.RegistrationNumber,
             RollNumber = v.StudentRegistration != null
                 ? (v.StudentRegistration.EntranceRollNumber ?? v.StudentRegistration.RegistrationNumber)
                 : null,

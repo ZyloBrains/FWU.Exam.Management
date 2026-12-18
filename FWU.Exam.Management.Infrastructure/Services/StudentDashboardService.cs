@@ -1098,8 +1098,13 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
         logger.LogInformation("TryCompleteApplyAgainTopUpAsync: completing reapply top-up for logId={LogId}, scheduleId={ScheduleId}, subjects={SubjectCount}",
             logId, log.ExamScheduleId, selection.Count);
-        await ReapplyExamRegistrationAsync(
+        var (reapplied, reapplyMessage) = await ReapplyExamRegistrationAsync(
             log.ExamScheduleId, userId, log.StudentRegistrationId.Value, selection.Keys.ToList(), selection);
+        // The top-up is paid either way, so this stays a top-up (no second form is made),
+        // but a form that could not be revived must not pass unnoticed.
+        if (!reapplied)
+            logger.LogWarning("TryCompleteApplyAgainTopUpAsync: top-up logId={LogId} is paid but the form for scheduleId={ScheduleId} was not revived: {Reason}",
+                logId, log.ExamScheduleId, reapplyMessage);
         return true;
     }
 
@@ -1149,10 +1154,13 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
     public async Task CreateExamRegistrationAsync(int examScheduleId, string userId, decimal amount, List<int> subjectOfferingIds, int studentRegistrationId, Dictionary<int, ReExamLegs>? subjectLegs = null)
     {
+        // The exam type decides IsSupplementary below; without it loaded every form,
+        // re-exam ones included, was stored as a regular form.
         var schedule = await context.ExamSchedules!
             .AsNoTracking()
             .IgnoreQueryFilters()
             .Include(es => es.SemesterInstance).ThenInclude(si => si!.Semester)
+            .Include(es => es.ExamType)
             .FirstOrDefaultAsync(es => es.Id == examScheduleId);
 
         if (schedule == null)
@@ -1245,8 +1253,12 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
                 .FirstOrDefaultAsync();
         }
 
+        // The form belongs to the schedule's office, like its voucher above. Left to the
+        // caller's tenant, a payment confirmed by the central office or the background
+        // check stored the form where neither the faculty office nor the student sees it.
         var registration = new ExamRegistration
         {
+            TenantId = schedule.TenantId,
             ExamScheduleId = examScheduleId,
             CollegeId = collegeId,
             AcademicYearId = academicYearId,
@@ -1333,6 +1345,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
             context.ExamSubjectResults!.Add(new ExamSubjectResult
             {
+                TenantId = schedule.TenantId,
                 ExamRegistrationId = registration.Id,
                 SubjectOfferingId = subjectOfferingId,
                 ExamScheduleId = examScheduleId,
@@ -2195,10 +2208,15 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             if (pending != null) resolvedScheduleId = pending.ExamScheduleId;
         }
 
-        var paymentType = await context.Set<PaymentType>()
+        // Matched in memory, as the other payment logs are: the database cannot run a
+        // case-insensitive Contains, and the failed query lost the record altogether.
+        var paymentTypes = await context.Set<PaymentType>()
             .AsNoTracking()
             .Where(pt => pt.IsActive && pt.PaymentTypeName != null)
-            .FirstOrDefaultAsync(pt => paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase));
+            .ToListAsync();
+        var paymentType = paymentTypes.FirstOrDefault(pt =>
+                paymentMethod.Contains(pt.PaymentTypeName, StringComparison.OrdinalIgnoreCase))
+            ?? paymentTypes.FirstOrDefault();
 
         var log = new PaymentRequestLog
         {
