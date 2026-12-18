@@ -67,6 +67,8 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
                 AdmitCardNumber = e.AdmitCardNumber,
                 GeneratedDate = e.GeneratedDate,
                 IsDownloaded = e.IsDownloaded,
+                DownloadedDate = e.DownloadedDate,
+                IsActive = e.IsActive,
                 ExamRegistration = e.ExamRegistration,
                 ExamSchedule = e.ExamSchedule,
                 StudentRegistration = e.StudentRegistration

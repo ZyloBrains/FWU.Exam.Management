@@ -186,8 +186,8 @@
                 var slots = ViewBag.ExamSlots as List<FWU.Exam.Management.Domain.Entities.Exams.ExamSlot> ?? new();
                 var offerings = ViewBag.SubjectOfferings as List<FWU.Exam.Management.Domain.Entities.Subjects.SubjectOffering> ?? new();
                 var slotsByOfferingId = ViewBag.ExistingSlotsByOfferingId as Dictionary<int, FWU.Exam.Management.Domain.Entities.Exams.ExamSlot> ?? new();
-                var examCenters = ViewBag.ExamCenters as List<SelectListItem> ?? new();
-                var batches = ViewBag.Batches as List<SelectListItem> ?? new();
+                var examCenters = (ViewBag.ExamCenters as IEnumerable<SelectListItem>)?.ToList() ?? new();
+                var batches = (ViewBag.Batches as IEnumerable<SelectListItem>)?.ToList() ?? new();
             }
 
             @if (offerings.Any())

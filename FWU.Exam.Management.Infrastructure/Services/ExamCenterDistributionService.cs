@@ -53,7 +53,9 @@ public class ExamCenterDistributionService(AppDbContext context) : IExamCenterDi
             await context.SaveChangesAsync();
         }
 
+        // Venue-only centres have no college of their own and take no part here.
         var centerByCollege = centers
+            .Where(c => c.CollegeId.HasValue)
             .GroupBy(c => c.CollegeId!.Value)
             .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Id).First());
 

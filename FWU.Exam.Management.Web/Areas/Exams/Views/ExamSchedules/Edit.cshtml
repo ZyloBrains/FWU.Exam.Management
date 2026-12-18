@@ -218,7 +218,7 @@
                 $('#MinElectiveSubjects').attr('max', 0);
                 return;
             }
-            $.getJSON(tenantUrl('/Exams/ExamSchedules/GetElectiveConfig'), { programId: programId, semesterInstanceId: semesterInstanceId }, function (data) {
+            $.getJSON(tenantUrl('/Exams/ExamSchedules/GetElectiveConfig'), { programId: programId, semesterInstanceId: semesterInstanceId, examScheduleId: '@(Model?.Id ?? 0)' }, function (data) {
                 var available = data && typeof data.availableElectives !== 'undefined' ? data.availableElectives : 0;
                 var min = data && typeof data.minElectiveSubjects !== 'undefined' ? data.minElectiveSubjects : 0;
                 $('#availableElectivesCount').text(available);

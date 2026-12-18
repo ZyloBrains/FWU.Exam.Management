@@ -8,7 +8,7 @@ namespace FWU.Exam.Management.Application.Interfaces;
 public interface IExamRegistrationService
 {
     Task<(List<ExamRegistration> Items, int TotalCount)> GetExamRegistrationsAsync(int page, int pageSize, string? search, string sort, string sortDir, int? examScheduleId = null, int? collegeId = null);
-    Task<List<ExamRegistration>> GetFilteredItemsAsync(string? search, int? collegeId = null);
+    Task<List<ExamRegistration>> GetFilteredItemsAsync(string? search, int? collegeId = null, int? examScheduleId = null);
     Task<ExamRegistration?> GetExamRegistrationByIdAsync(int id);
     /// <summary>False when the college is outside the caller's scope. <paramref name="canSetStatus"/> is true only for the exam office.</summary>
     Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus);
