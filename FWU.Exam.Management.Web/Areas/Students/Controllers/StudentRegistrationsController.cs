@@ -149,39 +149,48 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         var studentRegistration = await studentRegistrationService.GetStudentRegistrationByIdAsync(id.Value);
         if (studentRegistration == null) return NotFound();
 
-        ViewBag.Qualifications = await studentRegistrationService.GetQualificationsByRegistrationAsync(id.Value);
-        ViewBag.Guardian = await studentRegistrationService.GetGuardianByRegistrationAsync(id.Value);
+        await PopulateEditViewDataAsync(studentRegistration);
 
-        if (studentRegistration.PermanentAddress?.LocalLevelId != null)
+        var selectLists = await studentRegistrationService.GetSelectListDataAsync(studentRegistration);
+        await PopulateSelectListsAsync(selectLists, studentRegistration);
+
+        return View(studentRegistration);
+    }
+
+    // What the Edit form shows besides the registration itself: qualifications, guardian,
+    // permanent address and the account's photo and signature. Used when the form is
+    // opened and when it is shown again after a failed save, so a second save does not
+    // post an empty guardian and address.
+    private async Task PopulateEditViewDataAsync(StudentRegistration stored)
+    {
+        ViewBag.Qualifications = await studentRegistrationService.GetQualificationsByRegistrationAsync(stored.Id);
+        ViewBag.Guardian = await studentRegistrationService.GetGuardianByRegistrationAsync(stored.Id);
+
+        if (stored.PermanentAddress?.LocalLevelId != null)
         {
             var localLevel = await context.LocalLevels
                 .Include(ll => ll.District)
-                .FirstOrDefaultAsync(ll => ll.Id == studentRegistration.PermanentAddress.LocalLevelId);
+                .FirstOrDefaultAsync(ll => ll.Id == stored.PermanentAddress.LocalLevelId);
             if (localLevel?.District != null)
             {
                 ViewBag.ExistingProvinceId = localLevel.District.ProvinceId;
                 ViewBag.ExistingDistrictId = localLevel.District.Id;
                 ViewBag.ExistingLocalLevelId = localLevel.Id;
-                ViewBag.ExistingWardNumber = studentRegistration.PermanentAddress.WardNumber;
-                ViewBag.ExistingToleStreet = studentRegistration.PermanentAddress.ToleStreet;
-                ViewBag.ExistingHouseNumber = studentRegistration.PermanentAddress.HouseNumber;
+                ViewBag.ExistingWardNumber = stored.PermanentAddress.WardNumber;
+                ViewBag.ExistingToleStreet = stored.PermanentAddress.ToleStreet;
+                ViewBag.ExistingHouseNumber = stored.PermanentAddress.HouseNumber;
             }
         }
 
-        var selectLists = await studentRegistrationService.GetSelectListDataAsync(studentRegistration);
-        await PopulateSelectListsAsync(selectLists, studentRegistration);
-
-        var appUser = await ResolveStudentAppUserAsync(studentRegistration.RegistrationNumber);
+        var appUser = await ResolveStudentAppUserAsync(stored.RegistrationNumber);
         ViewBag.ProfilePath = appUser?.ProfilePath;
         ViewBag.SignaturePath = appUser?.SignaturePath;
-
-        return View(studentRegistration);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,CollegeId,ProgramId,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,IsActive,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId,PermanentAddressId,StudentAdmissionId")] StudentRegistration studentRegistration, IFormFile? photo = null, IFormFile? signature = null)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,CollegeId,ProgramId,FirstName,MiddleName,LastName,ContactNumber,Email,DateOfBirthBS,DateOfBirthAD,GenderId,Nationality,Religion,IsActive,StudentCategoryId,VerifiedBy,VerifiedDate,EthnicityId,AcademicYearId,StudentAdmissionId")] StudentRegistration studentRegistration, IFormFile? photo = null, IFormFile? signature = null)
     {
         if (id != studentRegistration.Id) return NotFound();
 
@@ -257,7 +266,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                 return RedirectToAction(nameof(Index));
         }
 
-        ViewBag.Qualifications = await studentRegistrationService.GetQualificationsByRegistrationAsync(id);
+        var stored = await studentRegistrationService.GetStudentRegistrationByIdAsync(id);
+        if (stored == null) return NotFound();
+        await PopulateEditViewDataAsync(stored);
         var selectLists = await studentRegistrationService.GetSelectListDataAsync(studentRegistration);
         await PopulateSelectListsAsync(selectLists, studentRegistration);
         return View(studentRegistration);
@@ -531,7 +542,8 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
                             // Address columns 16-19 (col 16 = "ProvinceName > DistrictName > LocalLevelName")
                             var rawAddress = worksheet.Cell(row, 16).GetString();
-                            var permanentLocalLevelId = ResolveId(rawAddress, localLevelMap).ToString();
+                            var resolvedLocalLevelId = ResolveId(rawAddress, localLevelMap);
+                            var permanentLocalLevelId = resolvedLocalLevelId > 0 ? resolvedLocalLevelId.ToString() : null;
                             var permanentWardNumber = worksheet.Cell(row, 17).GetString();
                             var permanentToleStreet = worksheet.Cell(row, 18).GetString();
                             var permanentHouseNumber = worksheet.Cell(row, 19).GetString();
@@ -578,14 +590,18 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                         }
                         catch (DbUpdateException ex) when (ex.InnerException is SqlException sqlEx && sqlEx.Number == 547)
                         {
+                            // Drop the failed row's pending changes, or every later row fails with it.
+                            context.ChangeTracker.Clear();
                             errors.Add($"Row {row}: Foreign key error — one of the referenced IDs (College, Level, Gender, etc.) does not match existing records.");
                         }
                         catch (DbUpdateException ex) when (ex.InnerException is SqlException sqlEx && sqlEx.Number == 2601)
                         {
+                            context.ChangeTracker.Clear();
                             errors.Add($"Row {row}: Duplicate value (Email or RegistrationNumber already exists).");
                         }
                         catch (Exception ex)
                         {
+                            context.ChangeTracker.Clear();
                             errors.Add($"Row {row}: {ex.Message}");
                         }
                     }
@@ -906,14 +922,30 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         var qualifications = new List<StudentQualification>();
         var files = Request.Form.Files;
 
+        // The rows are replaced as a whole, so a document already on file has to be carried
+        // over. The form posts each row's stored path; only paths this registration already
+        // holds are accepted.
+        var postedDocumentPaths = Request.Form["Qualifications.ExistingDocumentPath"];
+        var storedDocumentPaths = (await studentRegistrationService.GetQualificationsByRegistrationAsync(registrationId))
+            .Select(q => q.DocumentPath)
+            .Where(path => !string.IsNullOrEmpty(path))
+            .ToHashSet();
+
         for (int i = 0; i < previousLevelIds.Count; i++)
         {
             if (string.IsNullOrWhiteSpace(previousLevelIds[i])) continue;
 
+            if (!int.TryParse(previousLevelIds[i], out var previousLevelId)
+                || i >= boardIds.Count || !int.TryParse(boardIds[i], out var boardId))
+            {
+                TempData["ErrorMessage"] = "A qualification row without a board was not saved. Select the board and save again.";
+                continue;
+            }
+
             var q = new StudentQualification
             {
-                PreviousLevelId = int.Parse(previousLevelIds[i]!),
-                BoardId = int.Parse(boardIds[i]!),
+                PreviousLevelId = previousLevelId,
+                BoardId = boardId,
                 InstituteName = instituteNames[i] ?? "",
                 PassedYear = passedYears[i],
                 Percentage = decimal.TryParse(percentages[i], out var pct) ? pct : null,
@@ -934,6 +966,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                     TempData["ErrorMessage"] = $"Qualification document was not saved: {ex.Message}";
                 }
             }
+
+            if (q.DocumentPath == null && i < postedDocumentPaths.Count && storedDocumentPaths.Contains(postedDocumentPaths[i]))
+                q.DocumentPath = postedDocumentPaths[i];
 
             qualifications.Add(q);
         }
