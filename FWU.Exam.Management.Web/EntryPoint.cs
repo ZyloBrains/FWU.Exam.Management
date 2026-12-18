@@ -124,7 +124,9 @@ public partial class EntryPoint
         // account is disabled, deleted, demoted or has its password reset.
         builder.Services.AddSignInSessionChecks(builder.Configuration, isDevelopment);
 
-        builder.Services.AddControllersWithViews();
+        builder.Services.AddControllersWithViews(options =>
+            // A list opened with page 0 (the "Previous" link on page one) must not fail.
+            options.Filters.Add<PagingArgumentsFilter>());
 
         // The bulk subject-offerings form posts one field set per subject. Large
         // curricula can exceed the default 1,024 form-value limit, which makes
