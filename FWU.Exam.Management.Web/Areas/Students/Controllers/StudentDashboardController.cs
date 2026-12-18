@@ -296,10 +296,12 @@ public class StudentDashboardController(
             var userId = await userManager.GetUserIdAsync(user);
             var code = await userManager.GenerateEmailConfirmationTokenAsync(user);
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            var callbackUrl = Url.Action(
-                "ConfirmEmail",
-                "Account",
-                new { area = "Identity", userId = userId, code = code },
+            // ConfirmEmail is a Razor Page, not an MVC action: Url.Action finds nothing
+            // for it and the email went out with an empty link.
+            var callbackUrl = Url.Page(
+                "/Account/ConfirmEmail",
+                pageHandler: null,
+                values: new { area = "Identity", userId = userId, code = code },
                 protocol: Request.Scheme);
 
             var context = new Dictionary<string, string>
@@ -762,6 +764,14 @@ public class StudentDashboardController(
             .OrderByDescending(pl => pl.Id)
             .FirstOrDefaultAsync();
 
+        // A top-up is its own payment for the difference only, so what the student has
+        // paid for this form is every confirmed payment added up, not just the latest.
+        var totalPaid = await context.PaymentRequestLogs!.AsNoTracking()
+            .Where(prl => prl.ExamScheduleId == examScheduleId
+                       && prl.StudentRegistrationId == registration.Id
+                       && prl.PaymentRequestLogStatus == 1)
+            .SumAsync(prl => (decimal?)prl.Amount) ?? 0;
+
         var preSelection = ReExamSubjectSelection.Parse(paidLog?.SelectedSubjectIds);
         if (preSelection.Count == 0)
         {
@@ -853,7 +863,7 @@ public class StudentDashboardController(
             SemesterName = schedule.SemesterInstance?.Semester?.Name,
             ExamTypeName = schedule.ExamType?.Name,
             EndDateBs = schedule.EndDateBs,
-            PaidAmount = paidLog?.Amount ?? 0,
+            PaidAmount = totalPaid,
             RejectionReason = await dashboardService.GetLatestRejectionReasonAsync(examScheduleId, user.Id),
             Subjects = subjectList,
             PreSelectedSubjectIds = new HashSet<int>(preSelection.Keys),
@@ -909,6 +919,14 @@ public class StudentDashboardController(
             .OrderByDescending(pl => pl.Id)
             .FirstOrDefaultAsync();
 
+        // A top-up is its own payment for the difference only, so what the student has
+        // paid for this form is every confirmed payment added up, not just the latest.
+        var totalPaid = await context.PaymentRequestLogs!.AsNoTracking()
+            .Where(prl => prl.ExamScheduleId == examScheduleId
+                       && prl.StudentRegistrationId == registration.Id
+                       && prl.PaymentRequestLogStatus == 1)
+            .SumAsync(prl => (decimal?)prl.Amount) ?? 0;
+
         // Regular-schedule reapply is a locked resubmission: ignore any
         // client-posted selection and restore exactly what the confirmed
         // payment covered. Partial (re-exam) schedules keep per-leg choice.
@@ -960,7 +978,7 @@ public class StudentDashboardController(
         // first time) requires paying only the difference before the form can
         // be revived. Reductions are absorbed by the college (no refunds).
         var newTotal = await dashboardService.ComputeSelectionFeeAsync(examScheduleId, selection, user.Id);
-        var previouslyPaid = paidLog?.Amount ?? 0;
+        var previouslyPaid = totalPaid;
         var delta = newTotal - previouslyPaid;
 
         if (delta > 0)
@@ -1021,6 +1039,46 @@ public class StudentDashboardController(
         return RedirectToAction(nameof(ExamForms));
     }
 
+    /// <summary>
+    /// The checks the exam fee page runs before it shows the form, repeated for the
+    /// actions that take the payment. The page alone is not enough: one left open in a
+    /// second tab, or past the deadline, or posted with another schedule's id, still
+    /// reached the gateway. Returns where to send the student, or null to go on.
+    /// </summary>
+    private async Task<IActionResult?> CheckPaymentMayStartAsync(string userId, FWU.Exam.Management.Domain.Entities.Students.StudentRegistration registration, int examScheduleId)
+    {
+        var schedule = await dashboardService.GetExamScheduleByIdAsync(examScheduleId);
+        if (schedule == null) return NotFound("Exam schedule not found.");
+
+        if (IsScheduleDeadlinePassed(schedule))
+        {
+            TempData["ErrorMessage"] = "The deadline for this exam form has passed.";
+            return RedirectToAction(nameof(ExamForms));
+        }
+
+        if (await dashboardService.HasExistingExamRegistrationAsync(examScheduleId, userId))
+        {
+            TempData["ErrorMessage"] = "You have already submitted this exam form.";
+            return RedirectToAction(nameof(ExamForms));
+        }
+
+        // A rejected form keeps its original confirmed payment; never allow a second
+        // payment request for the same schedule.
+        if (await IsRejectedWithConfirmedPaymentAsync(examScheduleId, userId, registration.Id))
+        {
+            TempData["ErrorMessage"] = "You have already paid for this exam form. Please use Apply Again to resubmit it.";
+            return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
+        }
+
+        if (!await dashboardService.IsScheduleVisibleToStudentAsync(registration, userId, examScheduleId))
+        {
+            TempData["ErrorMessage"] = "You are not eligible for this exam form.";
+            return RedirectToAction(nameof(ExamForms));
+        }
+
+        return null;
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ProcessPayment(int examScheduleId, string paymentMethod, decimal amount, string? selectedSubjectIds)
@@ -1038,13 +1096,8 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return NotFound("Student registration not found.");
 
-        // A rejected form keeps its original confirmed payment; never allow a second
-        // payment request for the same schedule.
-        if (await IsRejectedWithConfirmedPaymentAsync(examScheduleId, user.Id, registration.Id))
-        {
-            TempData["ErrorMessage"] = "You have already paid for this exam form. Please use Apply Again to resubmit it.";
-            return RedirectToAction(nameof(ApplyAgain), new { examScheduleId });
-        }
+        var paymentBlock = await CheckPaymentMayStartAsync(user.Id, registration, examScheduleId);
+        if (paymentBlock != null) return paymentBlock;
 
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
@@ -1115,6 +1168,9 @@ public class StudentDashboardController(
 
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return NotFound("Student registration not found.");
+
+        var paymentBlock = await CheckPaymentMayStartAsync(user.Id, registration, examScheduleId);
+        if (paymentBlock != null) return paymentBlock;
 
         var invoiceNumber = NewInvoiceNumber(registration.Id);
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
@@ -1633,6 +1689,9 @@ public class StudentDashboardController(
         var registration = await dashboardService.GetStudentRegistrationByUserIdAsync(user.Id);
         if (registration == null) return NotFound("Student registration not found.");
 
+        var paymentBlock = await CheckPaymentMayStartAsync(user.Id, registration, examScheduleId);
+        if (paymentBlock != null) return paymentBlock;
+
         var invoiceNumber = NewInvoiceNumber(registration.Id);
         var selection = ReExamSubjectSelection.Parse(selectedSubjectIds);
 
@@ -1775,6 +1834,9 @@ public class StudentDashboardController(
             }
 
             int? resolvedLogId = log?.Id;
+
+            // The failure page's "Try Again" needs the schedule to go back to.
+            if (log != null) TempData["ExamScheduleId"] = log.ExamScheduleId;
 
             // Idempotency guard: a payment already completed locally must not be processed
             // again (e.g. Khalti redirecting the user twice, or a replayed callback).
@@ -1998,6 +2060,10 @@ public class StudentDashboardController(
         var requiredElectives = Math.Max(0, schedule.MinElectiveSubjects);
         if (requiredElectives > availableElectives)
             requiredElectives = availableElectives;
+
+        // A payment with no subjects creates no exam form, so the fee would be taken for nothing.
+        if (subjectIds.Count == 0)
+            return (false, "Please select at least one subject.");
 
         var selectedElectiveCount = electiveOfferings.Count(o => subjectIds.Contains(o.Id));
         if (requiredElectives == 0)

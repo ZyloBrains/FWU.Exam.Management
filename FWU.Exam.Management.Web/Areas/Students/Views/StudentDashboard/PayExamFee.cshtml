@@ -881,6 +881,10 @@
             fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
+                // A refusal comes back as a redirect carrying the error message. Do not
+                // follow it here: loading that page in the background uses the message up
+                // and the student sees nothing. The reload below shows it instead.
+                redirect: 'manual',
                 body: new FormData(form),
                 headers: { 'Accept': 'application/json' }
             }).then(function(res) {
