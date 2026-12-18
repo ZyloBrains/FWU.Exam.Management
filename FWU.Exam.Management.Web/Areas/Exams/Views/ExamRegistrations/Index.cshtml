@@ -29,7 +29,8 @@
                 RouteValues = new Dictionary<string, string>
                 {
                     ["search"] = currentSearch,
-                    ["collegeId"] = ViewBag.CollegeId?.ToString() ?? ""
+                    ["collegeId"] = ViewBag.CollegeId?.ToString() ?? "",
+                    ["examScheduleId"] = ViewBag.ExamScheduleId?.ToString() ?? ""
                 },
                 ButtonClass = "bg-green-600 hover:bg-green-700",
                 ScopeLabel = " (All)"
@@ -106,7 +107,7 @@
                         <span>Select filters and press Search to apply</span>
                     </div>
                     <div class="flex items-center gap-2">
-                        <a asp-action="Index" asp-area="Exams" asp-route-pageSize="@pageSize" asp-route-sort="@currentSort" asp-route-sortDir="@currentSortDir" asp-route-examScheduleId="@ViewBag.ExamScheduleId" asp-route-collegeId="@ViewBag.CollegeId"
+                        <a asp-action="Index" asp-area="Exams" asp-route-pageSize="@pageSize" asp-route-sort="@currentSort" asp-route-sortDir="@currentSortDir"
                            class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
                             <i class="fas fa-times text-xs"></i> Clear All
                         </a>

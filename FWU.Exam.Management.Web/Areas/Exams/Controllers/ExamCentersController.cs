@@ -66,7 +66,8 @@ public class ExamCentersController(
             .Where(c => c.IsActive)
             .OrderBy(c => c.Name)
             .ToListAsync();
-        return View();
+        // A new centre starts active, like the other create forms; an inactive one is hidden from every list.
+        return View(new ExamCenter { IsActive = true });
     }
 
     [HttpPost]

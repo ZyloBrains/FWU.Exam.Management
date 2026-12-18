@@ -53,7 +53,7 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
     public async Task<List<ExamSchedule>> GetFilteredItemsAsync(string? search, string? examTypeName = null, int? academicYearId = null, int? programId = null, int? examTypeId = null, string? status = null)
     {
         var query = BuildQuery(search, "Id", "asc", examTypeName, academicYearId, programId, examTypeId, status).ApplyScope(userContext);
-        return await query
+        var items = await query
             .Select(e => new ExamSchedule
             {
                 Id = e.Id,
@@ -82,6 +82,28 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
                 ExamType = e.ExamType
             })
             .ToListAsync();
+
+        // The exports print the academic year, which the projection above does not load.
+        var academicYearIds = items
+            .Where(i => i.SemesterInstance != null)
+            .Select(i => i.SemesterInstance!.AcademicYearId)
+            .Distinct()
+            .ToList();
+        if (academicYearIds.Count > 0)
+        {
+            var academicYears = await context.AcademicYears
+                .AsNoTracking()
+                .Where(ay => academicYearIds.Contains(ay.Id))
+                .ToDictionaryAsync(ay => ay.Id);
+            foreach (var item in items)
+            {
+                if (item.SemesterInstance != null
+                    && academicYears.TryGetValue(item.SemesterInstance.AcademicYearId, out var academicYear))
+                    item.SemesterInstance.AcademicYear = academicYear;
+            }
+        }
+
+        return items;
     }
 
     public async Task<ExamSchedule?> GetExamScheduleByIdAsync(int id)
@@ -470,9 +492,14 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
     public async Task<ExamSlotSaveResultDto> SaveExamSlotsAsync(int examScheduleId, int batchId, int[] subjectOfferingId, int[] examCenterId, string[]? examDate, string[]? startTime, string[]? endTime, string[]? remarks)
     {
-        var schedule = await context.ExamSchedules.FindAsync(examScheduleId);
+        // The semester instance is read below, so it has to be loaded with the schedule.
+        var schedule = await context.ExamSchedules
+            .Include(es => es.SemesterInstance)
+            .FirstOrDefaultAsync(es => es.Id == examScheduleId);
         if (schedule == null)
             return new ExamSlotSaveResultDto { Errors = ["Exam schedule not found."] };
+        if (schedule.SemesterInstance == null)
+            return new ExamSlotSaveResultDto { Errors = ["This exam schedule has no semester set."] };
 
         var validSemesterNumber = await context.Semesters
             .Where(s => s.Id == schedule.SemesterInstance!.SemesterId)

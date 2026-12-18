@@ -13,7 +13,9 @@ public class SymbolNumberService(AppDbContext context) : ISymbolNumberService
     {
         var examTypeId = await GetExamTypeIdAsync(examScheduleId);
         var effectivePrefix = ResolvePrefix(examTypeId, prefix);
+        // Symbol numbers are unique across every office, so other offices' forms count too.
         var symbols = await context.ExamRegistrations
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(er => er.SymbolNumber != null && er.SymbolNumber.StartsWith(effectivePrefix))
             .Select(er => er.SymbolNumber!)
@@ -194,6 +196,7 @@ public class SymbolNumberService(AppDbContext context) : ISymbolNumberService
         if (newlyAssigned.Count > 0)
         {
             var colliding = await context.ExamRegistrations
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(er => er.SymbolNumber != null && newlyAssigned.Contains(er.SymbolNumber))
                 .Select(er => er.SymbolNumber!)
@@ -237,6 +240,7 @@ public class SymbolNumberService(AppDbContext context) : ISymbolNumberService
                 $"Invalid format '{symbolNumber}'. Expected a prefix (BS year + exam type) followed by a 4-5 digit sequence, e.g. 8310585.");
 
         var duplicate = await context.ExamRegistrations
+            .IgnoreQueryFilters()
             .AnyAsync(er => er.Id != registrationId && er.SymbolNumber == symbolNumber);
         if (duplicate)
             throw new InvalidOperationException($"Symbol number '{symbolNumber}' is already assigned to another student.");
@@ -301,6 +305,7 @@ public class SymbolNumberService(AppDbContext context) : ISymbolNumberService
     private async Task<int> GetMaxExistingSequenceAsync(string prefix)
     {
         var symbols = await context.ExamRegistrations
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(er => er.SymbolNumber != null && er.SymbolNumber.StartsWith(prefix))
             .Select(er => er.SymbolNumber!)

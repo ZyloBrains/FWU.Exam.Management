@@ -327,7 +327,8 @@ public class GradingSchemesController(
         var mins = (minPercentages ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var maxs = (maxPercentages ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var points = (gradePoints ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var remarkList = (remarks ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // Remarks may be blank: keep the empty entries so each stays on its own row.
+        var remarkList = (remarks ?? "").Split(',', StringSplitOptions.TrimEntries);
         var passList = (isPasses ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var orderList = (displayOrders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -343,7 +344,7 @@ public class GradingSchemesController(
             if (i < mins.Length && decimal.TryParse(mins[i], out var minVal)) gd.MinPercentage = minVal;
             if (i < maxs.Length && decimal.TryParse(maxs[i], out var maxVal)) gd.MaxPercentage = maxVal;
             if (i < points.Length && decimal.TryParse(points[i], out var ptVal)) gd.GradePoint = ptVal;
-            if (i < remarkList.Length) gd.Remark = remarkList[i];
+            if (i < remarkList.Length && remarkList[i].Length > 0) gd.Remark = remarkList[i];
             if (i < passList.Length) gd.IsPass = passList[i] == "true";
             if (i < orderList.Length && int.TryParse(orderList[i], out var ordVal)) gd.DisplayOrder = ordVal;
 

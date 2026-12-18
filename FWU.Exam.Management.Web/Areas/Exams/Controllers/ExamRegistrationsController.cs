@@ -308,9 +308,9 @@ public class ExamRegistrationsController(
         return View(examRegistration);
     }
 
-    public async Task<IActionResult> ExportToCsv(string? search = null, int? collegeId = null)
+    public async Task<IActionResult> ExportToCsv(string? search = null, int? collegeId = null, int? examScheduleId = null)
     {
-        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId);
+        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId, examScheduleId);
 
         var sb = new StringBuilder();
         sb.AppendLine("ID,Student Name,Registration Number,Exam Schedule,College,Status,Registration Date,Fee");
@@ -324,16 +324,16 @@ public class ExamRegistrationsController(
         return File(csvBytes, "text/csv", "ExamRegistrations.csv");
     }
 
-    public async Task<IActionResult> ExportToPdf(string? search = null, int? collegeId = null)
+    public async Task<IActionResult> ExportToPdf(string? search = null, int? collegeId = null, int? examScheduleId = null)
     {
-        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId);
+        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId, examScheduleId);
         return View("PrintPdf", items);
     }
 
     [HttpGet]
-    public async Task<IActionResult> ExportToExcel(string? search = null, int? collegeId = null)
+    public async Task<IActionResult> ExportToExcel(string? search = null, int? collegeId = null, int? examScheduleId = null)
     {
-        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId);
+        var items = await examRegistrationService.GetFilteredItemsAsync(search, collegeId, examScheduleId);
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("ExamRegistrations");
