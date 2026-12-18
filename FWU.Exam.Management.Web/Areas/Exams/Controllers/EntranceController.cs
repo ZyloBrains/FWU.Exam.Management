@@ -145,8 +145,16 @@ public class EntranceController(IEntranceExamApplicationService service, IExamSc
     [AllowAnonymous]
     public async Task<IActionResult> ESewaPayment()
     {
-        var amount = decimal.TryParse(TempData["EsewaAmount"] as string, out var amt) ? amt : 1000m;
-        var transactionUuid = TempData["EsewaTransactionUuid"] as string ?? esewaService.GenerateTransactionUuid();
+        // Both values come from the step before. Without them (a reload, or the address
+        // opened directly) there is no application to pay for: do not make up an amount
+        // and a transaction that nothing is linked to.
+        var transactionUuid = TempData["EsewaTransactionUuid"] as string;
+        if (string.IsNullOrEmpty(transactionUuid)
+            || !decimal.TryParse(TempData["EsewaAmount"] as string, out var amount))
+        {
+            TempData["ErrorMessage"] = "The payment page has expired. Please start the payment again from your application.";
+            return RedirectToAction(nameof(AvailableSchedules));
+        }
 
         var successUrl = Url.Action(nameof(ESewaSuccess), "Entrance", new { area = "Exams" }, Request.Scheme);
         var failureUrl = Url.Action(nameof(ESewaFailure), "Entrance", new { area = "Exams" }, Request.Scheme);

@@ -36,7 +36,18 @@ public class AuditLogService(AppDbContext context) : IAuditLogService
             query = query.Where(a => a.Timestamp >= from.Value);
 
         if (to.HasValue)
-            query = query.Where(a => a.Timestamp <= to.Value);
+        {
+            // A date with no time means the whole of that day, not just its first instant.
+            if (to.Value.TimeOfDay == TimeSpan.Zero)
+            {
+                var endExclusive = to.Value.Date.AddDays(1);
+                query = query.Where(a => a.Timestamp < endExclusive);
+            }
+            else
+            {
+                query = query.Where(a => a.Timestamp <= to.Value);
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(a =>
