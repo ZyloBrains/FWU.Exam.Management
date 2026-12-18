@@ -70,11 +70,12 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
 
     public async Task<ExamSubjectResult?> GetExamSubjectResultByIdAsync(int id)
     {
-        return await context.ExamSubjectResults
+        return await ApplyUserScope(context.ExamSubjectResults)
             .AsNoTracking()
             .Include(e => e.ExamRegistration)
             .Include(e => e.ExamType)
             .Include(e => e.SubjectOffering)
+                .ThenInclude(so => so!.SubjectCatalog)
             .Include(e => e.ExamSchedule)
             .FirstOrDefaultAsync(e => e.Id == id);
     }
@@ -87,7 +88,7 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
 
     public async Task UpdateExamSubjectResultAsync(ExamSubjectResult examSubjectResult)
     {
-        var existing = await context.ExamSubjectResults.FindAsync(examSubjectResult.Id);
+        var existing = await ApplyUserScope(context.ExamSubjectResults).FirstOrDefaultAsync(e => e.Id == examSubjectResult.Id);
         if (existing != null)
         {
             examSubjectResult.TenantId = existing.TenantId;
@@ -98,7 +99,7 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
 
     public async Task DeleteExamSubjectResultAsync(int id)
     {
-        var examSubjectResult = await context.ExamSubjectResults.FindAsync(id);
+        var examSubjectResult = await ApplyUserScope(context.ExamSubjectResults).FirstOrDefaultAsync(e => e.Id == id);
         if (examSubjectResult != null)
         {
             context.ExamSubjectResults.Remove(examSubjectResult);
@@ -129,7 +130,9 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
         var erIds = examRegistrations.Select(er => er.Id).ToList();
         var studentNames = await GetStudentNamesForExamRegistrationsAsync(erIds);
 
-        var subjectOfferings = await context.SubjectOfferings.AsNoTracking().ToListAsync();
+        var subjectOfferings = await context.SubjectOfferings.AsNoTracking()
+            .Select(so => new { so.Id, SubjectName = so.SubjectCatalog != null ? so.SubjectCatalog.SubjectName : null })
+            .ToListAsync();
         var examTypes = await context.ExamTypes.AsNoTracking().ToListAsync();
 
         var examSchedulesQuery = context.ExamSchedules.AsNoTracking();
@@ -159,23 +162,32 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
                 if (!string.IsNullOrEmpty(name)) label += $" - {name}";
                 return new SelectOption { Id = er.Id, Name = label };
             }).ToList(),
-            SubjectOfferings = subjectOfferings.Select(so => new SelectOption { Id = so.Id, Name = so.SubjectCatalog?.SubjectName ?? $"Offering #{so.Id}" }).ToList(),
+            SubjectOfferings = subjectOfferings.Select(so => new SelectOption { Id = so.Id, Name = so.SubjectName ?? $"Offering #{so.Id}" }).ToList(),
             ExamTypes = examTypes.Select(et => new SelectOption { Id = et.Id, Name = et.Name }).ToList(),
             ExamSchedules = examSchedules.Select(es => new SelectOption { Id = es.Id, Name = es.ExamScheduleName }).ToList()
         };
     }
 
+    // The rows a user may see or change: a faculty admin their faculty's programs, a
+    // college admin their own college. The list and the by-id reads and writes share it,
+    // so a row that is not in the list cannot be opened, edited or deleted by its id.
+    private IQueryable<ExamSubjectResult> ApplyUserScope(IQueryable<ExamSubjectResult> query)
+    {
+        if (userContext.IsSuperAdmin)
+            return query;
+
+        if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+            return query.Where(e => e.SubjectOffering != null && e.SubjectOffering.Program != null && e.SubjectOffering.Program.FacultyId == userContext.FacultyId.Value);
+
+        if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
+            return query.Where(e => e.ExamRegistration != null && e.ExamRegistration.CollegeId == userContext.CollegeId.Value);
+
+        return query;
+    }
+
     private IQueryable<ExamSubjectResult> BuildQuery(string? search, string sort, string sortDir, int? examScheduleId = null, int? examRegistrationId = null)
     {
-        var query = context.ExamSubjectResults.AsNoTracking();
-
-        if (!userContext.IsSuperAdmin)
-        {
-            if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
-                query = query.Where(e => e.SubjectOffering != null && e.SubjectOffering.Program != null && e.SubjectOffering.Program.FacultyId == userContext.FacultyId.Value);
-            else if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
-                query = query.Where(e => e.ExamRegistration != null && e.ExamRegistration.CollegeId == userContext.CollegeId.Value);
-        }
+        var query = ApplyUserScope(context.ExamSubjectResults.AsNoTracking());
 
         if (examScheduleId.HasValue)
             query = query.Where(e => e.ExamScheduleId == examScheduleId.Value);

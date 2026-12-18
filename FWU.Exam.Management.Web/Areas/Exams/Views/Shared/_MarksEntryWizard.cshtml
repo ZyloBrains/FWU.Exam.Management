@@ -1029,10 +1029,8 @@
             $(document).on('input', '.marks-input', function () {
                 setDirty(true);
                 validateInput(this);
-                if (this.value.length >= 2) {
-                    var n = nextMarksField(this);
-                    if (n) n.focus();
-                }
+                // No automatic move to the next student: marks such as 100 or 45.5 are
+                // longer than two characters. Enter moves on (handler below).
             });
 
             $(document).on('keydown', '.marks-input', function (e) {

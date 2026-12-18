@@ -106,6 +106,46 @@ public class TheoryMarksServiceTests
     }
 
     [Fact]
+    public async Task SaveTheory_OnPartialSchedule_NeverWritesIntoAnotherSubjectsRow()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), ctx =>
+        {
+            MarksEntryTestSeed.SeedPartialContext(ctx);
+            MarksEntryTestSeed.AddOldTheoryOffering(ctx);
+            MarksEntryTestSeed.AddPartialSchedule(ctx);
+            MarksEntryTestSeed.AddReExamStudents(ctx);
+
+            // Form 2 re-sits one subject only: the schedule-year offering.
+            ctx.ExamSubjectResults.Add(MarksEntryTestSeed.PinnedResult(10, 2,
+                MarksEntryTestSeed.CurrentOfferingId, MarksEntryTestSeed.ScheduleId, TestData.Partial,
+                theory: true));
+        });
+
+        // Marks arrive for a different subject than the one the form holds.
+        await CreateService(db).SaveTheoryMarksAsync(new TheoryMarksSaveDto
+        {
+            CollegeId = TestData.CollegeId,
+            ExamScheduleId = MarksEntryTestSeed.ScheduleId,
+            SubjectOfferingId = MarksEntryTestSeed.OldTheoryOfferingId,
+            Students =
+            [
+                new StudentTheoryMarksRowDto { ExamRegistrationId = 2, Theory = 25 }
+            ]
+        });
+
+        var rows = await db.Context.ExamSubjectResults
+            .AsNoTracking()
+            .Where(esr => esr.ExamRegistrationId == 2
+                       && esr.ExamScheduleId == MarksEntryTestSeed.ScheduleId)
+            .ToListAsync();
+
+        // The form's only row belongs to the other subject and is left as it was.
+        var row = Assert.Single(rows);
+        Assert.Equal(MarksEntryTestSeed.CurrentOfferingId, row.SubjectOfferingId);
+        Assert.Null(row.ObtainedMarksTheory);
+    }
+
+    [Fact]
     public async Task GetStudents_OnRegularSchedule_StillListsStudentsWithoutRows()
     {
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>

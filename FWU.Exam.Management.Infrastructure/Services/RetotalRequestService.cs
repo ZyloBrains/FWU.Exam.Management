@@ -45,13 +45,14 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
             })
             .ToListAsync();
 
+        await AttachSubjectsAsync(items);
         return (items, totalCount);
     }
 
     public async Task<List<RetotalRequest>> GetFilteredItemsAsync(string? search)
     {
         var query = BuildQuery(search, "Id", "asc").ApplyScope(userContext);
-        return await query
+        var items = await query
             .Select(e => new RetotalRequest
             {
                 Id = e.Id,
@@ -74,12 +75,40 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
                 ExamRegistration = e.ExamRegistration
             })
             .ToListAsync();
+
+        await AttachSubjectsAsync(items);
+        return items;
     }
 
     // A request the signed-in admin may act on: their own college's or faculty's.
     // Students have no admin scope, so none of these paths returns them anything.
+    // A deleted request is only marked inactive, so every read leaves inactive rows out.
     private Task<RetotalRequest?> FindInScopeAsync(int id) =>
-        context.RetotalRequests.ApplyScope(userContext).FirstOrDefaultAsync(r => r.Id == id);
+        context.RetotalRequests.ApplyScope(userContext).FirstOrDefaultAsync(r => r.Id == id && r.IsActive);
+
+    // The list queries project the subject result without its subject. The pages and
+    // exports print the subject's name, so it is loaded here for the rows on hand.
+    private async Task AttachSubjectsAsync(List<RetotalRequest> items)
+    {
+        var resultIds = items
+            .Where(i => i.ExamSubjectResult != null)
+            .Select(i => i.ExamSubjectResult!.Id)
+            .Distinct()
+            .ToList();
+        if (resultIds.Count == 0) return;
+
+        var offerings = await context.ExamSubjectResults.AsNoTracking()
+            .Where(esr => resultIds.Contains(esr.Id) && esr.SubjectOffering != null)
+            .Select(esr => new { esr.Id, Offering = esr.SubjectOffering!, Catalog = esr.SubjectOffering!.SubjectCatalog })
+            .ToDictionaryAsync(x => x.Id);
+
+        foreach (var item in items)
+        {
+            if (item.ExamSubjectResult == null || !offerings.TryGetValue(item.ExamSubjectResult.Id, out var found)) continue;
+            found.Offering.SubjectCatalog = found.Catalog;
+            item.ExamSubjectResult.SubjectOffering = found.Offering;
+        }
+    }
 
     public async Task<RetotalRequest?> GetRetotalRequestByIdAsync(int id)
     {
@@ -88,10 +117,11 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
             .AsNoTracking()
             .Include(r => r.ExamSubjectResult)
                 .ThenInclude(esr => esr!.SubjectOffering)
+                    .ThenInclude(so => so!.SubjectCatalog)
             .Include(r => r.StudentRegistration)
             .Include(r => r.ExamRegistration)
                 .ThenInclude(er => er!.ExamSchedule)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id && r.IsActive);
     }
 
     public async Task CreateRetotalRequestAsync(RetotalRequest retotalRequest)
@@ -184,6 +214,7 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
     private IQueryable<RetotalRequest> BuildQuery(string? search, string sort, string sortDir)
     {
         IQueryable<RetotalRequest> query = context.RetotalRequests.AsNoTracking()
+            .Where(r => r.IsActive)
             .Include(r => r.ExamSubjectResult)
             .Include(r => r.StudentRegistration)
             .Include(r => r.ExamRegistration);

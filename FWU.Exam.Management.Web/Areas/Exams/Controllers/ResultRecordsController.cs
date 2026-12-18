@@ -27,7 +27,7 @@ public class ResultRecordsController(
 {
     public async Task<IActionResult> Index(int page = 1, string? search = null, string sort = "Id", string sortDir = "asc", int pageSize = 10, int? collegeId = null, int? facultyId = null)
     {
-        var (items, totalCount) = await resultRecordService.GetResultRecordsAsync(page, pageSize, search, sort, sortDir);
+        var (items, totalCount) = await resultRecordService.GetResultRecordsAsync(page, pageSize, search, sort, sortDir, collegeId, facultyId);
 
         ViewBag.TotalCount = totalCount;
         ViewBag.CurrentPage = page;
@@ -56,9 +56,9 @@ public class ResultRecordsController(
         return View(resultRecord);
     }
 
-    public async Task<IActionResult> ExportToCsv(string? search = null)
+    public async Task<IActionResult> ExportToCsv(string? search = null, int? collegeId = null, int? facultyId = null)
     {
-        var items = await resultRecordService.GetFilteredItemsAsync(search);
+        var items = await resultRecordService.GetFilteredItemsAsync(search, collegeId, facultyId);
 
         var sb = new StringBuilder();
         sb.AppendLine("ID,StudentName,SymbolNumber,RegistrationNumber,Year,Part,GPA,Result");
@@ -73,17 +73,17 @@ public class ResultRecordsController(
         return File(csvBytes, "text/csv", "ResultRecords.csv");
     }
 
-    public async Task<IActionResult> ExportToPdf(string? search = null)
+    public async Task<IActionResult> ExportToPdf(string? search = null, int? collegeId = null, int? facultyId = null)
     {
-        var items = await resultRecordService.GetFilteredItemsAsync(search);
+        var items = await resultRecordService.GetFilteredItemsAsync(search, collegeId, facultyId);
         await auditLogWriter.LogAsync(ActivityTypes.ResultExported, "Result records exported to PDF", new { format = "pdf", count = items.Count }, entityName: "ResultRecord");
         return View("PrintPdf", items);
     }
 
     [HttpGet]
-    public async Task<IActionResult> ExportToExcel(string? search = null)
+    public async Task<IActionResult> ExportToExcel(string? search = null, int? collegeId = null, int? facultyId = null)
     {
-        var items = await resultRecordService.GetFilteredItemsAsync(search);
+        var items = await resultRecordService.GetFilteredItemsAsync(search, collegeId, facultyId);
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("ResultRecords");
