@@ -62,6 +62,11 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TenantCreateViewModel viewModel, IFormFile? bannerImage, IFormFile? logoImage)
     {
+        // Office codes are unique in the database; say so on the form instead of failing the save.
+        var newOfficeCode = viewModel.Tenant.OfficeCode;
+        if (!string.IsNullOrWhiteSpace(newOfficeCode) && await _context.Tenants.AnyAsync(t => t.OfficeCode == newOfficeCode))
+            ModelState.AddModelError(string.Empty, $"Office code '{newOfficeCode}' is already used by another tenant.");
+
         if (ModelState.IsValid)
         {
             var tenant = viewModel.Tenant;
@@ -162,6 +167,9 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
     {
         if (id != tenant.Id) return NotFound();
 
+        if (!string.IsNullOrWhiteSpace(tenant.OfficeCode) && await _context.Tenants.AnyAsync(t => t.OfficeCode == tenant.OfficeCode && t.Id != id))
+            ModelState.AddModelError(string.Empty, $"Office code '{tenant.OfficeCode}' is already used by another tenant.");
+
         if (ModelState.IsValid)
         {
             try
@@ -254,7 +262,7 @@ public class TenantsController(AppDbContext context, UserManager<AppUser> userMa
                 .Distinct()
                 .CountAsync(),
             ["College Programs"] = await _context.Set<CollegeProgram>().CountAsync(cp => cp.TenantId == tenantId),
-            ["Academic Years"] = await _context.AcademicYears.CountAsync(),
+            ["Academic Years"] = await _context.AcademicYears.CountAsync(ay => ay.TenantId == tenantId),
             ["Students"] = await _context.StudentRegistrations.CountAsync(s => s.TenantId == tenantId),
             ["Exam Schedules"] = await _context.ExamSchedules.CountAsync(e => e.TenantId == tenantId),
         };
