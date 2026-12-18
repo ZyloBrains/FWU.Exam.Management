@@ -530,9 +530,13 @@ public class UserController(
             if (!targetRoles.Contains(Role.Student))
                 user.UserName = model.Email;
             user.FullName = model.FullName;
-            user.CollegeId = model.CollegeId;
+            // The form shows the college box only for college admins and students, and the
+            // faculty box only for faculty admins. A box that was not on the form is not
+            // posted, and must not blank the stored value.
+            if (Request.Form.ContainsKey(nameof(model.CollegeId)))
+                user.CollegeId = model.CollegeId;
             // CollegeAdmin cannot manage faculty assignments; preserve the existing value.
-            if (!User.IsInRole(Role.CollegeAdmin))
+            if (!User.IsInRole(Role.CollegeAdmin) && Request.Form.ContainsKey(nameof(model.FacultyId)))
                 user.FacultyId = model.FacultyId;
 
             var result = await userManager.UpdateAsync(user);
@@ -613,32 +617,50 @@ public class UserController(
     }
 
     [RequirePermission("users.delete")]
+    // Deletes a user the caller may manage. Returns null when the user was deleted, or
+    // the message to show when it was not, so a refused delete is never reported as done.
+    private async Task<string?> DeleteUserAsync(string id)
+    {
+        var user = await LoadScopedUserAsync(id);
+        if (user == null || !await CanManageTargetAsync(user))
+            return "This user was not found, or you are not allowed to delete it.";
+
+        // Deleting the account you are signed in with ends your own session and, for the
+        // only SuperAdmin, leaves nobody able to administer the system.
+        if (user.Id == userManager.GetUserId(User))
+            return "You cannot delete your own account.";
+
+        var linkedAdmissions = await context.StudentAdmissions
+            .Where(sa => sa.AppUserId == user.Id)
+            .ToListAsync();
+        foreach (var admission in linkedAdmissions)
+            admission.AppUserId = null;
+        if (linkedAdmissions.Count > 0)
+            await context.SaveChangesAsync();
+
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+            return "The user could not be deleted: " + string.Join(" ", result.Errors.Select(e => e.Description));
+
+        await accessChanges.RecordChangeAsync(user.Id);
+        await auditLogWriter.LogAsync(ActivityTypes.UserDeleted,
+            $"Deleted user {(user.FullName ?? user.Email)}",
+            new { userId = user.Id, email = user.Email },
+            entityName: "AppUser", entityId: user.Id);
+        return null;
+    }
+
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(string id)
     {
         try
         {
-            var user = await LoadScopedUserAsync(id);
-            if (user != null && await CanManageTargetAsync(user))
-            {
-                var linkedAdmissions = await context.StudentAdmissions
-                    .Where(sa => sa.AppUserId == user.Id)
-                    .ToListAsync();
-                foreach (var admission in linkedAdmissions)
-                    admission.AppUserId = null;
-                if (linkedAdmissions.Count > 0)
-                    await context.SaveChangesAsync();
-
-                await userManager.DeleteAsync(user);
-                await accessChanges.RecordChangeAsync(user.Id);
-                await auditLogWriter.LogAsync(ActivityTypes.UserDeleted,
-                    $"Deleted user {(user.FullName ?? user.Email)}",
-                    new { userId = user.Id, email = user.Email },
-                    entityName: "AppUser", entityId: user.Id);
-            }
-
-            TempData["SuccessMessage"] = "User deleted successfully!";
+            var failure = await DeleteUserAsync(id);
+            if (failure != null)
+                TempData["ErrorMessage"] = failure;
+            else
+                TempData["SuccessMessage"] = "User deleted successfully!";
             return RedirectToAction(nameof(Index));
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
@@ -1024,25 +1046,10 @@ public class UserController(
     {
         try
         {
-            var user = await LoadScopedUserAsync(id);
-            if (user != null && await CanManageTargetAsync(user))
-            {
-                var linkedAdmissions = await context.StudentAdmissions
-                    .Where(sa => sa.AppUserId == user.Id)
-                    .ToListAsync();
-                foreach (var admission in linkedAdmissions)
-                    admission.AppUserId = null;
-                if (linkedAdmissions.Count > 0)
-                    await context.SaveChangesAsync();
-
-                await userManager.DeleteAsync(user);
-                await accessChanges.RecordChangeAsync(user.Id);
-                await auditLogWriter.LogAsync(ActivityTypes.UserDeleted,
-                    $"Deleted user {(user.FullName ?? user.Email)}",
-                    new { userId = user.Id, email = user.Email },
-                    entityName: "AppUser", entityId: user.Id);
-            }
-            return Json(new { success = true, message = "User deleted successfully!" });
+            var failure = await DeleteUserAsync(id);
+            return failure != null
+                ? Json(new { success = false, message = failure })
+                : Json(new { success = true, message = "User deleted successfully!" });
         }
         catch (Exception ex)
         {

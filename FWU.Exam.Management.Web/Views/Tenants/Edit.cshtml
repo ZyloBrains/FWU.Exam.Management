@@ -20,6 +20,8 @@
     <div class="bg-white rounded-xl shadow-lg border border-gray-300 p-4">
         <form asp-action="Edit" method="post" enctype="multipart/form-data" class="space-y-6">
             <input type="hidden" asp-for="Id" />
+            @* Uploaded on its own page; carried here so that saving this form does not erase it. *@
+            <input type="hidden" asp-for="ControllerSignaturePath" />
             <div asp-validation-summary="ModelOnly" class="text-sm text-red-600 bg-red-50 rounded-lg p-2"></div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
