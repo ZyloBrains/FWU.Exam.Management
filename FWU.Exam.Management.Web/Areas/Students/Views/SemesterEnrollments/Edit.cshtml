@@ -15,6 +15,9 @@
         <div class="px-6 py-6">
             <form asp-action="Edit" class="space-y-6">
                 <input type="hidden" asp-for="Id" />
+                @* Not editable here, but the model requires them: without these the form can never be saved. *@
+                <input type="hidden" asp-for="StudentAdmissionId" />
+                <input type="hidden" asp-for="SemesterInstanceId" />
                 <div asp-validation-summary="ModelOnly" class="text-red-600 text-sm"></div>
 
                 <div>

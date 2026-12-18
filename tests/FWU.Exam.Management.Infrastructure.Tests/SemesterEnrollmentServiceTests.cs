@@ -54,6 +54,39 @@ public class SemesterEnrollmentServiceTests
         Assert.Equal(TestData.TenantId, next.TenantId);
     }
 
+    // In real data a semester instance id is not its semester's id. The job once looked
+    // schedules up by semester id, so a student was never promoted (H11).
+    [Fact]
+    public async Task PromoteCompletedSemestersAsync_FindsTheSchedule_WhenInstanceIdDiffersFromSemesterId()
+    {
+        const int secondYear = 9;
+        using var db = new TestDb(TestTenantContext.Central(), ctx =>
+        {
+            TestData.SeedBase(ctx);
+            SeedPromotionBase(ctx);
+            var year = ctx.AcademicYears.Local.First(ay => ay.Id == TestData.AcademicYearId);
+            ctx.AcademicYears.Add(new Domain.Entities.AcademicYear
+            {
+                Id = secondYear, TenantId = year.TenantId, AcademicYearCode = "T-2", AcademicYearName = "T-2",
+                AcademicYearNameNepali = "T-2", IsActive = true
+            });
+            // Semester 1 and 2 of a second academic year: instances 51 and 52.
+            ctx.SemesterInstances.Add(new SemesterInstance { Id = 51, TenantId = TestData.TenantId, SemesterId = 1, AcademicYearId = secondYear, ProgramId = TestData.ProgramId });
+            ctx.SemesterInstances.Add(new SemesterInstance { Id = 52, TenantId = TestData.TenantId, SemesterId = 2, AcademicYearId = secondYear, ProgramId = TestData.ProgramId });
+            ctx.StudentAdmissions.Add(TestData.Admission(1, UserId));
+            ctx.SemesterEnrollments.Add(TestData.Enrollment(1, 1, 51));
+            ctx.ExamSchedules.Add(TestData.Schedule(21, 51, TestData.Regular, Past, PastDateTime));
+            ctx.StudentRegistrations.Add(TestData.StudentRegistration(1, Email));
+            ctx.ApplicationVouchers.Add(TestData.Voucher(1, 1, 21));
+            ctx.ExamRegistrations.Add(TestData.ExamRegistration(1, 21, 1, TestData.ProgramId, semesterEnrollmentId: 1));
+        });
+
+        var created = await CreateService(db).PromoteCompletedSemestersAsync();
+
+        Assert.Equal(1, created);
+        Assert.Single(db.Context.SemesterEnrollments!.Where(se => se.StudentAdmissionId == 1 && se.SemesterInstanceId == 52));
+    }
+
     [Fact]
     public async Task PromoteCompletedSemestersAsync_DoesNotPromote_WhenExamNotEndedYet()
     {
