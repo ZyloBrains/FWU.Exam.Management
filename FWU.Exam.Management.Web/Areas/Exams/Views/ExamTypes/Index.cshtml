@@ -87,19 +87,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-area="Exams" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="code" asp-route-sortDir="@(currentSort == "code" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "code" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
+               class="px-3 py-2 rounded-full @(currentSort == "code" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
             Code @(currentSort == "code" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Exams" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="name" asp-route-sortDir="@(currentSort == "name" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "name" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
+               class="px-3 py-2 rounded-full @(currentSort == "name" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
             Name @(currentSort == "name" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Exams" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="remarks" asp-route-sortDir="@(currentSort == "remarks" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "remarks" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
+               class="px-3 py-2 rounded-full @(currentSort == "remarks" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
             Remarks @(currentSort == "remarks" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Exams" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-600") hover:bg-rose-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>

@@ -84,19 +84,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="bankname" asp-route-sortDir="@(currentSort == "bankname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "bankname" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "bankname" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Bank Name @(currentSort == "bankname" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="bankcode" asp-route-sortDir="@(currentSort == "bankcode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "bankcode" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "bankcode" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Bank Code @(currentSort == "bankcode" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="remarks" asp-route-sortDir="@(currentSort == "remarks" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "remarks" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "remarks" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Remarks @(currentSort == "remarks" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
     </div>

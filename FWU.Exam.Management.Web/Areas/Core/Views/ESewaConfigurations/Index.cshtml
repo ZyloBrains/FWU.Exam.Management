@@ -84,19 +84,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="productcode" asp-route-sortDir="@(currentSort == "productcode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "productcode" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "productcode" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Product Code @(currentSort == "productcode" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="posturl" asp-route-sortDir="@(currentSort == "posturl" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "posturl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "posturl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Post URL @(currentSort == "posturl" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="successurl" asp-route-sortDir="@(currentSort == "successurl" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "successurl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "successurl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Success URL @(currentSort == "successurl" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="servicechargeamount" asp-route-sortDir="@(currentSort == "servicechargeamount" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "servicechargeamount" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "servicechargeamount" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Charge @(currentSort == "servicechargeamount" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>

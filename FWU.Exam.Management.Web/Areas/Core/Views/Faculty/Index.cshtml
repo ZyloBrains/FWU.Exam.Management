@@ -98,27 +98,27 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="name" asp-route-sortDir="@(currentSort == "name" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "name" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "name" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Name @(currentSort == "name" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="shortname" asp-route-sortDir="@(currentSort == "shortname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "shortname" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "shortname" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Short Name @(currentSort == "shortname" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="officecode" asp-route-sortDir="@(currentSort == "officecode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "officecode" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "officecode" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Office Code @(currentSort == "officecode" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="email" asp-route-sortDir="@(currentSort == "email" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "email" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "email" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Email @(currentSort == "email" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="contactnumber" asp-route-sortDir="@(currentSort == "contactnumber" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "contactnumber" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "contactnumber" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Contact @(currentSort == "contactnumber" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-sort="address" asp-route-sortDir="@(currentSort == "address" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "address" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
+               class="px-3 py-2 rounded-full @(currentSort == "address" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600") hover:bg-blue-50">
             Address @(currentSort == "address" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
     </div>

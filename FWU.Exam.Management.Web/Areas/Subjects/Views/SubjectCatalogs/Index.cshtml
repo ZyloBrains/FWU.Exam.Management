@@ -103,23 +103,23 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="subjectcode" asp-route-sortDir="@(currentSort.ToLower() == "subjectcode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "subjectcode" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "subjectcode" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
             Code @(currentSort.ToLower() == "subjectcode" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="subjectname" asp-route-sortDir="@(currentSort.ToLower() == "subjectname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "subjectname" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "subjectname" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
             Name @(currentSort.ToLower() == "subjectname" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="credithours" asp-route-sortDir="@(currentSort.ToLower() == "credithours" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "credithours" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "credithours" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
             Credits @(currentSort.ToLower() == "credithours" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="subjecttype" asp-route-sortDir="@(currentSort.ToLower() == "subjecttype" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "subjecttype" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "subjecttype" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
             Type @(currentSort.ToLower() == "subjecttype" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort.ToLower() == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "isactive" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "isactive" ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-600") hover:bg-teal-50">
             Status @(currentSort.ToLower() == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>

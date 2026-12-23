@@ -87,27 +87,27 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="host" asp-route-sortDir="@(currentSort == "host" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "host" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "host" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Host @(currentSort == "host" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="from" asp-route-sortDir="@(currentSort == "from" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "from" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "from" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             From Email @(currentSort == "from" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="port" asp-route-sortDir="@(currentSort == "port" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "port" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "port" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Port @(currentSort == "port" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="username" asp-route-sortDir="@(currentSort == "username" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "username" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "username" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Username @(currentSort == "username" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="enablessl" asp-route-sortDir="@(currentSort == "enablessl" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "enablessl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "enablessl" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             SSL @(currentSort == "enablessl" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600") hover:bg-green-50">
             Active @(currentSort == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>
@@ -208,7 +208,7 @@
                         </div>
                         <div>
                             <p class="text-xs text-gray-400 mb-0.5">#@serialMobile</p>
-                            <h3 class="font-semibold text-gray-800 text-sm">@item.Host</h3>
+                            <h3 class="font-semibold text-gray-800 text-sm break-all">@item.Host</h3>
                             <p class="text-xs text-gray-500">Port: @item.Port</p>
                         </div>
                     </div>

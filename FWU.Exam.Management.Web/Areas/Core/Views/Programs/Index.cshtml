@@ -87,31 +87,31 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="programcode" asp-route-sortDir="@(currentSort == "programcode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "programcode" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "programcode" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Program Code @(currentSort == "programcode" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="programname" asp-route-sortDir="@(currentSort == "programname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "programname" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "programname" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Program Name @(currentSort == "programname" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="level" asp-route-sortDir="@(currentSort == "level" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "level" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "level" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Level @(currentSort == "level" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="duration" asp-route-sortDir="@(currentSort == "duration" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "duration" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "duration" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Duration @(currentSort == "duration" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="numberofseats" asp-route-sortDir="@(currentSort == "numberofseats" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "numberofseats" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "numberofseats" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Seats @(currentSort == "numberofseats" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="board" asp-route-sortDir="@(currentSort == "board" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "board" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "board" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Board @(currentSort == "board" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>

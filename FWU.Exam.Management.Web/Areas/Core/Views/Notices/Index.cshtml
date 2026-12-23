@@ -87,11 +87,11 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="noticetitle" asp-route-sortDir="@(currentSort == "noticetitle" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "noticetitle" ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600") hover:bg-emerald-50">
+               class="px-3 py-2 rounded-full @(currentSort == "noticetitle" ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600") hover:bg-emerald-50">
             Title @(currentSort == "noticetitle" ? (currentSortDir == "asc" ? "â†‘" : "â†“") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="publisheddate" asp-route-sortDir="@(currentSort == "publisheddate" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "publisheddate" ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600") hover:bg-emerald-50">
+               class="px-3 py-2 rounded-full @(currentSort == "publisheddate" ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600") hover:bg-emerald-50">
             Published Date @(currentSort == "publisheddate" ? (currentSortDir == "asc" ? "â†‘" : "â†“") : "")
         </a>
     </div>

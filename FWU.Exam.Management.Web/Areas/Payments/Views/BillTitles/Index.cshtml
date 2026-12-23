@@ -84,19 +84,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="billtitlename" asp-route-sortDir="@(currentSort == "billtitlename" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "billtitlename" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "billtitlename" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Name @(currentSort == "billtitlename" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="category" asp-route-sortDir="@(currentSort == "category" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "category" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "category" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Category @(currentSort == "category" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="amount" asp-route-sortDir="@(currentSort == "amount" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "amount" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "amount" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Amount @(currentSort == "amount" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
         <a asp-action="Index" asp-area="Payments" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600") hover:bg-indigo-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "\u2191" : "\u2193") : "")
         </a>
     </div>

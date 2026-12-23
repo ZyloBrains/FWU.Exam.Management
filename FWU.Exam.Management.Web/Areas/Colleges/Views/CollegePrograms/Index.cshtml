@@ -244,14 +244,14 @@
                         @if (canCreate)
                         {
                             <a asp-action="Create" asp-route-collegeId="@collegeGroup.CollegeId"
-                               class="inline-flex items-center gap-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition shadow-sm"
+                               class="inline-flex items-center gap-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-3 min-h-9 rounded-lg transition shadow-sm"
                                title="Add a program to @collegeGroup.CollegeName">
                                 <i class="fas fa-plus"></i>
                                 <span>Add</span>
                             </a>
                         }
                         <button @@click="expandedCollegeMobile = expandedCollegeMobile === '@collegeIdMobile' ? null : '@collegeIdMobile'"
-                                class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-purple-100 transition"
+                                class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-purple-100 transition"
                                 aria-label="Toggle programs for @collegeGroup.CollegeName">
                             <i class="fas fa-chevron-down text-gray-400 transition-transform text-xs"
                                :class="{ 'rotate-180': expandedCollegeMobile === '@collegeIdMobile' }"></i>
