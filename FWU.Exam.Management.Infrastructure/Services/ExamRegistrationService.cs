@@ -76,10 +76,18 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
     private Task<bool> IsCollegeInScopeAsync(int collegeId) =>
         context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId);
 
-    public async Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
+    public const string DuplicateFormMessage = "This student already has an active exam form for this exam schedule.";
+
+    public async Task<(bool Success, string? Error)> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
         if (!await IsCollegeInScopeAsync(examRegistration.CollegeId))
-            return false;
+            return (false, "You can only create registrations for a college you manage.");
+
+        // One active form per student and exam (H10). The unique index behind it covers
+        // rows added after its release; this check gives the same answer for all of them.
+        if (examRegistration.StudentRegistrationId.HasValue
+            && await ActiveFormExistsAsync(examRegistration.StudentRegistrationId.Value, examRegistration.ExamScheduleId))
+            return (false, DuplicateFormMessage);
 
         // Only the exam office picks a status or SGPA. Everyone else starts a registration
         // as Pending and moves it through Verify / Approve.
@@ -94,9 +102,24 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         }
 
         context.ExamRegistrations.Add(examRegistration);
-        await context.SaveChangesAsync();
-        return true;
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            context.Entry(examRegistration).State = EntityState.Detached;
+            return (false, DuplicateFormMessage);
+        }
+        return (true, null);
     }
+
+    private Task<bool> ActiveFormExistsAsync(int studentRegistrationId, int examScheduleId) =>
+        context.ExamRegistrations
+            .IgnoreQueryFilters()
+            .AnyAsync(er => er.IsActive
+                         && er.StudentRegistrationId == studentRegistrationId
+                         && er.ExamScheduleId == examScheduleId);
 
     public async Task<bool> UpdateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {

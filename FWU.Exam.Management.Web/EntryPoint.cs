@@ -357,6 +357,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<IPaymentVerificationService, PaymentVerificationService>();
         builder.Services.AddScoped<ISubjectTriplicateService, SubjectTriplicateService>();
         builder.Services.AddScoped<IAttendanceSheetService, AttendanceSheetService>();
+        builder.Services.AddScoped<IDuplicateRecordsReportService, DuplicateRecordsReportService>();
         var app = builder.Build();
 
         if (app.Environment.IsDevelopment())

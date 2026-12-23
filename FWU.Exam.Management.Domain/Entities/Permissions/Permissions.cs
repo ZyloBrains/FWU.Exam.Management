@@ -417,6 +417,7 @@ public static class Permissions
     public const string ReportsAttendanceSheet = "reports.attendanceheet";
     public const string ReportsMarksFoil = "reports.marksfoil";
     public const string ReportsBankVoucherList = "reports.bankvoucherlist";
+    public const string ReportsDuplicates = "reports.duplicates";
 
     // Student Portal (for student-facing pages)
     public const string StudentPortalProfile = "student.portal.profile";
@@ -681,6 +682,7 @@ public static class Permissions
         (ReportsAttendanceSheet, "Attendance Sheet Report", GroupReports, "View attendance sheet report"),
         (ReportsMarksFoil, "Marks Foil Report", GroupReports, "View marks foil report"),
         (ReportsBankVoucherList, "Bank Voucher List Report", GroupReports, "View bank voucher list report"),
+        (ReportsDuplicates, "Duplicate Records Report", GroupReports, "View exam forms, results, admit cards and enrolments that exist more than once"),
 
         (StudentPortalProfile, "Student Profile", "student.portal", "View own profile"),
         (StudentPortalExamForms, "Exam Forms", "student.portal", "View and submit exam forms"),
@@ -782,6 +784,7 @@ public static class Permissions
 
             ReportsSummary,
             ReportsSubjectTriplicate,
+            ReportsDuplicates,
 
             AuditLogView,
             // BackupRestoreManage is deliberately absent: a backup holds every tenant's

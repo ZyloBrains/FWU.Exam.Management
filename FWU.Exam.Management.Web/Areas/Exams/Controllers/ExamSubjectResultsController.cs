@@ -52,7 +52,14 @@ public class ExamSubjectResultsController(
     {
         if (ModelState.IsValid)
         {
-            await examSubjectResultService.CreateExamSubjectResultAsync(examSubjectResult);
+            var (created, error) = await examSubjectResultService.CreateExamSubjectResultAsync(examSubjectResult);
+            if (!created)
+            {
+                ModelState.AddModelError(string.Empty, error ?? "The exam subject result could not be created.");
+                var lists = await examSubjectResultService.GetSelectListDataAsync();
+                PopulateDropdowns(lists, examSubjectResult);
+                return View(examSubjectResult);
+            }
             await auditLogWriter.LogAsync(ActivityTypes.MarksSubmitted, $"Exam subject result created (Id {examSubjectResult.Id})", new { resultId = examSubjectResult.Id, examRegistrationId = examSubjectResult.ExamRegistrationId, subjectOfferingId = examSubjectResult.SubjectOfferingId, examScheduleId = examSubjectResult.ExamScheduleId }, entityName: "ExamSubjectResult", entityId: examSubjectResult.Id.ToString());
             TempData["SuccessMessage"] = "Exam subject result created successfully!";
             return RedirectToAction(nameof(Index));

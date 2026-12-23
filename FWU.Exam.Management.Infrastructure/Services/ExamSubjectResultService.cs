@@ -6,6 +6,7 @@ using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using FWU.Exam.Management.Infrastructure.Data;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
@@ -80,11 +81,34 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
-    public async Task CreateExamSubjectResultAsync(ExamSubjectResult examSubjectResult)
+    public const string DuplicateResultMessage = "This exam form already has an active result for this subject.";
+
+    public async Task<(bool Success, string? Error)> CreateExamSubjectResultAsync(ExamSubjectResult examSubjectResult)
     {
+        // One active result per form and subject (H10): the same rule the unique index
+        // applies to rows added after its release.
+        if (examSubjectResult.IsActive && await ActiveResultExistsAsync(examSubjectResult.ExamRegistrationId, examSubjectResult.SubjectOfferingId))
+            return (false, DuplicateResultMessage);
+
         context.ExamSubjectResults.Add(examSubjectResult);
-        await context.SaveChangesAsync();
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            context.Entry(examSubjectResult).State = EntityState.Detached;
+            return (false, DuplicateResultMessage);
+        }
+        return (true, null);
     }
+
+    private Task<bool> ActiveResultExistsAsync(int examRegistrationId, int subjectOfferingId) =>
+        context.ExamSubjectResults
+            .IgnoreQueryFilters()
+            .AnyAsync(r => r.IsActive
+                        && r.ExamRegistrationId == examRegistrationId
+                        && r.SubjectOfferingId == subjectOfferingId);
 
     public async Task UpdateExamSubjectResultAsync(ExamSubjectResult examSubjectResult)
     {
