@@ -1,0 +1,245 @@
+@model CertificateIssuePageViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Issue Certificate";
+    var student = Model.Student;
+    var types = Enum.GetValues<IssuedDocumentType>();
+    string Cgpa(decimal? value) => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+}
+
+<div class="space-y-6">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex items-center gap-3">
+        <a asp-action="Index" asp-area="Exams" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back to the register">
+            <i class="fas fa-arrow-left text-gray-600"></i>
+        </a>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Issue Certificate</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Find the student, check the published results, then issue a transcript or certificate.</p>
+        </div>
+    </div>
+
+    <!-- Student lookup -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <form method="get" asp-action="Issue" asp-area="Exams" class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                <input type="text" name="query" value="@Model.Query" placeholder="Registration number or student name"
+                       class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500" />
+            </div>
+            <button type="submit" class="px-4 py-2.5 bg-yellow-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-yellow-700 transition-colors">Find student</button>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Query) && student == null)
+        {
+            @if (Model.Matches.Count == 0)
+            {
+                <p class="mt-4 text-sm text-gray-500">No student in your scope matches "@Model.Query".</p>
+            }
+            else
+            {
+                <div class="mt-4 overflow-x-auto">
+                    <table class="table-stack w-full text-sm text-left">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase">Registration No.</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase">Name</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase">Program</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase">College</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase">Published exams</th>
+                                <th class="px-4 py-2"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach (var m in Model.Matches)
+                            {
+                                <tr class="hover:bg-gray-50">
+                                    <td data-label="Registration No." class="px-4 py-2 font-medium text-gray-800">@(m.RegistrationNumber ?? "-")</td>
+                                    <td data-label="Name" class="px-4 py-2 text-gray-700">@m.StudentName</td>
+                                    <td data-label="Program" class="px-4 py-2 text-gray-600">@(m.ProgramName ?? "-")</td>
+                                    <td data-label="College" class="px-4 py-2 text-gray-600">@(m.CollegeName ?? "-")</td>
+                                    <td data-label="Published exams" class="px-4 py-2 text-gray-600">@m.PublishedExams</td>
+                                    <td data-label="" class="px-4 py-2 text-right">
+                                        <a asp-action="Issue" asp-area="Exams" asp-route-studentRegistrationId="@m.StudentRegistrationId"
+                                           class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-yellow-700 bg-yellow-50 rounded-md hover:bg-yellow-100 border border-yellow-200">Select</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+
+    @if (student != null)
+    {
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Student summary -->
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2"><i class="fas fa-user-graduate mr-2 text-yellow-600"></i>Student</h2>
+                    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                        <div><dt class="text-gray-500">Name</dt><dd class="font-medium text-gray-800">@student.StudentName @(string.IsNullOrWhiteSpace(student.StudentNameNepali) ? "" : $"({student.StudentNameNepali})")</dd></div>
+                        <div><dt class="text-gray-500">Registration No.</dt><dd class="font-medium text-gray-800">@(student.RegistrationNumber ?? "-")</dd></div>
+                        <div><dt class="text-gray-500">Date of Birth (BS)</dt><dd class="text-gray-800">@(student.DateOfBirthBs ?? "-")</dd></div>
+                        <div><dt class="text-gray-500">Gender</dt><dd class="text-gray-800">@(student.Gender ?? "-")</dd></div>
+                        <div><dt class="text-gray-500">Program</dt><dd class="text-gray-800">@(student.ProgramName ?? "-")</dd></div>
+                        <div><dt class="text-gray-500">Level / Faculty</dt><dd class="text-gray-800">@(student.LevelName ?? "-") / @(student.FacultyName ?? "-")</dd></div>
+                        <div class="sm:col-span-2"><dt class="text-gray-500">College</dt><dd class="text-gray-800">@(student.CollegeName ?? "-") @(string.IsNullOrWhiteSpace(student.CollegeNameNepali) ? "" : $"({student.CollegeNameNepali})")</dd></div>
+                    </dl>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2"><i class="fas fa-poll mr-2 text-yellow-600"></i>Published results</h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                        <div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">Exams published</div><div class="text-lg font-bold text-gray-800">@student.PublishedExams</div></div>
+                        <div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">Credits counted</div><div class="text-lg font-bold text-gray-800">@student.CreditsCounted.ToString("0.##", CultureInfo.InvariantCulture)</div></div>
+                        <div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">CGPA</div><div class="text-lg font-bold text-gray-800">@Cgpa(student.Cgpa)</div></div>
+                        <div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">Division</div><div class="text-lg font-bold text-gray-800">@(student.Division ?? "-")</div><div class="text-xs text-gray-500">@student.DivisionNepali</div></div>
+                    </div>
+                    @if (student.PublishedExams == 0)
+                    {
+                        <p class="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fas fa-info-circle mr-1"></i> No published result yet. A transcript, provisional or original certificate cannot be issued; a migration certificate can.</p>
+                    }
+                    else if (student.HasFailedSubject)
+                    {
+                        <p class="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> A counted subject is failed: the program is not complete. A transcript can still be issued for an incomplete program when you tick the box in the form; provisional and original certificates cannot.</p>
+                    }
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2"><i class="fas fa-history mr-2 text-yellow-600"></i>Already issued</h2>
+                    @if (student.IssuedDocuments.Count == 0)
+                    {
+                        <p class="text-sm text-gray-500">Nothing issued to this student yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="divide-y divide-gray-100 text-sm">
+                            @foreach (var d in student.IssuedDocuments)
+                            {
+                                <li class="py-2 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 text-xs font-medium rounded-full @IssuedDocumentTypeDisplay.Badge(d.DocumentType)">@IssuedDocumentTypeDisplay.Name(d.DocumentType)</span>
+                                        <span class="font-medium text-gray-800">No. @d.IssueNumber</span>
+                                        <span class="text-gray-500">@d.IssuedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span>
+                                        @if (!d.IsActive) { <span class="px-2 py-0.5 text-xs bg-red-100 text-red-700 rounded-full">Cancelled</span> }
+                                        else if (d.IsReturned) { <span class="px-2 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">Returned</span> }
+                                        @if (d.ReprintCount > 0) { <span class="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded-full">Reprint x@d.ReprintCount</span> }
+                                    </div>
+                                    <a asp-action="Details" asp-area="Exams" asp-route-id="@d.Id" class="text-xs text-blue-600 hover:underline">Details</a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+
+            <!-- Issue form -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 h-fit">
+                <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2"><i class="fas fa-stamp mr-2 text-yellow-600"></i>Issue</h2>
+                @if (!Model.CanIssue)
+                {
+                    <p class="text-sm text-gray-500">You can look up students but your account may not issue certificates (permission certificates.issue).</p>
+                }
+                else
+                {
+                    <form method="post" asp-action="Issue" asp-area="Exams" id="issueForm" class="space-y-4">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="StudentRegistrationId" value="@Model.Form.StudentRegistrationId" />
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" for="DocumentType">Document type</label>
+                            <select id="DocumentType" name="DocumentType" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-yellow-500">
+                                @foreach (var t in types)
+                                {
+                                    <option value="@t" selected="@(Model.Form.DocumentType == t)">@IssuedDocumentTypeDisplay.Name(t)</option>
+                                }
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1">Next issue no.: <span id="nextIssueNumber" class="font-semibold text-gray-800">@(Model.NextIssueNumber?.ToString(CultureInfo.InvariantCulture) ?? "-")</span></p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" for="DocumentNumber">Form serial no.</label>
+                            <input type="text" id="DocumentNumber" name="DocumentNumber" maxlength="100" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-yellow-500" placeholder="Serial printed on the form" />
+                        </div>
+                        <div id="extraSerials" class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1" for="DocumentNumber2">Sheet 2 serial</label>
+                                <input type="text" id="DocumentNumber2" name="DocumentNumber2" maxlength="100" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1" for="DocumentNumber3">Sheet 3 serial</label>
+                                <input type="text" id="DocumentNumber3" name="DocumentNumber3" maxlength="100" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" for="CompletionYear">Completion year</label>
+                            <input type="text" id="CompletionYear" name="CompletionYear" maxlength="20" value="@Model.Form.CompletionYear" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-yellow-500" />
+                            <p class="text-xs text-gray-500 mt-1">Defaults to the academic year of the latest published exam.</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1" for="IssuedDate">Issued on</label>
+                                <input type="date" id="IssuedDate" name="IssuedDate" value="@(Model.Form.IssuedDate?.ToString("yyyy-MM-dd"))" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1" for="IssuedDateBs">Issued on (BS)</label>
+                                <input type="text" id="IssuedDateBs" name="IssuedDateBs" maxlength="20" value="@Model.Form.IssuedDateBs" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="2083-09-09" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" for="Remarks">Remarks</label>
+                            <textarea id="Remarks" name="Remarks" rows="2" maxlength="310" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                        </div>
+
+                        <label id="allowIncompleteRow" class="flex items-start gap-2 text-xs text-gray-700">
+                            <input type="checkbox" name="AllowIncomplete" value="true" class="w-4 h-4 mt-0.5 rounded" />
+                            <span>Issue the transcript although a subject is failed (transcript of an incomplete program).</span>
+                        </label>
+
+                        <button type="submit" onclick="return confirm('Issue this document? The issue number is taken and cannot be reused.')"
+                                class="w-full px-4 py-2.5 bg-yellow-600 text-white text-sm font-semibold rounded-lg hover:bg-yellow-700 transition shadow-sm">
+                            <i class="fas fa-stamp mr-1"></i> Issue and register
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var typeSelect = document.getElementById('DocumentType');
+            if (!typeSelect) return;
+            var extra = document.getElementById('extraSerials');
+            var incomplete = document.getElementById('allowIncompleteRow');
+            var next = document.getElementById('nextIssueNumber');
+            var url = '@Url.Action("NextIssueNumber", "Certificates", new { area = "Exams" })';
+
+            function refresh() {
+                var isTranscript = typeSelect.value === 'Transcript';
+                extra.style.display = isTranscript ? '' : 'none';
+                incomplete.style.display = isTranscript ? '' : 'none';
+                next.textContent = '...';
+                fetch(url + '?type=' + encodeURIComponent(typeSelect.value), { credentials: 'same-origin' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (d) { next.textContent = d && d.issueNumber != null ? d.issueNumber : '-'; })
+                    .catch(function () { next.textContent = '-'; });
+            }
+
+            typeSelect.addEventListener('change', refresh);
+            var isTranscript = typeSelect.value === 'Transcript';
+            extra.style.display = isTranscript ? '' : 'none';
+            incomplete.style.display = isTranscript ? '' : 'none';
+        })();
+    </script>
+}

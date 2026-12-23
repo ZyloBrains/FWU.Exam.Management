@@ -1,0 +1,72 @@
+@model CertificatePrintDto
+@using System.Globalization
+@{
+    string Cgpa(decimal? v) => v.HasValue ? v.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+    string Point(decimal? v) => v.HasValue ? v.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+    string Credits(float? v) => v.HasValue ? v.Value.ToString("0.##", CultureInfo.InvariantCulture) : "-";
+}
+<section class="cert-page">
+    @await Html.PartialAsync("_CertificateHeader", Model, new ViewDataDictionary(ViewData) { ["CertificateTitle"] = "Academic Transcript" })
+
+    @if (Model.Exams.Count == 0)
+    {
+        <p class="cert-body">No published result is recorded for this student.</p>
+    }
+
+    @foreach (var exam in Model.Exams)
+    {
+        <div class="cert-exam-title">
+            @(exam.SemesterName ?? $"Semester {exam.SemesterNumber}") · @(exam.AcademicYearName ?? "-") · @(exam.ExamTypeName ?? "-")
+        </div>
+        <table class="cert-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="left">Course Code</th>
+                    <th rowspan="2" class="left">Course Title</th>
+                    <th rowspan="2">Credit Hrs</th>
+                    <th colspan="4">Marks Obtained</th>
+                    <th rowspan="2">Grade</th>
+                    <th rowspan="2">Grade Point</th>
+                    <th rowspan="2">Remarks</th>
+                </tr>
+                <tr>
+                    <th>TH</th>
+                    <th>PR</th>
+                    <th>IN</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in exam.Subjects)
+                {
+                    <tr>
+                        <td class="left code">@(s.SubjectCode ?? "-")</td>
+                        <td class="left">@(s.SubjectName ?? "-")</td>
+                        <td>@Credits(s.CreditHours)</td>
+                        <td>@(s.TheoryMarks ?? "-")</td>
+                        <td>@(s.PracticalMarks ?? "-")</td>
+                        <td>@(s.InternalMarks ?? "-")</td>
+                        <td>@(s.TotalMarks ?? "-")</td>
+                        <td><strong>@(s.Grade ?? "-")</strong></td>
+                        <td>@Point(s.GradePoint)</td>
+                        <td>@(s.Remarks ?? "")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="8" class="left">SGPA: @(exam.Sgpa ?? "-")</td>
+                    <td colspan="2">@(exam.Result ?? "-")</td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+
+    <div class="cert-summary">
+        <span>Completion Year: @(Model.CompletionYear ?? "-")</span>
+        <span>CGPA: @Cgpa(Model.Cgpa)</span>
+        <span>Division: @(Model.Division ?? "-") @if (!string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="nep">(@Model.DivisionNepali)</span> }</span>
+    </div>
+
+    @await Html.PartialAsync("_CertificateFooter", Model)
+</section>

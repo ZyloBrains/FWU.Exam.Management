@@ -155,9 +155,10 @@ public static class AppMenu
                 M("Marksheets", "fa-file-alt", ["resultrecords.manage"], R("Exams", "Marksheets", "Index"), ["marksheet", "mark sheet", "academic record", "print", "result"],
                     [R("Exams", "Marksheets", null), R("Exams", "PublishResults", "Marksheets")]),
                 M("Retotaling", "fa-redo-alt", ["retotaling.view"], R("Exams", "RetotalRequests", "Index"), ["retotal", "re-evaluation", "recheck"]),
+                M("Certificate Register", "fa-certificate", ["certificates.view"], R("Exams", "Certificates", "Index"), ["certificate", "transcript", "migration", "provisional", "original"]),
             ],
             Landing: R(null, "Section", "Results"),
-            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "Marksheets", null), R("Exams", "PublishResults", null), R("Exams", "RetotalRequests", null)],
+            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "Marksheets", null), R("Exams", "PublishResults", null), R("Exams", "RetotalRequests", null), R("Exams", "Certificates", null)],
             HideFromStudents: true),
 
         new("Payments", "Payments", "fa-money-bill-wave",

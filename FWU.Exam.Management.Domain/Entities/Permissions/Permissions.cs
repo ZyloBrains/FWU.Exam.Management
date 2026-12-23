@@ -52,6 +52,7 @@ public static class Permissions
     public const string GroupExamRegistration = "examregistration";
     public const string GroupExamSubjectResults = "examsubjectresults";
     public const string GroupResultRecords = "resultrecords";
+    public const string GroupCertificates = "certificates";
     public const string GroupResults = "results";
     public const string GroupExamCenters = "examcenters";
     public const string GroupAdmitCards = "admitcards";
@@ -353,6 +354,13 @@ public static class Permissions
     public const string ResultsImport = "results.import";
     public const string ResultsExport = "results.export";
     public const string ResultsUnconfirm = "results.unconfirm";
+
+    // Certificate issue register (transcript, provisional, migration, original)
+    public const string CertificatesView = "certificates.view";
+    public const string CertificatesIssue = "certificates.issue";
+    public const string CertificatesReprint = "certificates.reprint";
+    public const string CertificatesReturn = "certificates.return";
+    public const string CertificatesCancel = "certificates.cancel";
 
     // Exam Centers
     public const string ExamCentersView = "examcenters.view";
@@ -656,6 +664,12 @@ public static class Permissions
         (ResultsExport, "Export Results", GroupResults, "Export subject results to Excel"),
         (ResultsUnconfirm, "Unlock Confirmed Results", GroupResults, "Unlock a confirmed (published) result so its marks can be corrected and republished"),
 
+        (CertificatesView, "View Certificate Register", GroupCertificates, "See the transcripts and certificates issued"),
+        (CertificatesIssue, "Issue Certificates", GroupCertificates, "Issue and print transcripts, provisional, migration and original certificates"),
+        (CertificatesReprint, "Reprint Certificates", GroupCertificates, "Reprint an issued certificate and count the reprint"),
+        (CertificatesReturn, "Record Certificate Returns", GroupCertificates, "Record a certificate returned to the office"),
+        (CertificatesCancel, "Cancel Certificates", GroupCertificates, "Cancel an issued certificate; its issue number is never reused"),
+
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
         (ExamCentersEdit, "Edit Exam Centers", GroupExamCenters, "Edit existing exam centers"),
@@ -751,6 +765,7 @@ public static class Permissions
             ExamSubjectResultsView, ExamSubjectResultsCreate, ExamSubjectResultsEdit,
             ResultRecordsView, ResultRecordsManage,
             ResultsImport, ResultsExport, ResultsUnconfirm,
+            CertificatesView, CertificatesIssue, CertificatesReprint, CertificatesReturn, CertificatesCancel,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,

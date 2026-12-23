@@ -1,0 +1,22 @@
+@model CertificatePrintDto
+<section class="cert-page">
+    @await Html.PartialAsync("_CertificateHeader", Model, new ViewDataDictionary(ViewData) { ["CertificateTitle"] = "Migration Certificate" })
+
+    <p class="cert-body">
+        This is to certify that <span class="cert-strong">@Model.Student.StudentName</span>
+        @if (!string.IsNullOrWhiteSpace(Model.Student.StudentNameNepali)) { <span class="cert-nep">(@Model.Student.StudentNameNepali)</span> },
+        Registration No. <span class="cert-strong">@(Model.Student.RegistrationNumber ?? "-")</span>,
+        was a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>
+        in the program <span class="cert-strong">@(Model.Student.ProgramName ?? "-")</span>
+        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-")) of this University.
+    </p>
+    <p class="cert-body">
+        The University has no objection to the migration of the student to any other university or institution.
+        @if (!string.IsNullOrWhiteSpace(Model.CompletionYear))
+        {
+            <span>The student's last academic year at this University was <span class="cert-strong">@Model.CompletionYear</span>.</span>
+        }
+    </p>
+
+    @await Html.PartialAsync("_CertificateFooter", Model)
+</section>

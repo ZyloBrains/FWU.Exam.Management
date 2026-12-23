@@ -57,6 +57,11 @@ public static class ActivityTypes
     public const string ResultExported = "result.exported";
     public const string ResultConfirmed = "result.confirmed";
     public const string ResultUnconfirmed = "result.unconfirmed";
+    public const string CertificateIssued = "certificate.issued";
+    public const string CertificatePrinted = "certificate.printed";
+    public const string CertificateReprinted = "certificate.reprinted";
+    public const string CertificateReturned = "certificate.returned";
+    public const string CertificateCancelled = "certificate.cancelled";
     public const string RetotalRequested = "retotal.requested";
     public const string RetotalUnderReview = "retotal.under_review";
     public const string RetotalApproved = "retotal.approved";
