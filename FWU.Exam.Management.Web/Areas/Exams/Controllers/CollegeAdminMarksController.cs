@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Web.Authorization;
@@ -162,7 +163,7 @@ public class CollegeAdminMarksController(
     public IActionResult ExportInternalMarksPreview([FromForm] InternalMarksSaveDto dto, string? format, string? subjectName, string? context)
     {
         var rows = dto.Students
-            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.TheoryInternal))
+            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.TheoryInternal, MarkStatusRules.Token(s.InternalStatus)))
             .ToList();
 
         const string marksColumn = "Internal Marks";

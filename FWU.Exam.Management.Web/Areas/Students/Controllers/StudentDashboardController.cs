@@ -2433,6 +2433,7 @@ public class StudentDashboardController(
             .ToList();
 
         ViewBag.StudentRegistration = registration;
+        ViewBag.ProgramSummary = BuildProgramSummary(registration.ProgramId, marksheets);
 
         return View("Marksheet", marksheets);
     }
@@ -2464,6 +2465,7 @@ public class StudentDashboardController(
             .ToList();
 
         ViewBag.StudentRegistration = registration;
+        ViewBag.ProgramSummary = BuildProgramSummary(registration.ProgramId, sorted);
 
         return View(sorted);
     }
@@ -2580,6 +2582,18 @@ public class StudentDashboardController(
 
         TempData["SuccessMessage"] = "Retotal request submitted successfully. Please pay the fee to proceed.";
         return RedirectToAction(nameof(RetotalRequests));
+    }
+
+    /// <summary>
+    /// The student's CGPA and division so far, from the published marksheets, under the
+    /// program's grading scheme (FWUEMIS Division). Null without a program.
+    /// </summary>
+    private ProgramSummaryViewModel? BuildProgramSummary(int? programId, IReadOnlyList<MarksheetViewModel> marksheets)
+    {
+        if (!programId.HasValue) return null;
+
+        var scheme = gradeCalculationService.ResolveSchemeForProgram(programId.Value);
+        return StudentProgramSummary.Build(marksheets, scheme);
     }
 
     private async Task<Dictionary<string, decimal>> GetGradePointMapAsync(int? programId)

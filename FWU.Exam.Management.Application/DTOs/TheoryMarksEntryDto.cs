@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class TheoryMarksPageViewModel
@@ -17,6 +19,9 @@ public class StudentTheoryMarksRowDto
     public string SymbolNumber { get; set; } = string.Empty;
     public string AcademicYearName { get; set; } = string.Empty;
     public float? Theory { get; set; }
+
+    /// <summary>Why the theory mark is not a number; Normal when it is one. Clears <see cref="Theory"/> when set.</summary>
+    public MarkStatus TheoryStatus { get; set; }
     public bool IsSubmitted { get; set; }
 }
 

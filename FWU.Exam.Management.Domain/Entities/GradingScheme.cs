@@ -20,4 +20,7 @@ public class GradingScheme : IAuditable
 
     public virtual ICollection<GradeDefinition> GradeDefinitions { get; set; } = [];
     public virtual ICollection<GradingSchemeProgram> ProgramAssignments { get; set; } = [];
+
+    /// <summary>The CGPA bands that decide the division (FWUEMIS Division table).</summary>
+    public virtual ICollection<DivisionRule> DivisionRules { get; set; } = [];
 }

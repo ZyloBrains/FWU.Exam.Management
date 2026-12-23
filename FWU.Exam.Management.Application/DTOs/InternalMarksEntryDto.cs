@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class InternalMarksStudentDto
@@ -10,6 +12,9 @@ public class InternalMarksStudentDto
     public string AcademicYearName { get; set; } = string.Empty;
     public float? TheoryInternal { get; set; }
     public float? PracticalInternal { get; set; }
+
+    /// <summary>Why the internal marks are not numbers; Normal when they are.</summary>
+    public MarkStatus InternalStatus { get; set; }
 }
 
 public class InternalMarksSearchResultDto

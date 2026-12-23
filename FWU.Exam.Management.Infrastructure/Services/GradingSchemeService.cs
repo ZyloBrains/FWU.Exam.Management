@@ -48,6 +48,7 @@ public class GradingSchemeService(AppDbContext context, IUserContext userContext
             .Include(e => e.ProgramAssignments)
                 .ThenInclude(gsp => gsp.AcademicYear)
             .Include(e => e.GradeDefinitions)
+            .Include(e => e.DivisionRules)
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
@@ -73,6 +74,7 @@ public class GradingSchemeService(AppDbContext context, IUserContext userContext
     {
         var existing = await context.GradingSchemes
             .Include(e => e.GradeDefinitions)
+            .Include(e => e.DivisionRules)
             .Include(e => e.ProgramAssignments)
             .FirstOrDefaultAsync(e => e.Id == gradingScheme.Id);
 
@@ -116,6 +118,46 @@ public class GradingSchemeService(AppDbContext context, IUserContext userContext
                 {
                     gd.GradingSchemeId = existing.Id;
                     context.GradeDefinitions.Add(gd);
+                }
+            }
+        }
+
+        // The CGPA bands that decide the division (FWUEMIS Division table) are synced the
+        // same way as the grade bands: rows the form no longer sends are removed, rows with
+        // an id are updated, rows without one are added.
+        if (gradingScheme.DivisionRules != null)
+        {
+            var incomingRuleIds = gradingScheme.DivisionRules
+                .Where(r => r.Id > 0)
+                .Select(r => r.Id)
+                .ToHashSet();
+
+            var rulesToRemove = existing.DivisionRules?
+                .Where(r => !incomingRuleIds.Contains(r.Id))
+                .ToList() ?? [];
+
+            foreach (var rule in rulesToRemove)
+                context.DivisionRules.Remove(rule);
+
+            foreach (var rule in gradingScheme.DivisionRules)
+            {
+                var existingRule = rule.Id > 0
+                    ? existing.DivisionRules?.FirstOrDefault(r => r.Id == rule.Id)
+                    : null;
+
+                if (existingRule != null)
+                {
+                    existingRule.MinCgpa = rule.MinCgpa;
+                    existingRule.MaxCgpa = rule.MaxCgpa;
+                    existingRule.Name = rule.Name;
+                    existingRule.NameNepali = rule.NameNepali;
+                    existingRule.DisplayOrder = rule.DisplayOrder;
+                }
+                else
+                {
+                    rule.Id = 0;
+                    rule.GradingSchemeId = existing.Id;
+                    context.DivisionRules.Add(rule);
                 }
             }
         }

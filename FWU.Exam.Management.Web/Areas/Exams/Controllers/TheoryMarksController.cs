@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Web.Authorization;
@@ -159,7 +160,7 @@ public class TheoryMarksController(ITheoryMarksService theoryMarksService) : Con
     public IActionResult ExportTheoryMarksPreview([FromForm] TheoryMarksSaveDto dto, string? format, string? subjectName, string? context)
     {
         var rows = dto.Students
-            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.Theory))
+            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.Theory, MarkStatusRules.Token(s.TheoryStatus)))
             .ToList();
 
         const string marksColumn = "Theory Marks";

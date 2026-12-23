@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class BulkMarksSaveDto
@@ -23,6 +25,18 @@ public class StudentMarksRowDto
     public float? PracticalInternal { get; set; }
     public float? TotalMarks { get; set; }
     public string? GradeLetter { get; set; }
+
+    /// <summary>Why the theory mark is not a number; Normal when it is one.</summary>
+    public MarkStatus TheoryStatus { get; set; }
+
+    /// <summary>Why the practical mark is not a number; Normal when it is one.</summary>
+    public MarkStatus PracticalStatus { get; set; }
+
+    /// <summary>Why the internal marks are not numbers; Normal when they are. The only status the internal marks pages write.</summary>
+    public MarkStatus InternalStatus { get; set; }
+
+    /// <summary>The subject's combined status, as stored.</summary>
+    public MarkStatus MarkStatus { get; set; }
     public bool IsSubmitted { get; set; }
 }
 

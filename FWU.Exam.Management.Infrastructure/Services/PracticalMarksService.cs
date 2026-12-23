@@ -1,5 +1,6 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -363,6 +364,7 @@ public class PracticalMarksService(
                 SymbolNumber = er.SymbolNumber ?? er.ExamRollNumber ?? "",
                 AcademicYearName = identity?.AcademicYearName ?? "",
                 Practical = existing?.ObtainedMarksPractical,
+                PracticalStatus = existing?.PracticalMarkStatus ?? MarkStatus.Normal,
                 IsSubmitted = existing?.IsSubmitted ?? false
             };
         }).ToList();
@@ -420,8 +422,8 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                 && er.CollegeId == effectiveCollege
                 && er.IsActive)
             .Where(Domain.Constants.RegistrationStatusRules.Cleared)
-            .Select(er => new { er.Id, er.TenantId })
-            .ToDictionaryAsync(er => er.Id, er => er.TenantId);
+            .Select(er => new { er.Id, er.TenantId, er.IsResultConfirmed })
+            .ToDictionaryAsync(er => er.Id, er => (er.TenantId, er.IsResultConfirmed));
 
         Dictionary<int, int?> batchSchemes = [];
         if (isReExam)
@@ -455,7 +457,16 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
         {
             try
             {
-                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationTenantId)) continue;
+                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationInfo)) continue;
+                var registrationTenantId = registrationInfo.TenantId;
+
+                // A confirmed result is locked (FWUEMIS IsResultConfirm): the row is
+                // reported and left as it is, the other students are still saved.
+                if (registrationInfo.IsResultConfirmed)
+                {
+                    result.Errors.Add($"Student '{student.ExamRegistrationId}': {ResultConfirmationRules.LockedMessage}");
+                    continue;
+                }
 
                 // A re-exam form holds one row per subject the student re-sits, so the
                 // row for this subject is looked up first. Only a row pinned to an
@@ -505,7 +516,11 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                     }
                 }
 
-                if (student.Practical.HasValue)
+                // A status (absent, not qualified, withheld) replaces the number; "Marks"
+                // with a blank box keeps the stored number, as before.
+                MarkStatusRules.EnsureAllowed(MarkComponent.Practical, student.PracticalStatus);
+                entity.PracticalMarkStatus = student.PracticalStatus;
+                if (student.PracticalStatus == MarkStatus.Normal && student.Practical.HasValue)
                     entity.ObtainedMarksPractical = student.Practical;
                 gradeCalculationService.AssignGrades(entity, gradingOffering, entity.IsSupplementary);
 

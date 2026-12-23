@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class InternalMarksPageViewModel
@@ -63,6 +65,9 @@ public class StudentInternalMarksRowDto
     public string AcademicYearName { get; set; } = string.Empty;
     public float? TheoryInternal { get; set; }
     public float? PracticalInternal { get; set; }
+
+    /// <summary>Why the internal marks are not numbers; Normal when they are. Clears both internal marks when set.</summary>
+    public MarkStatus InternalStatus { get; set; }
     public bool IsSubmitted { get; set; }
 }
 

@@ -1,6 +1,7 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Helpers;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -752,6 +753,9 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
             float? carriedTheory = null;
             float? carriedPracticalInternal = null;
             float? carriedTheoryInternal = null;
+            var carriedPracticalStatus = MarkStatus.Normal;
+            var carriedTheoryStatus = MarkStatus.Normal;
+            var carriedInternalStatus = MarkStatus.Normal;
 
             if (isReExam && previousScheduleIds is { Count: > 0 })
             {
@@ -766,6 +770,11 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                     carriedTheory = theorySelected ? null : previousResult.ObtainedMarksTheory;
                     carriedPracticalInternal = previousResult.ObtainedMarksPracticalInternal;
                     carriedTheoryInternal = previousResult.ObtainedMarksTheoryInternal;
+                    // A status (absent, not qualified, withheld) travels with the mark it
+                    // stands for; a re-sat leg starts without one.
+                    carriedPracticalStatus = practicalSelected ? MarkStatus.Normal : previousResult.PracticalMarkStatus;
+                    carriedTheoryStatus = theorySelected ? MarkStatus.Normal : previousResult.TheoryMarkStatus;
+                    carriedInternalStatus = previousResult.InternalMarkStatus;
                 }
             }
 
@@ -785,7 +794,11 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
                 ObtainedMarksTheory = carriedTheory,
                 ObtainedMarksPractical = carriedPractical,
                 ObtainedMarksPracticalInternal = carriedPracticalInternal,
-                ObtainedMarksTheoryInternal = carriedTheoryInternal
+                ObtainedMarksTheoryInternal = carriedTheoryInternal,
+                TheoryMarkStatus = carriedTheoryStatus,
+                PracticalMarkStatus = carriedPracticalStatus,
+                InternalMarkStatus = carriedInternalStatus,
+                MarkStatus = MarkStatusRules.Combine(carriedTheoryStatus, carriedPracticalStatus, carriedInternalStatus)
             });
 
             existingSelection[offeringId] = chosenLegs;

@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class PracticalMarksPageViewModel
@@ -19,6 +21,9 @@ public class StudentPracticalMarksRowDto
     public string SymbolNumber { get; set; } = string.Empty;
     public string AcademicYearName { get; set; } = string.Empty;
     public float? Practical { get; set; }
+
+    /// <summary>Why the practical mark is not a number; Normal when it is one. Clears <see cref="Practical"/> when set.</summary>
+    public MarkStatus PracticalStatus { get; set; }
     public bool IsSubmitted { get; set; }
 }
 

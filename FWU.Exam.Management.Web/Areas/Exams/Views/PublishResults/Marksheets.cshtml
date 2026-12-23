@@ -1,6 +1,8 @@
 @model FWU.Exam.Management.Application.DTOs.PublishResultsPreviewDto
 @using System.Globalization
 @using FWU.Exam.Management.Application.DTOs
+@using FWU.Exam.Management.Domain.Constants
+@using FWU.Exam.Management.Domain.Enums
 
 @{
     ViewData["Title"] = "Marksheets";
@@ -12,6 +14,10 @@
     private static string Marks(float? marks) =>
         marks.HasValue ? marks.Value.ToString("0.##", CultureInfo.InvariantCulture) : "-";
 
+    /// <summary>A mark cell: the number, or the FWUEMIS token (Abs, Exp, NQ, WH) when the component has a status.</summary>
+    private static string Marks(float? marks, MarkStatus status) =>
+        status != MarkStatus.Normal ? (MarkStatusRules.Token(status) ?? "-") : Marks(marks);
+
     private static string Point(decimal? point) =>
         point.HasValue ? point.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
 
@@ -21,12 +27,14 @@
             : null;
 
     private static string SubjectRemark(PublishResultsSubjectDto subject) =>
-        subject.StoredGradeIsPass switch
-        {
-            true => "Pass",
-            false => "Fail",
-            _ => "-"
-        };
+        subject.MarkStatus != MarkStatus.Normal
+            ? MarkStatusRules.DisplayName(subject.MarkStatus)
+            : subject.StoredGradeIsPass switch
+            {
+                true => "Pass",
+                false => "Fail",
+                _ => "-"
+            };
 
     /// <summary>The GPA the student sees: the published one, else the one publishing will write.</summary>
     private static string ShownGpa(PublishResultsStudentDto student) =>
@@ -191,9 +199,9 @@
                             <td class="ms-left ms-code">@(subject.SubjectCode ?? "-")</td>
                             <td class="ms-left">@(subject.SubjectName ?? "-")</td>
                             <td>@(subject.CreditHours is > 0 ? subject.CreditHours.Value.ToString(CultureInfo.InvariantCulture) : "-")</td>
-                            <td>@Marks(subject.TheoryMarks)</td>
-                            <td>@Marks(subject.PracticalMarks)</td>
-                            <td>@Marks(subject.InternalMarks)</td>
+                            <td>@Marks(subject.TheoryMarks, subject.TheoryStatus)</td>
+                            <td>@Marks(subject.PracticalMarks, subject.PracticalStatus)</td>
+                            <td>@Marks(subject.InternalMarks, subject.InternalStatus)</td>
                             <td>@Marks(subject.TotalMarks)</td>
                             <td class="ms-grade">@(subject.StoredGradeLetter ?? "-")@(subject.StoredGradeDiffers ? "*" : "")</td>
                             <td>@Point(subject.StoredGradePoint)</td>

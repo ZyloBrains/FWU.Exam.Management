@@ -1,9 +1,11 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data;
@@ -183,12 +185,40 @@ public class PublishResultsService(
                 var totalMarks = gradeCalculationService.CalculateTotalMarks(
                     theory, practical, theoryInternal, practicalInternal);
 
-                var overall = gradeCalculationService.CalculateGrade(totalMarks, offering, gradingScheme);
+                // FWUEMIS: a subject with a mark status (absent, expelled, not qualified,
+                // withheld) is graded with its token, carries grade point 0 into the
+                // SGPA like an F, and fails the student.
+                var markStatus = MarkStatusRules.Combine(result.TheoryMarkStatus, result.PracticalMarkStatus, result.InternalMarkStatus);
 
-                decimal? gradePoint = null;
-                if (gradingScheme != null && !string.IsNullOrEmpty(overall.GradeLetter))
+                GradeResult overall;
+                decimal? gradePoint;
+                if (markStatus != MarkStatus.Normal)
                 {
-                    gradePoint = gradeCalculationService.GetGradePointValue(overall.GradeLetter, gradingScheme);
+                    overall = new GradeResult
+                    {
+                        GradeLetter = MarkStatusRules.Token(markStatus)!,
+                        GradePoint = 0m,
+                        IsPass = false,
+                        Remark = "Fail"
+                    };
+                    gradePoint = 0m;
+                }
+                else if (!gradeCalculationService.IsStudentPassing(result, offering, reg.IsSupplementary))
+                {
+                    // FWUEMIS: a component below its own pass mark fails the subject
+                    // whatever the total says. The fail grade carries 0 points.
+                    overall = gradeCalculationService.FailingGrade(gradingScheme);
+                    gradePoint = gradingScheme == null ? 0m : overall.GradePoint;
+                }
+                else
+                {
+                    overall = gradeCalculationService.CalculateGrade(totalMarks, offering, gradingScheme);
+
+                    gradePoint = null;
+                    if (gradingScheme != null && !string.IsNullOrEmpty(overall.GradeLetter))
+                    {
+                        gradePoint = gradeCalculationService.GetGradePointValue(overall.GradeLetter, gradingScheme);
+                    }
                 }
 
                 if (gradePoint.HasValue && creditHours > 0)
@@ -197,19 +227,12 @@ public class PublishResultsService(
                     totalCreditHours += creditHours;
                 }
 
-                if (reg.IsSupplementary)
-                {
-                    if (!gradeCalculationService.IsStudentPassing(theory, practical, offering, true))
-                        hasFail = true;
-                }
-                else
-                {
-                    if (!overall.IsPass) hasFail = true;
-                }
+                if (!overall.IsPass) hasFail = true;
 
                 // The grade stored with the result is the one the student's marksheet shows.
                 var storedLetter = result.GradeLetter?.Trim().ToUpperInvariant();
-                var storedDefinition = string.IsNullOrEmpty(storedLetter)
+                var storedIsToken = MarkStatusRules.IsToken(storedLetter);
+                var storedDefinition = string.IsNullOrEmpty(storedLetter) || storedIsToken
                     ? null
                     : gradingScheme?.GradeDefinitions?
                         .FirstOrDefault(gd => string.Equals(gd.GradeLetter?.Trim(), storedLetter, StringComparison.OrdinalIgnoreCase));
@@ -225,11 +248,18 @@ public class PublishResultsService(
                     InternalMarks = theoryInternal,
                     PracticalMarks = practical,
                     TotalMarks = totalMarks,
+                    TheoryStatus = result.TheoryMarkStatus,
+                    PracticalStatus = result.PracticalMarkStatus,
+                    InternalStatus = result.InternalMarkStatus,
+                    MarkStatus = markStatus,
                     GradeLetter = overall.GradeLetter,
                     GradePoint = gradePoint,
-                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null : storedLetter,
-                    StoredGradePoint = storedDefinition?.GradePoint,
-                    StoredGradeIsPass = storedDefinition?.IsPass
+                    // A stored token is shown as the token itself, in FWUEMIS casing.
+                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null
+                        : storedIsToken && MarkStatusRules.TryParse(storedLetter, out var storedStatus) ? MarkStatusRules.Token(storedStatus)
+                        : storedLetter,
+                    StoredGradePoint = storedIsToken ? 0m : storedDefinition?.GradePoint,
+                    StoredGradeIsPass = storedIsToken ? false : storedDefinition?.IsPass
                 });
             }
 
@@ -245,7 +275,9 @@ public class PublishResultsService(
                 Sex = sex,
                 Subjects = subjectDtos,
                 GPA = gpa,
-                Result = hasFail ? "Fail" : "Pass"
+                Result = hasFail ? "Fail" : "Pass",
+                IsResultConfirmed = reg.IsResultConfirmed,
+                ResultConfirmedDate = reg.ResultConfirmedDate
             });
         }
 
@@ -269,15 +301,90 @@ public class PublishResultsService(
             TotalStudents = students.Count,
             NotClearedCount = notClearedCount,
             NotPublishedHereCount = notPublishedHereCount,
-            SubjectsCount = subjectOfferings.Count
+            SubjectsCount = subjectOfferings.Count,
+            ConfirmedCount = students.Count(s => s.IsResultConfirmed)
         };
     }
+
+    public async Task<PublishResultsResultDto> ConfirmResultsAsync(int examScheduleId, int collegeId, string confirmedBy)
+    {
+        var forms = await ClearedFormsAsync(examScheduleId, collegeId);
+        if (forms.Count == 0)
+            return new PublishResultsResultDto { Success = false, Message = "No cleared exam forms found for this schedule and college." };
+
+        var now = DateTime.UtcNow;
+        var locked = 0;
+        foreach (var form in forms.Where(f => !f.IsResultConfirmed))
+        {
+            form.IsResultConfirmed = true;
+            form.ResultConfirmedDate = now;
+            form.ResultConfirmedByUsername = confirmedBy;
+            locked++;
+        }
+
+        if (locked > 0)
+            await context.SaveChangesAsync();
+
+        return new PublishResultsResultDto
+        {
+            Success = true,
+            RecordsCreated = locked,
+            Message = locked == 0
+                ? "Every result of this schedule and college was already confirmed."
+                : $"Confirmed {locked} result(s). Their marks are locked until they are unlocked."
+        };
+    }
+
+    public async Task<PublishResultsResultDto> UnconfirmResultsAsync(int examScheduleId, int collegeId, string unconfirmedBy)
+    {
+        var forms = await context.ExamRegistrations
+            .Where(er => er.ExamScheduleId == examScheduleId
+                      && er.CollegeId == collegeId
+                      && er.IsActive
+                      && er.IsResultConfirmed)
+            .ToListAsync();
+
+        if (forms.Count == 0)
+            return new PublishResultsResultDto { Success = false, Message = "No confirmed results found for this schedule and college." };
+
+        foreach (var form in forms)
+        {
+            form.IsResultConfirmed = false;
+            form.ResultConfirmedDate = null;
+            form.ResultConfirmedByUsername = null;
+        }
+
+        await context.SaveChangesAsync();
+
+        return new PublishResultsResultDto
+        {
+            Success = true,
+            RecordsCreated = forms.Count,
+            Message = $"Unlocked {forms.Count} result(s). The published result records are kept; correct the marks and publish again to lock them."
+        };
+    }
+
+    private Task<List<Domain.Entities.Exams.ExamRegistration>> ClearedFormsAsync(int examScheduleId, int collegeId) =>
+        context.ExamRegistrations
+            .Where(er => er.ExamScheduleId == examScheduleId
+                      && er.CollegeId == collegeId
+                      && er.IsActive)
+            .Where(RegistrationStatusRules.Cleared)
+            .ToListAsync();
 
     public async Task<PublishResultsResultDto> PublishResultsAsync(int examScheduleId, int collegeId, string publishedBy)
     {
         var preview = await GetPreviewAsync(examScheduleId, collegeId);
         if (preview == null)
             return new PublishResultsResultDto { Success = false, Message = "Exam schedule or college not found." };
+
+        if (preview.ConfirmedCount > 0)
+            return new PublishResultsResultDto
+            {
+                Success = false,
+                Message = $"Not published: {preview.ConfirmedCount} result(s) of {preview.ExamScheduleName} - {preview.CollegeName} " +
+                          "are confirmed. Unlock them first (permission results.unconfirm), then publish again."
+            };
 
         if (preview.NotPublishedHereCount > 0)
             return new PublishResultsResultDto
@@ -370,13 +477,29 @@ public class PublishResultsService(
         }
 
         context.ResultRecords.AddRange(records);
+
+        // Publishing confirms the forms it publishes (FWUEMIS IsResultConfirm): from now
+        // on their marks are locked until an unlock.
+        var publishedFormIds = preview.Students.Select(s => s.ExamRegistrationId).ToHashSet();
+        var publishedForms = await context.ExamRegistrations
+            .Where(er => publishedFormIds.Contains(er.Id))
+            .ToListAsync();
+        var now = DateTime.UtcNow;
+        foreach (var form in publishedForms)
+        {
+            form.IsResultConfirmed = true;
+            form.ResultConfirmedDate = now;
+            form.ResultConfirmedByUsername = publishedBy;
+        }
+
         await context.SaveChangesAsync();
 
         return new PublishResultsResultDto
         {
             Success = true,
             RecordsCreated = records.Count,
-            Message = $"Successfully published {records.Count} result records for {preview.ExamScheduleName} - {preview.CollegeName}."
+            Message = $"Successfully published {records.Count} result records for {preview.ExamScheduleName} - {preview.CollegeName}. " +
+                      "The results are now confirmed and their marks are locked."
         };
     }
 

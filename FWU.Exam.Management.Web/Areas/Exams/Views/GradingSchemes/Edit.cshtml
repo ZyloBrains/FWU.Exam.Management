@@ -119,6 +119,55 @@
                 </button>
             </div>
 
+            <div>
+                <h2 class="text-base sm:text-lg font-semibold text-gray-700 mb-3 border-b pb-1">Division (CGPA bands)</h2>
+                <p class="text-sm text-gray-500 mb-3">The division printed on the transcript, decided on the program CGPA (FWUEMIS Division table). Bands must not overlap.</p>
+                <div class="overflow-x-auto">
+                    <table class="table-stack w-full text-sm text-left border-collapse" id="divisionTable">
+                        <thead>
+                            <tr class="bg-gray-50 border-b">
+                                <th class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">Division</th>
+                                <th class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">Division (Nepali)</th>
+                                <th class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">Min CGPA</th>
+                                <th class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">Max CGPA</th>
+                                <th class="px-3 py-2 text-xs font-semibold text-gray-500 uppercase"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="divisionBody">
+                                    @if (Model.DivisionRules != null)
+                                    {
+                                        foreach (var dr in Model.DivisionRules.OrderBy(d => d.DisplayOrder))
+                                        {
+                                            <tr class="division-row border-b hover:bg-gray-50">
+                                                <td data-label="Division" class="px-3 py-2">
+                                                    <input name="dv_id" type="hidden" value="@dr.Id" />
+                                                    <input name="dv_name" value="@dr.Name" class="w-32 border border-gray-300 rounded px-2 py-1 text-sm" />
+                                                </td>
+                                                <td data-label="Division (Nepali)" class="px-3 py-2">
+                                                    <input name="dv_name_np" value="@dr.NameNepali" class="w-32 border border-gray-300 rounded px-2 py-1 text-sm" />
+                                                </td>
+                                                <td data-label="Min CGPA" class="px-3 py-2">
+                                                    <input name="dv_min" value="@dr.MinCgpa.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" max="4" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm" />
+                                                </td>
+                                                <td data-label="Max CGPA" class="px-3 py-2">
+                                                    <input name="dv_max" value="@dr.MaxCgpa.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" max="4" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm" />
+                                                </td>
+                                                <td data-label="" class="px-3 py-2">
+                                                    <button type="button" onclick="this.closest('tr').remove()" class="text-red-500 hover:text-red-700 text-xs">
+                                                        <i class="fas fa-times"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                        </tbody>
+                    </table>
+                </div>
+                <button type="button" onclick="addDivisionRow()" class="mt-3 px-3 py-1.5 text-sm text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100">
+                    <i class="fas fa-plus mr-1"></i> Add Division
+                </button>
+            </div>
+
             <div class="flex items-center gap-4 pt-4 border-t border-gray-200">
                 <button type="submit" class="px-6 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition shadow-md">
                     <i class="fas fa-save mr-1"></i> Update
@@ -182,6 +231,22 @@
             var selectedPrograms = $('#programSelect').val() || [];
             appendHidden(form, 'programIds', selectedPrograms.join(','));
             appendHidden(form, 'academicYearIds', selectedPrograms.map(function() { return ''; }).join(','));
+
+            // Division bands: one entry per row, blanks kept so rows line up.
+            var dvIds = [], dvNames = [], dvNamesNp = [], dvMins = [], dvMaxs = [];
+            document.querySelectorAll('.division-row').forEach(function(row) {
+                var inputs = row.querySelectorAll('input');
+                dvIds.push(inputs[0].value || '');
+                dvNames.push((inputs[1].value || '').replace(/,/g, ' '));
+                dvNamesNp.push((inputs[2].value || '').replace(/,/g, ' '));
+                dvMins.push(inputs[3].value || '');
+                dvMaxs.push(inputs[4].value || '');
+            });
+            appendHidden(form, 'divisionIds', dvIds.join(','));
+            appendHidden(form, 'divisionNames', dvNames.join(','));
+            appendHidden(form, 'divisionNamesNepali', dvNamesNp.join(','));
+            appendHidden(form, 'divisionMinCgpas', dvMins.join(','));
+            appendHidden(form, 'divisionMaxCgpas', dvMaxs.join(','));
         }
 
         function appendHidden(form, name, value) {
@@ -208,6 +273,20 @@
                 <td data-label="Pass" class="px-3 py-2 text-center"><input name="gd_pass" type="checkbox" class="w-4 h-4" /></td>
                 <td data-label="Order" class="px-3 py-2"><input name="gd_order" value="" type="number" class="w-16 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
                 <td data-label="Remark" class="px-3 py-2"><input name="gd_remark" value="" class="w-28 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
+                <td data-label="" class="px-3 py-2"><button type="button" onclick="this.closest('tr').remove()" class="text-red-500 hover:text-red-700 text-xs"><i class="fas fa-times"></i></button></td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        function addDivisionRow() {
+            var tbody = document.getElementById('divisionBody');
+            var row = document.createElement('tr');
+            row.className = 'division-row border-b hover:bg-gray-50';
+            row.innerHTML = `
+                <td data-label="Division" class="px-3 py-2"><input name="dv_id" type="hidden" value="" /><input name="dv_name" value="" class="w-32 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
+                <td data-label="Division (Nepali)" class="px-3 py-2"><input name="dv_name_np" value="" class="w-32 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
+                <td data-label="Min CGPA" class="px-3 py-2"><input name="dv_min" value="" type="number" step="0.01" min="0" max="4" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
+                <td data-label="Max CGPA" class="px-3 py-2"><input name="dv_max" value="" type="number" step="0.01" min="0" max="4" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm" /></td>
                 <td data-label="" class="px-3 py-2"><button type="button" onclick="this.closest('tr').remove()" class="text-red-500 hover:text-red-700 text-xs"><i class="fas fa-times"></i></button></td>
             `;
             tbody.appendChild(row);

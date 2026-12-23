@@ -53,6 +53,16 @@
                         <input asp-for="ObtainedMarksTheory" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
+                        <label asp-for="TheoryMarkStatus" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Theory Mark Status</label>
+                        <select asp-for="TheoryMarkStatus" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500">
+                            <option value="Normal">Marks</option>
+                            <option value="Absent">Absent (Abs)</option>
+                            <option value="Expelled">Expelled (Exp)</option>
+                            <option value="Withheld">Withheld (WH)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">A status replaces the number; the grade becomes its token.</p>
+                    </div>
+                    <div>
                         <label asp-for="ObtainedMarksTheoryConfirm" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Theory Marks (Confirm)</label>
                         <input asp-for="ObtainedMarksTheoryConfirm" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500" />
                     </div>
@@ -61,12 +71,32 @@
                         <input asp-for="ObtainedMarksPractical" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
+                        <label asp-for="PracticalMarkStatus" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Practical Mark Status</label>
+                        <select asp-for="PracticalMarkStatus" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500">
+                            <option value="Normal">Marks</option>
+                            <option value="Absent">Absent (Abs)</option>
+                            <option value="NotQualified">Not qualified (NQ)</option>
+                            <option value="Withheld">Withheld (WH)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">A status replaces the number; the grade becomes its token.</p>
+                    </div>
+                    <div>
                         <label asp-for="ObtainedMarksPracticalConfirm" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Practical Marks (Confirm)</label>
                         <input asp-for="ObtainedMarksPracticalConfirm" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
                         <label asp-for="ObtainedMarksTheoryInternal" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Theory Internal</label>
                         <input asp-for="ObtainedMarksTheoryInternal" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label asp-for="InternalMarkStatus" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Internal Mark Status</label>
+                        <select asp-for="InternalMarkStatus" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500">
+                            <option value="Normal">Marks</option>
+                            <option value="Absent">Absent (Abs)</option>
+                            <option value="NotQualified">Not qualified (NQ)</option>
+                            <option value="Withheld">Withheld (WH)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">A status replaces the number; the grade becomes its token.</p>
                     </div>
                     <div>
                         <label asp-for="ObtainedMarksPracticalInternal" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Practical Internal</label>

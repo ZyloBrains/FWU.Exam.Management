@@ -533,12 +533,25 @@ public partial class ExamResultImportService(
             }
 
             ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
+            if (registration != null)
+                CheckResultLock(rowErrors, row, registration);
 
             foreach (var error in rowErrors)
                 result.Errors.Add(error);
         }
 
         FillStudentLinkSummary(result, link);
+    }
+
+    /// <summary>
+    /// A confirmed result (FWUEMIS IsResultConfirm) is locked: a row that would write a
+    /// result for it is an error. A row that is already imported writes nothing and is
+    /// let through, so a repeated workbook still links its students.
+    /// </summary>
+    private static void CheckResultLock(List<ResultImportRowErrorDto> rowErrors, ResultImportRowDto row, ExamRegistration registration)
+    {
+        if (registration.IsResultConfirmed && !row.AlreadyImported)
+            AddRowError(rowErrors, row.ExcelRow, null, ResultConfirmationRules.LockedMessage);
     }
 
     /// <summary>
@@ -862,6 +875,7 @@ public partial class ExamResultImportService(
             }
 
             ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
+            CheckResultLock(rowErrors, row, registration);
 
             result.Errors.AddRange(rowErrors);
         }
@@ -1383,6 +1397,9 @@ public partial class ExamResultImportService(
         SameMark(stored.ObtainedMarksTheory, row.TheoryMarks)
         && SameMark(stored.ObtainedMarksPractical, row.PracticalMarks)
         && SameMark(stored.ObtainedMarksTheoryInternal, row.InternalMarks)
+        && stored.TheoryMarkStatus == row.TheoryStatus
+        && stored.PracticalMarkStatus == row.PracticalStatus
+        && stored.InternalMarkStatus == row.InternalStatus
         && string.Equals(
             (stored.GradeLetter ?? "").Trim(), (row.GradeLetter ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
@@ -1405,6 +1422,38 @@ public partial class ExamResultImportService(
         CheckMarks(rowErrors, row, ResultImportHeaders.TheoryMarks, row.TheoryMarks, offering.TheoryFullMarks, offering.HasTheory);
         CheckMarks(rowErrors, row, ResultImportHeaders.PracticalMarks, row.PracticalMarks, offering.PracticalFullMarks, offering.HasPractical);
         CheckMarks(rowErrors, row, ResultImportHeaders.InternalMarks, row.InternalMarks, offering.InternalTheoryFullMarks, offering.HasInternal);
+
+        CheckMarkStatus(rowErrors, row, ResultImportHeaders.TheoryMarks, row.TheoryStatus, MarkComponent.Theory, offering.HasTheory);
+        CheckMarkStatus(rowErrors, row, ResultImportHeaders.PracticalMarks, row.PracticalStatus, MarkComponent.Practical, offering.HasPractical);
+        CheckMarkStatus(rowErrors, row, ResultImportHeaders.InternalMarks, row.InternalStatus, MarkComponent.Internal, offering.HasInternal);
+    }
+
+    /// <summary>
+    /// A status token (Abs, Exp, NQ, WH) in a mark cell must belong to a component the
+    /// subject offers and must be one FWUEMIS allowed on that component.
+    /// </summary>
+    private static void CheckMarkStatus(
+        List<ResultImportRowErrorDto> rowErrors,
+        ResultImportRowDto row,
+        string column,
+        MarkStatus status,
+        MarkComponent component,
+        bool isOffered)
+    {
+        if (status == MarkStatus.Normal) return;
+
+        if (!isOffered)
+        {
+            AddRowError(rowErrors, row.ExcelRow, column,
+                $"'{MarkStatusRules.Token(status)}' was supplied for a component that is not offered by the selected subject.");
+            return;
+        }
+
+        if (!MarkStatusRules.IsAllowed(component, status))
+        {
+            AddRowError(rowErrors, row.ExcelRow, column,
+                $"'{MarkStatusRules.Token(status)}' cannot be recorded on the {component.ToString().ToLowerInvariant()} marks.");
+        }
     }
 
     private static void CheckFullMark(
@@ -1465,8 +1514,39 @@ public partial class ExamResultImportService(
         var letter = (row.GradeLetter ?? "").Trim().ToUpperInvariant();
         row.GradeLetter = letter;
 
+        // A mark status decides the grade: the token is the letter and the grade point
+        // is 0, as in FWUEMIS. A grade letter that disagrees with the token is an error;
+        // a blank or token letter is set to the token of the combined status.
+        var combinedStatus = row.CombinedStatus;
+        if (combinedStatus != MarkStatus.Normal)
+        {
+            var token = MarkStatusRules.Token(combinedStatus)!;
+            if (letter.Length > 0 && !MarkStatusRules.IsToken(letter))
+            {
+                AddRowError(rowErrors, row.ExcelRow, ResultImportHeaders.GradeLetter,
+                    $"Grade letter '{letter}' does not match the mark '{token}'; the grade of such a subject is '{token}'.");
+            }
+
+            row.GradeLetter = token;
+
+            if (row.GradePoint.HasValue && row.GradePoint.Value != 0m)
+            {
+                AddRowError(rowErrors, row.ExcelRow, ResultImportHeaders.GradePoint,
+                    $"Grade point must be 0 for grade '{token}'.");
+            }
+
+            return;
+        }
+
         if (letter.Length == 0)
             return;
+
+        if (MarkStatusRules.IsToken(letter))
+        {
+            AddRowError(rowErrors, row.ExcelRow, ResultImportHeaders.GradeLetter,
+                $"Grade letter '{letter}' needs the same token in a mark column (TheoryMarks, PracticalMarks or InternalMarks).");
+            return;
+        }
 
         GradeDefinition? definition = null;
         if (scheme?.GradeDefinitions is { Count: > 0 })
@@ -1515,6 +1595,9 @@ public partial class ExamResultImportService(
             ObtainedMarksTheory = row.TheoryMarks,
             ObtainedMarksPractical = row.PracticalMarks,
             ObtainedMarksTheoryInternal = row.InternalMarks,
+            TheoryMarkStatus = row.TheoryStatus,
+            PracticalMarkStatus = row.PracticalStatus,
+            InternalMarkStatus = row.InternalStatus,
             GradingSchemeId = scheme!.Id
         };
         gradeCalculationService.AssignGrades(scratch, offering, false);
@@ -1753,9 +1836,15 @@ public partial class ExamResultImportService(
                         wasUpdate = true;
                     }
 
+                    if (registrations.TryGetValue(row.ExamRegistrationId, out var lockedForm) && lockedForm.IsResultConfirmed)
+                        throw new InvalidOperationException(ResultConfirmationRules.LockedMessage);
+
                     entity.ObtainedMarksTheory = row.TheoryMarks;
                     entity.ObtainedMarksPractical = row.PracticalMarks;
                     entity.ObtainedMarksTheoryInternal = row.InternalMarks;
+                    entity.TheoryMarkStatus = row.TheoryStatus;
+                    entity.PracticalMarkStatus = row.PracticalStatus;
+                    entity.InternalMarkStatus = row.InternalStatus;
 
                     gradeCalculationService.AssignGrades(entity, offering, entity.IsSupplementary);
 
@@ -2501,9 +2590,9 @@ public partial class ExamResultImportService(
 
             hasAnyBlock = true;
 
-            var pr = ReadFloat(worksheet, rowNumber, headers, $"PR{n}", rowNumber, errors);
-            var ir = ReadFloat(worksheet, rowNumber, headers, $"IR{n}", rowNumber, errors);
-            var th = ReadFloat(worksheet, rowNumber, headers, $"TH{n}", rowNumber, errors);
+            var pr = ReadMark(worksheet, rowNumber, headers, $"PR{n}", rowNumber, errors, out var prStatus);
+            var ir = ReadMark(worksheet, rowNumber, headers, $"IR{n}", rowNumber, errors, out var irStatus);
+            var th = ReadMark(worksheet, rowNumber, headers, $"TH{n}", rowNumber, errors, out var thStatus);
             var total = ReadFloat(worksheet, rowNumber, headers, $"T{n}", rowNumber, errors);
             var grade = ReadText(worksheet, rowNumber, headers, $"G{n}", rowNumber, errors);
 
@@ -2541,6 +2630,9 @@ public partial class ExamResultImportService(
                 TheoryMarks = th,
                 PracticalMarks = pr,
                 InternalMarks = ir,
+                TheoryStatus = thStatus,
+                PracticalStatus = prStatus,
+                InternalStatus = irStatus,
                 GradeLetter = string.IsNullOrWhiteSpace(grade) ? string.Empty : grade.Trim().ToUpperInvariant(),
                 StudentAdmissionId = studentAdmissionId,
                 AcademicYearId = academicYearId,
@@ -2597,6 +2689,9 @@ public partial class ExamResultImportService(
             existing.TheoryMarks = block.TheoryMarks ?? existing.TheoryMarks;
             existing.PracticalMarks = block.PracticalMarks ?? existing.PracticalMarks;
             existing.InternalMarks = block.InternalMarks ?? existing.InternalMarks;
+            if (block.TheoryStatus != MarkStatus.Normal) existing.TheoryStatus = block.TheoryStatus;
+            if (block.PracticalStatus != MarkStatus.Normal) existing.PracticalStatus = block.PracticalStatus;
+            if (block.InternalStatus != MarkStatus.Normal) existing.InternalStatus = block.InternalStatus;
 
             if (!string.IsNullOrWhiteSpace(block.GradeLetter))
                 existing.GradeLetter = block.GradeLetter;
@@ -2643,9 +2738,12 @@ public partial class ExamResultImportService(
         row.TheoryPassMark = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.TheoryPassMark, rowNumber, errors);
         row.PracticalPassMark = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.PracticalPassMark, rowNumber, errors);
         row.InternalPassMark = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.InternalPassMark, rowNumber, errors);
-        row.TheoryMarks = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.TheoryMarks, rowNumber, errors);
-        row.PracticalMarks = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.PracticalMarks, rowNumber, errors);
-        row.InternalMarks = ReadFloat(worksheet, rowNumber, headers, ResultImportHeaders.InternalMarks, rowNumber, errors);
+        row.TheoryMarks = ReadMark(worksheet, rowNumber, headers, ResultImportHeaders.TheoryMarks, rowNumber, errors, out var theoryStatus);
+        row.PracticalMarks = ReadMark(worksheet, rowNumber, headers, ResultImportHeaders.PracticalMarks, rowNumber, errors, out var practicalStatus);
+        row.InternalMarks = ReadMark(worksheet, rowNumber, headers, ResultImportHeaders.InternalMarks, rowNumber, errors, out var internalStatus);
+        row.TheoryStatus = theoryStatus;
+        row.PracticalStatus = practicalStatus;
+        row.InternalStatus = internalStatus;
         row.GradeLetter = ReadText(worksheet, rowNumber, headers, ResultImportHeaders.GradeLetter, rowNumber, errors, required: true)
             .Trim().ToUpperInvariant();
         row.GradePoint = ReadDecimal(worksheet, rowNumber, headers, ResultImportHeaders.GradePoint, rowNumber, errors, required: true);
@@ -2773,6 +2871,34 @@ public partial class ExamResultImportService(
             AddRowError(errors, excelRow, header, "Cannot be negative.", raw);
 
         return value;
+    }
+
+    /// <summary>
+    /// A mark cell: a number, or one of the FWUEMIS tokens Abs, Exp, NQ or WH (in any
+    /// case, and the short forms ab and ex). A token leaves the mark null and sets
+    /// <paramref name="status"/>; anything else is read as <see cref="ReadFloat"/> does.
+    /// </summary>
+    private static float? ReadMark(
+        IXLWorksheet worksheet,
+        int rowNumber,
+        IReadOnlyDictionary<string, int> headers,
+        string header,
+        int excelRow,
+        List<ResultImportRowErrorDto> errors,
+        out MarkStatus status)
+    {
+        status = MarkStatus.Normal;
+
+        var raw = ReadText(worksheet, rowNumber, headers, header, excelRow, errors);
+        if (raw.Length == 0) return null;
+
+        if (MarkStatusRules.TryParse(raw, out var parsed) && parsed != MarkStatus.Normal)
+        {
+            status = parsed;
+            return null;
+        }
+
+        return ReadFloat(worksheet, rowNumber, headers, header, excelRow, errors);
     }
 
     private static decimal? ReadDecimal(
@@ -2917,7 +3043,8 @@ public partial class ExamResultImportService(
                     .ThenBy(row => row.SubjectName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(row => row.SubjectOfferingId)
                     .Select(row => new WideSubject(
-                        row.SubjectCode, row.PracticalMarks, row.InternalMarks, row.TheoryMarks, row.GradeLetter))
+                        row.SubjectCode, row.PracticalMarks, row.InternalMarks, row.TheoryMarks, row.GradeLetter,
+                        row.PracticalStatus, row.InternalStatus, row.TheoryStatus))
                     .ToList();
 
                 return new WideStudent(
@@ -2950,13 +3077,20 @@ public partial class ExamResultImportService(
         string? Gender,
         IReadOnlyList<WideSubject> Subjects);
 
-    /// <summary>One <c>SUBn</c> block. A null mark has not been entered and stays a blank cell.</summary>
+    /// <summary>
+    /// One <c>SUBn</c> block. A null mark has not been entered and stays a blank cell,
+    /// unless its status says why (absent, expelled, not qualified, withheld): then the
+    /// cell holds the FWUEMIS token (Abs, Exp, NQ, WH).
+    /// </summary>
     private sealed record WideSubject(
         string SubjectCode,
         float? Practical,
         float? Internal,
         float? Theory,
-        string? Grade);
+        string? Grade,
+        MarkStatus PracticalStatus = MarkStatus.Normal,
+        MarkStatus InternalStatus = MarkStatus.Normal,
+        MarkStatus TheoryStatus = MarkStatus.Normal);
 
     /// <summary>
     /// Writes the students in the order given, one row each (a student with more
@@ -2983,6 +3117,15 @@ public partial class ExamResultImportService(
             if (!value.HasValue) return;
             if (!columns.TryGetValue(header, out var column)) return;
             worksheet.Cell(excelRow, column).Value = value.Value;
+        }
+
+        // A mark cell: the number, or the FWUEMIS token when the component has a status.
+        void SetMark(int excelRow, string header, float? value, MarkStatus status)
+        {
+            if (status != MarkStatus.Normal)
+                SetText(excelRow, header, MarkStatusRules.Token(status));
+            else
+                SetNumber(excelRow, header, value);
         }
 
         var excelRow = 1;
@@ -3016,7 +3159,10 @@ public partial class ExamResultImportService(
                     var blockNumber = block + 1;
                     var blockHasMarks = subject.Theory.HasValue
                                         || subject.Practical.HasValue
-                                        || subject.Internal.HasValue;
+                                        || subject.Internal.HasValue
+                                        || subject.TheoryStatus != MarkStatus.Normal
+                                        || subject.PracticalStatus != MarkStatus.Normal
+                                        || subject.InternalStatus != MarkStatus.Normal;
                     var blockTotal = (subject.Theory ?? 0f)
                                      + (subject.Practical ?? 0f)
                                      + (subject.Internal ?? 0f);
@@ -3024,9 +3170,9 @@ public partial class ExamResultImportService(
                     hasMarks |= blockHasMarks;
 
                     SetText(excelRow, $"SUB{blockNumber}", subject.SubjectCode);
-                    SetNumber(excelRow, $"PR{blockNumber}", subject.Practical);
-                    SetNumber(excelRow, $"IR{blockNumber}", subject.Internal);
-                    SetNumber(excelRow, $"TH{blockNumber}", subject.Theory);
+                    SetMark(excelRow, $"PR{blockNumber}", subject.Practical, subject.PracticalStatus);
+                    SetMark(excelRow, $"IR{blockNumber}", subject.Internal, subject.InternalStatus);
+                    SetMark(excelRow, $"TH{blockNumber}", subject.Theory, subject.TheoryStatus);
 
                     // A subject with no mark entered keeps a blank total, not 0.
                     SetNumber(excelRow, $"T{blockNumber}", blockHasMarks ? blockTotal : null);

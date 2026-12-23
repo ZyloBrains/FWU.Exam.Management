@@ -174,6 +174,34 @@ public class MarksheetViewModel
     public int TotalPending => Subjects.Count(s => s.Status == "Pending");
 }
 
+/// <summary>
+/// A student's standing in their program from the published results: the CGPA and the
+/// division it earns under the program's grading scheme (FWUEMIS Division table). Built
+/// by <c>StudentProgramSummary</c>; "so far" while subjects remain unpassed.
+/// </summary>
+public class ProgramSummaryViewModel
+{
+    /// <summary>Published marksheets taken into account.</summary>
+    public int PublishedExams { get; set; }
+
+    /// <summary>Distinct subjects counted, latest attempt each.</summary>
+    public int SubjectsCounted { get; set; }
+
+    public decimal CreditsCounted { get; set; }
+
+    /// <summary>Credit-weighted mean of grade points, two places; null when nothing is counted.</summary>
+    public decimal? Cgpa { get; set; }
+
+    public string? DivisionName { get; set; }
+    public string? DivisionNameNepali { get; set; }
+
+    /// <summary>False when the grading scheme has no CGPA bands, so no division can be read.</summary>
+    public bool HasDivisionRules { get; set; }
+
+    /// <summary>True when a counted subject is failed: the division is not final.</summary>
+    public bool HasFailedSubject { get; set; }
+}
+
 public class MarksheetSubjectViewModel
 {
     public int ExamSubjectResultId { get; set; }

@@ -48,7 +48,7 @@ public class ExamSubjectResultsController(
     [HttpPost]
     [RequirePermission("examsubjectresults.create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
+    public async Task<IActionResult> Create([Bind("ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,TheoryMarkStatus,PracticalMarkStatus,InternalMarkStatus,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
     {
         if (ModelState.IsValid)
         {
@@ -85,7 +85,7 @@ public class ExamSubjectResultsController(
     [HttpPost]
     [RequirePermission("examsubjectresults.edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,TheoryMarkStatus,PracticalMarkStatus,InternalMarkStatus,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
     {
         if (id != examSubjectResult.Id) return NotFound();
 
@@ -94,6 +94,13 @@ public class ExamSubjectResultsController(
             try
             {
                 await examSubjectResultService.UpdateExamSubjectResultAsync(examSubjectResult);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                var lists = await examSubjectResultService.GetSelectListDataAsync();
+                PopulateDropdowns(lists, examSubjectResult);
+                return View(examSubjectResult);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -131,6 +138,11 @@ public class ExamSubjectResultsController(
             await examSubjectResultService.DeleteExamSubjectResultAsync(id);
             await auditLogWriter.LogAsync(ActivityTypes.MarksSubmitted, $"Exam subject result {id} deleted", new { resultId = id }, entityName: "ExamSubjectResult", entityId: id.ToString());
             TempData["SuccessMessage"] = "Exam subject result deleted successfully!";
+            return RedirectToAction(nameof(Index));
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
             return RedirectToAction(nameof(Index));
         }
         catch (DbUpdateException)

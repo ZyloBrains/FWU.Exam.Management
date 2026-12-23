@@ -1,7 +1,9 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
@@ -48,6 +50,7 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         var scheme = context.GradingSchemes
             .AsNoTracking()
             .Include(s => s.GradeDefinitions)
+            .Include(s => s.DivisionRules)
             .FirstOrDefault(s => s.Id == schemeId);
 
         _schemeByIdCache[schemeId] = scheme;
@@ -118,16 +121,69 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         result.ObtainedMarks = null;
         result.Remarks = null;
 
-        if (offering.HasTheory && result.ObtainedMarksTheory.HasValue)
+        // A component with a status (absent, expelled, not qualified, withheld) has no
+        // number: whatever was typed with it is dropped, as FWUEMIS kept the token in
+        // the mark column itself.
+        if (result.TheoryMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksTheory = null;
+            result.ObtainedMarksTheoryConfirm = null;
+        }
+
+        if (result.PracticalMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksPractical = null;
+            result.ObtainedMarksPracticalConfirm = null;
+        }
+
+        if (result.InternalMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksTheoryInternal = null;
+            result.ObtainedMarksPracticalInternal = null;
+        }
+
+        result.MarkStatus = MarkStatusRules.Combine(result.TheoryMarkStatus, result.PracticalMarkStatus, result.InternalMarkStatus);
+
+        if (result.TheoryMarkStatus != MarkStatus.Normal)
+        {
+            result.GradeLetterTheory = MarkStatusRules.Token(result.TheoryMarkStatus);
+        }
+        else if (offering.HasTheory && result.ObtainedMarksTheory.HasValue)
         {
             var theoryGrade = CalculateTheoryGrade(result.ObtainedMarksTheory, result.ObtainedMarksTheoryInternal, offering, gradingScheme);
             result.GradeLetterTheory = theoryGrade.GradeLetter;
         }
 
-        if (offering.HasPractical && result.ObtainedMarksPractical.HasValue)
+        if (result.PracticalMarkStatus != MarkStatus.Normal)
+        {
+            result.GradeLetterPractical = MarkStatusRules.Token(result.PracticalMarkStatus);
+        }
+        else if (offering.HasPractical && result.ObtainedMarksPractical.HasValue)
         {
             var practicalGrade = CalculatePracticalGrade(result.ObtainedMarksPractical, offering, gradingScheme);
             result.GradeLetterPractical = practicalGrade.GradeLetter;
+        }
+
+        if (result.MarkStatus != MarkStatus.Normal)
+        {
+            // FWUEMIS: the token is the grade letter, the grade point is 0 and the
+            // subject is failed. The total keeps whatever numbers the other
+            // components still have, as the legacy ledger did.
+            if (result.ObtainedMarksTheory.HasValue
+                || result.ObtainedMarksPractical.HasValue
+                || result.ObtainedMarksTheoryInternal.HasValue
+                || result.ObtainedMarksPracticalInternal.HasValue)
+            {
+                result.ObtainedMarks = CalculateTotalMarks(
+                    result.ObtainedMarksTheory,
+                    result.ObtainedMarksPractical,
+                    result.ObtainedMarksTheoryInternal,
+                    result.ObtainedMarksPracticalInternal);
+            }
+
+            result.GradeLetter = MarkStatusRules.Token(result.MarkStatus);
+            result.Remarks = "Fail";
+            return;
         }
 
         if (result.ObtainedMarksTheory.HasValue
@@ -144,18 +200,36 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
             result.ObtainedMarks = totalMarks;
 
             var overall = CalculateGrade(totalMarks, offering, gradingScheme);
-            result.GradeLetter = overall.GradeLetter;
 
-            if (isSupplementary)
+            // FWUEMIS: every component must reach its own pass mark. A subject whose
+            // theory, practical or internal marks fall short is failed whatever the
+            // total percentage says: the fail grade, grade point 0.
+            if (!IsStudentPassing(result, offering, isSupplementary))
             {
-                var passing = IsStudentPassing(result.ObtainedMarksTheory, result.ObtainedMarksPractical, offering, true);
-                result.Remarks = passing ? "Pass" : "Fail";
+                var failing = FailingGrade(gradingScheme ?? ResolveSchemeForProgram(offering.ProgramId));
+                result.GradeLetter = failing.GradeLetter;
+                result.Remarks = "Fail";
+                return;
             }
-            else
-            {
-                result.Remarks = overall.Remark;
-            }
+
+            result.GradeLetter = overall.GradeLetter;
+            result.Remarks = isSupplementary ? "Pass" : overall.Remark;
         }
+    }
+
+    public GradeResult FailingGrade(Domain.Entities.GradingScheme? gradingScheme)
+    {
+        // The scheme's lowest failing band, which is what a total below the lowest
+        // pass band would also have got; "F" with 0 points when the scheme has none.
+        var band = gradingScheme?.GradeDefinitions?
+            .Where(gd => !gd.IsPass)
+            .OrderBy(gd => gd.MinPercentage)
+            .ThenBy(gd => gd.DisplayOrder)
+            .FirstOrDefault();
+
+        return band == null
+            ? new GradeResult { GradeLetter = "F", GradePoint = 0m, IsPass = false, Remark = "Fail" }
+            : new GradeResult { GradeLetter = band.GradeLetter, GradePoint = band.GradePoint, IsPass = false, Remark = band.Remark ?? "Fail" };
     }
 
     /// <summary>
@@ -227,14 +301,32 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
             .FirstOrDefault();
     }
 
-    public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, SubjectOffering offering, bool isSupplementary = false)
+    public bool IsStudentPassing(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false)
     {
+        var status = MarkStatusRules.Combine(result.TheoryMarkStatus, result.PracticalMarkStatus, result.InternalMarkStatus);
+        if (status != MarkStatus.Normal)
+            return false;
+
+        return IsStudentPassing(result.ObtainedMarksTheory, result.ObtainedMarksPractical, result.ObtainedMarksTheoryInternal, offering, isSupplementary);
+    }
+
+    public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, SubjectOffering offering, bool isSupplementary = false) =>
+        IsStudentPassing(theoryMarks, practicalMarks, null, offering, isSupplementary);
+
+    public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, float? theoryInternalMarks, SubjectOffering offering, bool isSupplementary = false)
+    {
+        // Each component is judged against its own pass mark, as FWUEMIS did, and only
+        // once it has been entered: a mark still missing neither passes nor fails.
         if (offering.HasTheory && theoryMarks.HasValue && offering.TheoryPassMarks.HasValue
             && theoryMarks.Value < offering.TheoryPassMarks.Value)
             return false;
 
         if (offering.HasPractical && practicalMarks.HasValue && offering.PracticalPassMarks.HasValue
             && practicalMarks.Value < offering.PracticalPassMarks.Value)
+            return false;
+
+        if (offering.HasInternal && theoryInternalMarks.HasValue && offering.InternalTheoryPassMarks.HasValue
+            && theoryInternalMarks.Value < offering.InternalTheoryPassMarks.Value)
             return false;
 
         return true;

@@ -586,7 +586,38 @@
             });
         }
 
-        function buildField(label, value, max, col, studentName) {
+        // Mark statuses, as FWUEMIS wrote them: the token replaces the number and becomes
+        // the grade. Theory may be absent, expelled or withheld; practical and internal
+        // marks may be absent, not qualified or withheld. Expelled voids the whole form.
+        var statusNames = ['Normal', 'Absent', 'Expelled', 'NotQualified', 'Withheld'];
+        var statusTokens = { Normal: '', Absent: 'Abs', Expelled: 'Exp', NotQualified: 'NQ', Withheld: 'WH' };
+        var statusOptions = config.mode === 'theory'
+            ? [['Normal', 'Marks'], ['Absent', 'Absent (Abs)'], ['Expelled', 'Expelled (Exp) - whole form'], ['Withheld', 'Withheld (WH)']]
+            : [['Normal', 'Marks'], ['Absent', 'Absent (Abs)'], ['NotQualified', 'Not qualified (NQ)'], ['Withheld', 'Withheld (WH)']];
+
+        // The server may send the status by name or by number.
+        function normStatus(v) {
+            if (v === null || v === undefined || v === '') return 'Normal';
+            if (typeof v === 'number') return statusNames[v] || 'Normal';
+            return statusNames.indexOf(v) >= 0 ? v : 'Normal';
+        }
+
+        function rowStatus($row) {
+            return normStatus($row.find('.marks-status').val());
+        }
+
+        function applyStatusToInput($select) {
+            var status = normStatus($select.val());
+            var $input = $select.closest('div').find('.marks-input');
+            if (status !== 'Normal') {
+                $input.val('').prop('disabled', true).addClass('bg-gray-100 text-gray-400')
+                    .removeClass('border-red-500').attr('data-invalid', 'false');
+            } else {
+                $input.prop('disabled', false).removeClass('bg-gray-100 text-gray-400');
+            }
+        }
+
+        function buildField(label, value, max, col, studentName, status) {
             var box = $('<div></div>');
             box.append('<span class="block text-xs font-medium text-gray-600 mb-0.5">' + esc(label) + '</span>');
             var input = $('<input type="number" step="0.5" min="0" class="w-full max-w-[10rem] sm:w-24 px-2 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm bg-white focus:outline-none focus:ring-2 ' + config.accent.input + ' marks-input">');
@@ -597,6 +628,16 @@
             if (value != null) input.val(value);
             box.append(input);
             if (max != null) box.append('<span class="block text-xs text-gray-600 mt-0.5">/ ' + max + '</span>');
+
+            var select = $('<select class="mt-1 w-full max-w-[10rem] sm:w-24 px-1 py-1 border border-gray-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 ' + config.accent.input + ' marks-status"></select>');
+            select.attr('data-col', col);
+            select.attr('aria-label', label + ' mark status for ' + (studentName || 'student'));
+            $.each(statusOptions, function (i, o) {
+                select.append('<option value="' + o[0] + '">' + esc(o[1]) + '</option>');
+            });
+            select.val(normStatus(status));
+            box.append(select);
+            applyStatusToInput(select);
             return box;
         }
 
@@ -626,9 +667,11 @@
                 var td = $('<td class="px-4 py-2.5"></td>').attr('data-label', $('#wizardMarksHeader').text());
                 var wrap = $('<div class="flex items-start gap-3"></div>');
                 if (config.mode === 'practical') {
-                    wrap.append(buildField('Practical', s.practical, practicalMax, 'practical', s.studentName));
+                    wrap.append(buildField('Practical', s.practical, practicalMax, 'practical', s.studentName, s.practicalStatus));
+                } else if (config.mode === 'internal') {
+                    wrap.append(buildField('Theory', s.theoryInternal, theoryMax, 'theory', s.studentName, s.internalStatus));
                 } else {
-                    wrap.append(buildField('Theory', config.mode === 'internal' ? s.theoryInternal : s.theory, theoryMax, 'theory', s.studentName));
+                    wrap.append(buildField('Theory', s.theory, theoryMax, 'theory', s.studentName, s.theoryStatus));
                 }
                 td.append(wrap);
                 tr.append(td);
@@ -671,6 +714,7 @@
                 var $row = $(this);
                 var theoryVal = $row.find('.marks-input[data-col="theory"]').val();
                 var practicalVal = $row.find('.marks-input[data-col="practical"]').val();
+                var status = rowStatus($row);
                 var row = {
                     ExamRegistrationId: $row.data('examRegistrationId'),
                     ExamSubjectResultId: $row.data('examSubjectResultId') || null,
@@ -679,12 +723,16 @@
                     SymbolNumber: config.showSymbol ? $row.find('td').eq(4).text().trim() : '',
                     IsSubmitted: false
                 };
+                // A status replaces the number: the server ignores a number sent with one.
                 if (config.mode === 'internal') {
-                    row.TheoryInternal = theoryVal !== '' ? parseFloat(theoryVal) : null;
+                    row.TheoryInternal = status === 'Normal' && theoryVal !== '' ? parseFloat(theoryVal) : null;
+                    row.InternalStatus = status;
                 } else if (config.mode === 'practical') {
-                    row.Practical = practicalVal !== '' ? parseFloat(practicalVal) : null;
+                    row.Practical = status === 'Normal' && practicalVal !== '' ? parseFloat(practicalVal) : null;
+                    row.PracticalStatus = status;
                 } else {
-                    row.Theory = theoryVal !== '' ? parseFloat(theoryVal) : null;
+                    row.Theory = status === 'Normal' && theoryVal !== '' ? parseFloat(theoryVal) : null;
+                    row.TheoryStatus = status;
                 }
                 rows.push(row);
             });
@@ -695,6 +743,11 @@
             var $input = config.mode === 'practical'
                 ? $row.find('.marks-input[data-col="practical"]')
                 : $row.find('.marks-input[data-col="theory"]');
+            var status = rowStatus($row);
+            if (status !== 'Normal') {
+                // The token stands in for the mark on the preview and in the counts.
+                return { value: statusTokens[status], number: null, max: null, over: false, status: status };
+            }
             var val = $input.val();
             var max = parseFloat($input.attr('data-max'));
             if (isNaN(max)) max = null;
@@ -703,7 +756,8 @@
                 value: val,
                 number: num,
                 max: max,
-                over: num !== null && !isNaN(num) && max !== null && num > max
+                over: num !== null && !isNaN(num) && max !== null && num > max,
+                status: 'Normal'
             };
         }
 
@@ -817,6 +871,10 @@
         }
 
         function rowHasMark(row) {
+            var status = config.mode === 'internal' ? row.InternalStatus
+                : config.mode === 'practical' ? row.PracticalStatus
+                : row.TheoryStatus;
+            if (status && status !== 'Normal') return true;
             var v = config.mode === 'internal' ? row.TheoryInternal
                 : config.mode === 'practical' ? row.Practical
                 : row.Theory;
@@ -1046,6 +1104,15 @@
             });
 
             $(document).on('change', '.marks-input', function () { validateInput(this); });
+
+            // Choosing a status empties and locks the number box; "Marks" unlocks it.
+            $(document).on('change', '.marks-status', function () {
+                setDirty(true);
+                applyStatusToInput($(this));
+                if (normStatus($(this).val()) === 'Expelled') {
+                    appToast.warning('Expelled applies to every subject of this student\'s exam form when saved.');
+                }
+            });
 
             $('#btnSubmit').on('click', function () { submitSave(true); });
             $('#btnSaveDraft').on('click', function () { submitSave(false); });

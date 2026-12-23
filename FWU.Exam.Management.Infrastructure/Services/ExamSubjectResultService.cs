@@ -1,7 +1,9 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Semesters;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
@@ -90,6 +92,10 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
         if (examSubjectResult.IsActive && await ActiveResultExistsAsync(examSubjectResult.ExamRegistrationId, examSubjectResult.SubjectOfferingId))
             return (false, DuplicateResultMessage);
 
+        if (await IsFormConfirmedAsync(examSubjectResult.ExamRegistrationId))
+            return (false, ResultConfirmationRules.LockedMessage);
+
+        ApplyMarkStatuses(examSubjectResult);
         context.ExamSubjectResults.Add(examSubjectResult);
         try
         {
@@ -115,10 +121,50 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
         var existing = await ApplyUserScope(context.ExamSubjectResults).FirstOrDefaultAsync(e => e.Id == examSubjectResult.Id);
         if (existing != null)
         {
+            if (await IsFormConfirmedAsync(existing.ExamRegistrationId) || await IsFormConfirmedAsync(examSubjectResult.ExamRegistrationId))
+                throw new InvalidOperationException(ResultConfirmationRules.LockedMessage);
+
             examSubjectResult.TenantId = existing.TenantId;
+            ApplyMarkStatuses(examSubjectResult);
             context.Entry(existing).CurrentValues.SetValues(examSubjectResult);
             await context.SaveChangesAsync();
         }
+    }
+
+    /// <summary>A confirmed result (FWUEMIS IsResultConfirm) is locked against the editor too.</summary>
+    private Task<bool> IsFormConfirmedAsync(int examRegistrationId) =>
+        context.ExamRegistrations
+            .IgnoreQueryFilters()
+            .AnyAsync(er => er.Id == examRegistrationId && er.IsResultConfirmed);
+
+    /// <summary>
+    /// The raw result editor sets the three component statuses by hand. The combined
+    /// status follows them, a component with a status keeps no number, and when the
+    /// subject has a status its grade letter is the FWUEMIS token.
+    /// </summary>
+    private static void ApplyMarkStatuses(ExamSubjectResult result)
+    {
+        if (result.TheoryMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksTheory = null;
+            result.ObtainedMarksTheoryConfirm = null;
+        }
+
+        if (result.PracticalMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksPractical = null;
+            result.ObtainedMarksPracticalConfirm = null;
+        }
+
+        if (result.InternalMarkStatus != MarkStatus.Normal)
+        {
+            result.ObtainedMarksTheoryInternal = null;
+            result.ObtainedMarksPracticalInternal = null;
+        }
+
+        result.MarkStatus = MarkStatusRules.Combine(result.TheoryMarkStatus, result.PracticalMarkStatus, result.InternalMarkStatus);
+        if (result.MarkStatus != MarkStatus.Normal)
+            result.GradeLetter = MarkStatusRules.Token(result.MarkStatus);
     }
 
     public async Task DeleteExamSubjectResultAsync(int id)
@@ -126,6 +172,9 @@ public class ExamSubjectResultService(AppDbContext context, IUserContext userCon
         var examSubjectResult = await ApplyUserScope(context.ExamSubjectResults).FirstOrDefaultAsync(e => e.Id == id);
         if (examSubjectResult != null)
         {
+            if (await IsFormConfirmedAsync(examSubjectResult.ExamRegistrationId))
+                throw new InvalidOperationException(ResultConfirmationRules.LockedMessage);
+
             context.ExamSubjectResults.Remove(examSubjectResult);
             await context.SaveChangesAsync();
         }
