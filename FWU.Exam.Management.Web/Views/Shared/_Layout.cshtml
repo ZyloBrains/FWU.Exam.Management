@@ -266,7 +266,7 @@
                     <!-- Left: Toggles & Greeting -->
                     <div class="flex items-center gap-3 lg:gap-5 min-w-0">
                         <!-- Mobile Toggle -->
-                        <button x-on:click="mobileSidebarOpen = true" class="lg:hidden p-2 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all text-white">
+                        <button type="button" x-on:click="mobileSidebarOpen = true" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all text-white" aria-label="Open menu">
                             <i class="fas fa-bars"></i>
                         </button>
 
@@ -289,24 +289,22 @@
                         </div>
                     </div>
 
-                    <!-- Right: Menu Search -->
-                    <button type="button"
-                            x-on:click="window.dispatchEvent(new CustomEvent('open-menu-search'))"
-                            class="hidden md:flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition-all text-white"
-                            title="Search pages (Ctrl+K)">
-                        <i class="fas fa-search text-sm"></i>
-                        <span class="text-sm font-medium hidden lg:inline">Menu Search</span>
-                        <kbd class="hidden lg:inline-flex text-[10px] font-semibold text-blue-100 bg-white/15 rounded px-1.5 py-0.5">Ctrl K</kbd>
-                    </button>
-                    <button type="button"
-                            x-on:click="window.dispatchEvent(new CustomEvent('open-menu-search'))"
-                            class="md:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition-all text-white"
-                            title="Search pages">
-                        <i class="fas fa-search"></i>
-                    </button>
+                    <!-- Right: Menu Search + User -->
+                    <div class="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
+                        <!-- Menu Search: a circle that matches the avatar below lg, a labelled pill from lg up -->
+                        <button type="button"
+                                x-on:click="window.dispatchEvent(new CustomEvent('open-menu-search'))"
+                                class="flex items-center justify-center w-9 h-9 rounded-full bg-white/20 border border-white/30 shadow-inner hover:bg-white/30 active:scale-95 transition-all text-white
+                                       lg:w-auto lg:h-auto lg:rounded-xl lg:border-0 lg:shadow-none lg:bg-white/10 lg:hover:bg-white/20 lg:gap-2 lg:pl-3 lg:pr-4 lg:py-2.5"
+                                title="Search pages (Ctrl+K)"
+                                aria-label="Search pages">
+                            <i class="fas fa-search text-sm"></i>
+                            <span class="text-sm font-medium hidden lg:inline">Menu Search</span>
+                            <kbd class="hidden lg:inline-flex text-[10px] font-semibold text-blue-100 bg-white/15 rounded px-1.5 py-0.5">Ctrl K</kbd>
+                        </button>
 
-                    <!-- Right: User Dropdown -->
-                    <div x-data="{ dropdownOpen: false }" x-on:click.away="dropdownOpen = false" class="relative shrink-0">
+                        <!-- User Dropdown -->
+                        <div x-data="{ dropdownOpen: false }" x-on:click.away="dropdownOpen = false" class="relative shrink-0">
                         <button x-on:click="dropdownOpen = !dropdownOpen" 
                                 class="flex items-center gap-2 lg:gap-3 p-1.5 lg:p-2 rounded-xl hover:bg-white/10 transition-colors duration-200">
                             
@@ -359,6 +357,7 @@
                                 </button>
                             </form>
                         </div>
+                    </div>
                     </div>
                 </div>
             </header>
