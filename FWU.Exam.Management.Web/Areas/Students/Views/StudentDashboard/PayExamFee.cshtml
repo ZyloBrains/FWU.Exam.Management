@@ -78,7 +78,7 @@
             </div>
             @if (!string.IsNullOrWhiteSpace(Model.EndDateBs))
             {
-                <div class="mt-4 ml-[4.5rem]">
+                <div class="mt-4 sm:ml-[4.5rem]">
                     <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-red-500/20 backdrop-blur-sm rounded-lg text-xs font-semibold text-white border border-red-400/30">
                         <i class="fas fa-clock text-red-200"></i>
                         Submission Deadline: @Model.EndDateBs BS
@@ -119,7 +119,7 @@
         <!-- Subject Selection -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div class="px-4 sm:px-6 py-4 border-b border-gray-100">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-3">
                         <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-md shadow-blue-500/20">
                             <i class="fas fa-book text-white text-sm"></i>
@@ -183,8 +183,10 @@
                             <label class="inline-flex items-center gap-1 cursor-pointer select-none @(subj.FailedTheory ? "text-red-600" : "text-gray-600")">
                                 <input type="checkbox" class="leg-checkbox rounded border-gray-300 h-4 w-4"
                                        data-offering="@subj.SubjectOfferingId" data-leg="T"
+                                       aria-label="@subj.SubjectName theory"
                                        onchange="updateTotals()"
                                        checked="@(subj.SelectedTheory ? "checked" : null)" />
+                                <span class="md:hidden text-xs">Theory</span>
                                 @if (subj.FailedTheory)
                                 {
                                     <span class="px-1 py-0.5 rounded bg-red-100 text-[10px] font-semibold text-red-600">Failed</span>
@@ -207,8 +209,10 @@
                                 <input type="checkbox" class="leg-checkbox rounded border-gray-300 h-4 w-4"
                                        data-offering="@subj.SubjectOfferingId" data-leg="P"
                                        data-practical-fee="@subj.PracticalFee.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       aria-label="@subj.SubjectName practical"
                                        onchange="updateTotals()"
                                        checked="@(subj.SelectedPractical ? "checked" : null)" />
+                                <span class="md:hidden text-xs">Practical</span>
                                 @if (subj.FailedPractical)
                                 {
                                     <span class="px-1 py-0.5 rounded bg-red-100 text-[10px] font-semibold text-red-600">Failed</span>
@@ -225,6 +229,7 @@
                         }
                     </div>
                     <div class="c-fee text-sm font-semibold @(Model.IsFeeExempt ? "text-emerald-600" : "text-gray-800")">
+                        <span class="md:hidden block text-xs font-normal text-gray-500">Practical fee</span>
                         @if (Model.IsFeeExempt)
                         {
                             <text>Waived</text>
@@ -320,6 +325,7 @@
                             }
                         </div>
                         <div class="c-fee text-sm font-semibold @(Model.IsFeeExempt ? "text-emerald-600" : "text-gray-800")">
+                            <span class="md:hidden block text-xs font-normal text-gray-500">Practical fee</span>
                             @(Model.IsFeeExempt ? "Waived" : $"Rs {subj.PracticalFee:N0}")
                         </div>
                     </div>
@@ -375,8 +381,10 @@
                                         <label class="inline-flex items-center gap-1 cursor-pointer select-none @(subj.FailedTheory ? "text-red-600" : "text-gray-600")">
                                             <input type="checkbox" class="leg-checkbox rounded border-gray-300 h-4 w-4"
                                                    data-offering="@subj.SubjectOfferingId" data-leg="T"
+                                                   aria-label="@subj.SubjectName theory"
                                                    onchange="updateTotals()"
                                                    checked="@(subj.SelectedTheory ? "checked" : null)" />
+                                            <span class="md:hidden text-xs">Theory</span>
                                             @if (subj.FailedTheory)
                                             {
                                                 <span class="px-1 py-0.5 rounded bg-red-100 text-[10px] font-semibold text-red-600">Failed</span>
@@ -395,8 +403,10 @@
                                             <input type="checkbox" class="leg-checkbox rounded border-gray-300 h-4 w-4"
                                                    data-offering="@subj.SubjectOfferingId" data-leg="P"
                                                    data-practical-fee="@subj.PracticalFee.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                   aria-label="@subj.SubjectName practical"
                                                    onchange="updateTotals()"
                                                    checked="@(subj.SelectedPractical ? "checked" : null)" />
+                                            <span class="md:hidden text-xs">Practical</span>
                                             @if (subj.FailedPractical)
                                             {
                                                 <span class="px-1 py-0.5 rounded bg-red-100 text-[10px] font-semibold text-red-600">Failed</span>
@@ -409,6 +419,7 @@
                                     }
                                 </div>
                                 <div class="c-fee text-sm font-semibold @(Model.IsFeeExempt ? "text-emerald-600" : "text-gray-800")">
+                                    <span class="md:hidden block text-xs font-normal text-gray-500">Practical fee</span>
                                     @if (Model.IsFeeExempt)
                                     {
                                         <text>Waived</text>
@@ -588,7 +599,7 @@
     @if (!Model.IsFeeExempt)
     {
     <div id="paymentSheetBackdrop" class="fixed inset-0 bg-black/50 hidden md:hidden" style="z-index:70"></div>
-    <div id="paymentSheet" class="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl shadow-black/30 hidden md:hidden transition-transform duration-300 translate-y-full" style="z-index:80">
+    <div id="paymentSheet" class="fixed bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto bg-white rounded-t-2xl shadow-2xl shadow-black/30 hidden md:hidden transition-transform duration-300 translate-y-full" style="z-index:80">
         <div class="px-4 py-5">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">

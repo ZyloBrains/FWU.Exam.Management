@@ -74,7 +74,7 @@
                     <span class="text-xs text-gray-500">@Model.ExamFormGroups students · @Model.ExamForms.Count forms</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="table-stack min-w-full text-sm">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500">
                             <tr>
                                 <th class="px-3 py-2 text-left">Form Id</th>
@@ -95,16 +95,16 @@
                             {
                                 if (row.GroupKey != lastKey) { shade = !shade; lastKey = row.GroupKey; }
                                 <tr class="@(shade ? "bg-amber-50/40" : "")">
-                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamRegistrations" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? row.ExamScheduleId.ToString())</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.CollegeName ?? "-")</td>
-                                    <td class="px-3 py-2">@RegistrationStatusOptions.Label(row.Status)</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-500">@(row.RegistrationDate?.ToString("yyyy-MM-dd") ?? "-")</td>
-                                    <td class="px-3 py-2 text-center">@(row.HasAdmitCard ? "Yes" : "-")</td>
-                                    <td class="px-3 py-2 text-center">@row.ResultCount</td>
+                                    <td data-label="Form Id" class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamRegistrations" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td data-label="Registration No." class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td data-label="Student" class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
+                                    <td data-label="Exam Schedule" class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? row.ExamScheduleId.ToString())</td>
+                                    <td data-label="College" class="px-3 py-2 text-gray-700">@(row.CollegeName ?? "-")</td>
+                                    <td data-label="Status" class="px-3 py-2">@RegistrationStatusOptions.Label(row.Status)</td>
+                                    <td data-label="Symbol No." class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
+                                    <td data-label="Created" class="px-3 py-2 text-gray-500">@(row.RegistrationDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                    <td data-label="Admit card" class="px-3 py-2 text-center">@(row.HasAdmitCard ? "Yes" : "-")</td>
+                                    <td data-label="Results" class="px-3 py-2 text-center">@row.ResultCount</td>
                                 </tr>
                             }
                         </tbody>
@@ -121,7 +121,7 @@
                     <span class="text-xs text-gray-500">@Model.SubjectResultGroups pairs · @Model.SubjectResults.Count rows</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="table-stack min-w-full text-sm">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500">
                             <tr>
                                 <th class="px-3 py-2 text-left">Result Id</th>
@@ -141,15 +141,15 @@
                             {
                                 if (row.GroupKey != lastKeyR) { shadeR = !shadeR; lastKeyR = row.GroupKey; }
                                 <tr class="@(shadeR ? "bg-amber-50/40" : "")">
-                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamSubjectResults" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
-                                    <td class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-800">@(row.SubjectCode ?? "-") @(row.SubjectName)</td>
-                                    <td class="px-3 py-2 text-right text-gray-700">@(row.TheoryMarks?.ToString("0.##") ?? "-")</td>
-                                    <td class="px-3 py-2 text-right text-gray-700">@(row.PracticalMarks?.ToString("0.##") ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.GradeLetter ?? "-")</td>
-                                    <td class="px-3 py-2 text-center">@(row.IsSubmitted ? "Yes" : "-")</td>
+                                    <td data-label="Result Id" class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamSubjectResults" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td data-label="Form Id" class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
+                                    <td data-label="Symbol No." class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
+                                    <td data-label="Exam Schedule" class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
+                                    <td data-label="Subject" class="px-3 py-2 text-gray-800">@(row.SubjectCode ?? "-") @(row.SubjectName)</td>
+                                    <td data-label="Theory" class="px-3 py-2 text-right text-gray-700">@(row.TheoryMarks?.ToString("0.##") ?? "-")</td>
+                                    <td data-label="Practical" class="px-3 py-2 text-right text-gray-700">@(row.PracticalMarks?.ToString("0.##") ?? "-")</td>
+                                    <td data-label="Grade" class="px-3 py-2 text-gray-700">@(row.GradeLetter ?? "-")</td>
+                                    <td data-label="Submitted" class="px-3 py-2 text-center">@(row.IsSubmitted ? "Yes" : "-")</td>
                                 </tr>
                             }
                         </tbody>
@@ -166,7 +166,7 @@
                     <span class="text-xs text-gray-500">@Model.AdmitCardGroups forms · @Model.AdmitCards.Count cards</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="table-stack min-w-full text-sm">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500">
                             <tr>
                                 <th class="px-3 py-2 text-left">Card Id</th>
@@ -185,14 +185,14 @@
                             {
                                 if (row.GroupKey != lastKeyA) { shadeA = !shadeA; lastKeyA = row.GroupKey; }
                                 <tr class="@(shadeA ? "bg-amber-50/40" : "")">
-                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="AdmitCards" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
-                                    <td class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.AdmitCardNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.ExamRollNo ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-500">@row.GeneratedDate.ToString("yyyy-MM-dd")</td>
-                                    <td class="px-3 py-2 text-center">@(row.IsDownloaded ? "Yes" : "-")</td>
+                                    <td data-label="Card Id" class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="AdmitCards" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td data-label="Form Id" class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
+                                    <td data-label="Card No." class="px-3 py-2 text-gray-700">@(row.AdmitCardNumber ?? "-")</td>
+                                    <td data-label="Exam Schedule" class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
+                                    <td data-label="Registration No." class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td data-label="Symbol No." class="px-3 py-2 text-gray-700">@(row.ExamRollNo ?? "-")</td>
+                                    <td data-label="Generated" class="px-3 py-2 text-gray-500">@row.GeneratedDate.ToString("yyyy-MM-dd")</td>
+                                    <td data-label="Downloaded" class="px-3 py-2 text-center">@(row.IsDownloaded ? "Yes" : "-")</td>
                                 </tr>
                             }
                         </tbody>
@@ -209,7 +209,7 @@
                     <span class="text-xs text-gray-500">@Model.EnrollmentGroups pairs · @Model.Enrollments.Count rows</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="table-stack min-w-full text-sm">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500">
                             <tr>
                                 <th class="px-3 py-2 text-left">Enrolment Id</th>
@@ -229,15 +229,15 @@
                             {
                                 if (row.GroupKey != lastKeyE) { shadeE = !shadeE; lastKeyE = row.GroupKey; }
                                 <tr class="@(shadeE ? "bg-amber-50/40" : "")">
-                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Students" asp-controller="SemesterEnrollments" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
-                                    <td class="px-3 py-2 font-mono text-gray-700">@row.StudentAdmissionId</td>
-                                    <td class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.ProgramName ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.SemesterName ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.AcademicYearName ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-700">@(row.EnrollmentStatus ?? "-")</td>
-                                    <td class="px-3 py-2 text-gray-500">@row.EnrolledDate.ToString("yyyy-MM-dd")</td>
+                                    <td data-label="Enrolment Id" class="px-3 py-2 font-mono text-gray-700"><a asp-area="Students" asp-controller="SemesterEnrollments" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td data-label="Admission Id" class="px-3 py-2 font-mono text-gray-700">@row.StudentAdmissionId</td>
+                                    <td data-label="Student" class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
+                                    <td data-label="Registration No." class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td data-label="Program" class="px-3 py-2 text-gray-700">@(row.ProgramName ?? "-")</td>
+                                    <td data-label="Semester" class="px-3 py-2 text-gray-700">@(row.SemesterName ?? "-")</td>
+                                    <td data-label="Academic Year" class="px-3 py-2 text-gray-700">@(row.AcademicYearName ?? "-")</td>
+                                    <td data-label="Status" class="px-3 py-2 text-gray-700">@(row.EnrollmentStatus ?? "-")</td>
+                                    <td data-label="Enrolled" class="px-3 py-2 text-gray-500">@row.EnrolledDate.ToString("yyyy-MM-dd")</td>
                                 </tr>
                             }
                         </tbody>

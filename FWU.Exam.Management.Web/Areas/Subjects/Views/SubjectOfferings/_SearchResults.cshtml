@@ -62,7 +62,7 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
+                        <table class="table-stack w-full text-sm text-left">
                             <thead>
                                 <tr class="border-b border-gray-100">
                                     <th class="px-4 py-2 text-xs font-medium text-gray-400 uppercase w-8">#</th>
@@ -79,12 +79,14 @@
                                 {
                                     var item = semester.Offerings[i];
                                     <tr class="hover:bg-gray-50/50 transition-colors">
-                                        <td class="px-4 py-2.5 text-xs text-gray-400">@(i + 1)</td>
-                                        <td class="px-4 py-2.5">
-                                            <div class="text-sm font-medium text-gray-800">@(item.SubjectCatalog?.SubjectName ?? "-")</div>
-                                            <div class="text-xs text-gray-400">@(item.SubjectCatalog?.SubjectCode ?? "-")</div>
+                                        <td data-label="#" class="px-4 py-2.5 text-xs text-gray-400">@(i + 1)</td>
+                                        <td data-label="Subject" class="px-4 py-2.5">
+                                            <div>
+                                                <div class="text-sm font-medium text-gray-800">@(item.SubjectCatalog?.SubjectName ?? "-")</div>
+                                                <div class="text-xs text-gray-400">@(item.SubjectCatalog?.SubjectCode ?? "-")</div>
+                                            </div>
                                         </td>
-                                        <td class="px-4 py-2.5">
+                                        <td data-label="Type" class="px-4 py-2.5">
                                             @if (item.IsCompulsory)
                                             {
                                                 <span class="px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">Compulsory</span>
@@ -94,40 +96,46 @@
                                                 <span class="px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-600 rounded-full">Elective</span>
                                             }
                                         </td>
-                                        <td class="px-4 py-2.5">
+                                        <td data-label="Theory" class="px-4 py-2.5">
                                             @if (item.HasTheory)
                                             {
-                                                <div class="text-sm text-gray-700">@item.TheoryFullMarks</div>
-                                                <div class="text-xs text-gray-400">pass @item.TheoryPassMarks</div>
+                                                <div>
+                                                    <div class="text-sm text-gray-700">@item.TheoryFullMarks</div>
+                                                    <div class="text-xs text-gray-400">pass @item.TheoryPassMarks</div>
+                                                </div>
                                             }
                                             else
                                             {
                                                 <span class="text-xs text-gray-300">-</span>
                                             }
                                         </td>
-                                        <td class="px-4 py-2.5">
+                                        <td data-label="Practical" class="px-4 py-2.5">
                                             @if (item.HasPractical)
                                             {
-                                                <div class="text-sm text-gray-700">@(item.PracticalFullMarks ?? 0)</div>
-                                                <div class="text-xs text-gray-400">pass @(item.PracticalPassMarks ?? 0)</div>
+                                                <div>
+                                                    <div class="text-sm text-gray-700">@(item.PracticalFullMarks ?? 0)</div>
+                                                    <div class="text-xs text-gray-400">pass @(item.PracticalPassMarks ?? 0)</div>
+                                                </div>
                                             }
                                             else
                                             {
                                                 <span class="text-xs text-gray-300">-</span>
                                             }
                                         </td>
-                                        <td class="px-4 py-2.5">
+                                        <td data-label="Internal" class="px-4 py-2.5">
                                             @if (item.HasInternal)
                                             {
-                                                <div class="text-xs text-gray-600">Th: <span class="text-gray-800">@(item.InternalTheoryFullMarks ?? 0)</span></div>
-                                                <div class="text-xs text-gray-600">pass <span class="text-gray-800">@(item.InternalTheoryPassMarks ?? 0)</span></div>
+                                                <div>
+                                                    <div class="text-xs text-gray-600">Th: <span class="text-gray-800">@(item.InternalTheoryFullMarks ?? 0)</span></div>
+                                                    <div class="text-xs text-gray-600">pass <span class="text-gray-800">@(item.InternalTheoryPassMarks ?? 0)</span></div>
+                                                </div>
                                             }
                                             else
                                             {
                                                 <span class="text-xs text-gray-300">-</span>
                                             }
                                         </td>
-                                        <td class="px-4 py-2.5 text-right">
+                                        <td data-label="" class="px-4 py-2.5 text-right">
                                             <div class="flex items-center justify-end gap-1">
                                                 @if (HasPerm("subjectofferings.edit"))
                                                 {

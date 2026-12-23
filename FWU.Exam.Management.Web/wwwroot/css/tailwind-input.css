@@ -7,3 +7,25 @@
     --color-admin-blue-dark: #1e40af;
     --color-sidebar-blue: #1C4CD2;
 }
+
+@layer components {
+    /* .table-stack: below the md breakpoint every row becomes one block and every cell
+       shows its column name from data-label. Above md the table is untouched. */
+    @media (max-width: 47.99rem) {
+        .table-stack thead { display: none; }
+        .table-stack, .table-stack tbody, .table-stack tr { display: block; width: 100%; }
+        .table-stack tr { padding: 0.75rem 1rem; }
+        .table-stack td {
+            display: flex; align-items: baseline; gap: 0.75rem;
+            padding: 0.125rem 0 !important; text-align: left !important; white-space: normal !important;
+        }
+        .table-stack td::before {
+            content: attr(data-label); flex: 0 0 6.5rem;
+            font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: 0.025em;
+            text-transform: uppercase; color: #6b7280;
+        }
+        .table-stack td:not([data-label])::before, .table-stack td[data-label=""]::before { display: none; }
+        .table-stack td[data-label=""] { justify-content: flex-end; }
+        .table-stack td > input:not([type="file"]), .table-stack td > select { flex: 1 1 auto; width: auto; max-width: 100%; }
+    }
+}

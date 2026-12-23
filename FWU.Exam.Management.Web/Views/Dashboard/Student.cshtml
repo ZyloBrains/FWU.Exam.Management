@@ -141,24 +141,24 @@
                                                     <span class="hidden sm:flex flex-shrink-0 w-8 h-8 rounded-lg bg-white shadow-sm border border-gray-100 items-center justify-center text-xs font-bold text-gray-400 group-hover:text-emerald-600">@idx</span>
                                                     <div class="min-w-0 flex-1">
                                                         <div class="flex items-center gap-1.5 min-w-0">
-                                                            <p class="text-xs sm:text-sm font-semibold text-gray-900 truncate">@so.SubjectCatalog?.SubjectName</p>
-                                                            <span class="shrink-0 px-1 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-100">C</span>
+                                                            <p class="text-xs sm:text-sm font-semibold text-gray-900 break-words sm:truncate">@so.SubjectCatalog?.SubjectName</p>
+                                                            <span class="shrink-0 px-1 py-0.5 rounded text-xs sm:text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-100" title="Compulsory" aria-label="Compulsory">C</span>
                                                         </div>
-                                                        <p class="text-[10px] sm:text-xs text-gray-500 font-mono mt-0.5">@so.SubjectCatalog?.SubjectCode</p>
+                                                        <p class="text-xs text-gray-500 font-mono mt-0.5">@so.SubjectCatalog?.SubjectCode</p>
                                                     </div>
                                                 </div>
                                                 <div class="flex-shrink-0 flex items-center gap-1 sm:gap-1.5 ml-2 sm:ml-4">
                                                     @if (so.HasTheory)
                                                     {
-                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">T</span>
+                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100" title="Theory" aria-label="Theory">T</span>
                                                     }
                                                     @if (so.HasPractical)
                                                     {
-                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100">P</span>
+                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100" title="Practical" aria-label="Practical">P</span>
                                                     }
                                                     @if (so.HasInternal)
                                                     {
-                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100">I</span>
+                                                        <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100" title="Internal" aria-label="Internal">I</span>
                                                     }
                                                 </div>
                                             </div>
@@ -181,24 +181,24 @@
                                                                 <span class="hidden sm:flex flex-shrink-0 w-8 h-8 rounded-lg bg-white shadow-sm border border-gray-100 items-center justify-center text-xs font-bold text-gray-400 group-hover:text-purple-600">@idx</span>
                                                                 <div class="min-w-0 flex-1">
                                                                     <div class="flex items-center gap-1.5 min-w-0">
-                                                                        <p class="text-xs sm:text-sm font-semibold text-gray-900 truncate">@so.SubjectCatalog?.SubjectName</p>
-                                                                        <span class="shrink-0 px-1 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-100">E</span>
+                                                                        <p class="text-xs sm:text-sm font-semibold text-gray-900 break-words sm:truncate">@so.SubjectCatalog?.SubjectName</p>
+                                                                        <span class="shrink-0 px-1 py-0.5 rounded text-xs sm:text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-100" title="Elective" aria-label="Elective">E</span>
                                                                     </div>
-                                                                    <p class="text-[10px] sm:text-xs text-gray-500 font-mono mt-0.5">@so.SubjectCatalog?.SubjectCode</p>
+                                                                    <p class="text-xs text-gray-500 font-mono mt-0.5">@so.SubjectCatalog?.SubjectCode</p>
                                                                 </div>
                                                             </div>
                                                             <div class="flex-shrink-0 flex items-center gap-1 sm:gap-1.5 ml-2 sm:ml-4">
                                                                 @if (so.HasTheory)
                                                                 {
-                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">T</span>
+                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100" title="Theory" aria-label="Theory">T</span>
                                                                 }
                                                                 @if (so.HasPractical)
                                                                 {
-                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100">P</span>
+                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100" title="Practical" aria-label="Practical">P</span>
                                                                 }
                                                                 @if (so.HasInternal)
                                                                 {
-                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100">I</span>
+                                                                    <span class="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100" title="Internal" aria-label="Internal">I</span>
                                                                 }
                                                             </div>
                                                         </div>
@@ -272,15 +272,15 @@
                                             <svg class="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v12a2 2 0 002 2z" /></svg>
                                         </div>
                                         <div class="min-w-0 flex-1">
-                                            <p class="text-xs sm:text-sm font-semibold text-gray-900 truncate">@es.ExamScheduleName</p>
-                                            <p class="text-[10px] sm:text-xs text-gray-500 mt-0.5">
+                                            <p class="text-xs sm:text-sm font-semibold text-gray-900 break-words sm:truncate">@es.ExamScheduleName</p>
+                                            <p class="text-xs text-gray-500 mt-0.5">
                                                 <span class="font-medium">@es.SemesterInstance?.Semester?.Name</span>
                                                 <span class="mx-1">&middot;</span>
                                                 <span class="font-mono">@es.StartDateBs - @es.EndDateBs</span>
                                             </p>
                                         </div>
                                     </div>
-                                    <span class="shrink-0 inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold @statusBg border ml-2 sm:ml-4">
+                                    <span class="shrink-0 inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 sm:py-1 rounded text-xs font-semibold @statusBg border ml-2 sm:ml-4">
                                         <span class="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full @dotColor"></span>
                                         @statusLabel
                                     </span>

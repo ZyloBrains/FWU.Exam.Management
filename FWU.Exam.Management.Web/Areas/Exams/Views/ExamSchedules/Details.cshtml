@@ -198,7 +198,7 @@
 
                     <div class="flex flex-wrap items-center gap-3 mb-3">
                         <label class="text-xs font-medium text-gray-600">Batch (applies to all subjects)</label>
-                        <select name="batchId" class="w-48 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <select name="batchId" class="w-full sm:w-48 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                             <option value="0">-- Select Batch --</option>
                             @foreach (var item in batches)
                             {
@@ -213,7 +213,7 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm">
+                        <table class="table-stack min-w-full text-sm">
                             <thead>
                                 <tr class="bg-gray-50 border-b">
                                     <th class="px-3 py-2 text-left font-semibold text-gray-600">S.N.</th>
@@ -232,8 +232,8 @@
                                     var offering = offerings[i];
                                     var slot = slotsByOfferingId.TryGetValue(offering.Id, out var existingSlot) ? existingSlot : null;
                                     <tr class="hover:bg-gray-50 align-top">
-                                        <td class="px-3 py-2 font-medium text-gray-700 whitespace-nowrap">@(i + 1)</td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="S.N." class="px-3 py-2 font-medium text-gray-700 whitespace-nowrap">@(i + 1)</td>
+                                        <td data-label="Subject" class="px-3 py-2">
                                             <input type="hidden" name="subjectOfferingId" value="@offering.Id" />
                                             <div class="font-semibold text-gray-800">@(offering.SubjectCatalog?.SubjectCode ?? "-") - @(offering.SubjectCatalog?.SubjectName ?? "-")</div>
                                             <div class="text-xs text-gray-500 mt-0.5">
@@ -241,7 +241,7 @@
                                                 @if (offering.HasPractical) { <span><i class="fas fa-flask mr-1 text-green-500"></i>Practical</span> }
                                             </div>
                                         </td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="Exam Center" class="px-3 py-2">
                                             <select name="examCenterId" class="w-36 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                                                 <option value="0">-- Select --</option>
                                                 @foreach (var item in examCenters)
@@ -257,19 +257,19 @@
                                                 }
                                             </select>
                                         </td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="Exam Date (AD)" class="px-3 py-2">
                                             <input type="date" name="examDate" value="@(slot?.ExamDate)" min="@(Model.StartDate?.ToString("yyyy-MM-dd"))" max="@(Model.EndDate?.ToString("yyyy-MM-dd"))" class="w-36 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
                                         </td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="Start" class="px-3 py-2">
                                             <input type="time" name="startTime" value="@(slot?.StartTime.ToString("HH:mm") ?? Model.StartTime.ToString("HH:mm"))" class="w-28 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
                                         </td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="End" class="px-3 py-2">
                                             <input type="time" name="endTime" value="@(slot?.EndTime.ToString("HH:mm") ?? Model.EndTime.ToString("HH:mm"))" class="w-28 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
                                         </td>
-                                        <td class="px-3 py-2">
+                                        <td data-label="Remarks" class="px-3 py-2">
                                             <input type="text" name="remarks" value="@(slot?.Remarks)" placeholder="Remarks" class="w-28 text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
                                         </td>
-                                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                                        <td data-label="" class="px-3 py-2 text-center whitespace-nowrap">
                                             @if (slot != null)
                                             {
                                                 <button type="submit" form="deleteExamSlot-@slot.Id" onclick="return confirm('Remove this subject from the schedule?')" class="text-red-500 hover:text-red-700 hover:bg-red-50 rounded p-1 transition" title="Remove subject">
@@ -287,7 +287,7 @@
                         </table>
                     </div>
 
-                    <div class="mt-4 flex items-center justify-between gap-3">
+                    <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <p class="text-xs text-gray-500">
                             Pick the batch above (applies to all subjects) and an exam center per subject to schedule it; subjects without a center are left unscheduled. Times default to the schedule's start/end.
                         </p>
@@ -313,7 +313,7 @@
         </div>
 
         <!-- Actions -->
-        <div class="flex items-center gap-4 pt-6 mt-8 border-t border-gray-200">
+        <div class="flex flex-wrap items-center gap-4 pt-6 mt-8 border-t border-gray-200">
             <a asp-controller="PublishResults" asp-action="Preview" asp-area="Exams" asp-route-examScheduleId="@Model?.Id"
                class="px-6 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition shadow-md">
                 <i class="fas fa-cloud-upload-alt mr-1"></i> Publish Results

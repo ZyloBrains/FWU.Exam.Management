@@ -68,7 +68,7 @@
             <input type="hidden" name="sort" value="@currentSort" />
             <input type="hidden" name="sortDir" value="@currentSortDir" />
             <input type="hidden" name="pageSize" value="@pageSize" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-cyan-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-cyan-700 transition-colors">
                     Search
                 </button>
@@ -87,31 +87,31 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="programcode" asp-route-sortDir="@(currentSort == "programcode" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "programcode" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "programcode" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Program Code @(currentSort == "programcode" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="programname" asp-route-sortDir="@(currentSort == "programname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "programname" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "programname" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Program Name @(currentSort == "programname" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="level" asp-route-sortDir="@(currentSort == "level" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "level" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "level" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Level @(currentSort == "level" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="duration" asp-route-sortDir="@(currentSort == "duration" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "duration" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "duration" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Duration @(currentSort == "duration" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="numberofseats" asp-route-sortDir="@(currentSort == "numberofseats" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "numberofseats" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "numberofseats" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Seats @(currentSort == "numberofseats" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="board" asp-route-sortDir="@(currentSort == "board" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "board" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "board" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Board @(currentSort == "board" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-cyan-100 text-cyan-700" : "bg-gray-100 text-gray-600") hover:bg-cyan-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>
@@ -267,24 +267,24 @@
                     }
                 </div>
                 <div class="flex items-center gap-2 pt-4 border-t border-gray-100 mt-2">
-                    <a asp-action="Details" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
+                    <a asp-action="Details" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                         Details
                     </a>
                     @if (HasPerm("programs.edit"))
                     {
-                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             Edit
                         </a>
                     }
                     @if (HasPerm("programs.edit"))
                     {
-                        <a asp-action="Semesters" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-cyan-600 bg-cyan-50 rounded-lg hover:bg-cyan-100">
+                        <a asp-action="Semesters" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-cyan-600 bg-cyan-50 rounded-lg hover:bg-cyan-100">
                             Semesters
                         </a>
                     }
                     @if (HasPerm("programs.delete"))
                     {
-                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Delete
                         </a>
                     }

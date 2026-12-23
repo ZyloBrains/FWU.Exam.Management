@@ -79,8 +79,8 @@
                        placeholder="Search by college name, program name, code..."
                        class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" />
             </div>
-            <div class="flex items-center gap-2">
-                <select name="sort" class="border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white">
+            <div class="flex flex-wrap items-center gap-2">
+                <select name="sort" class="flex-1 min-w-0 sm:flex-none border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white">
                     @foreach (var option in sortOptions)
                     {
                         <option value="@option.Value" selected="@(string.Equals(currentSort, option.Value, StringComparison.OrdinalIgnoreCase))">@option.Label</option>
@@ -92,7 +92,7 @@
                     <i class="fas @(string.Equals(currentSortDir, "asc", StringComparison.OrdinalIgnoreCase) ? "fa-sort-up" : "fa-sort-down")"></i>
                 </button>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 transition-colors">
                     Search
                 </button>
@@ -244,14 +244,14 @@
                         @if (canCreate)
                         {
                             <a asp-action="Create" asp-route-collegeId="@collegeGroup.CollegeId"
-                               class="inline-flex items-center gap-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition shadow-sm"
+                               class="inline-flex items-center gap-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-3 min-h-9 rounded-lg transition shadow-sm"
                                title="Add a program to @collegeGroup.CollegeName">
                                 <i class="fas fa-plus"></i>
                                 <span>Add</span>
                             </a>
                         }
                         <button @@click="expandedCollegeMobile = expandedCollegeMobile === '@collegeIdMobile' ? null : '@collegeIdMobile'"
-                                class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-purple-100 transition"
+                                class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-purple-100 transition"
                                 aria-label="Toggle programs for @collegeGroup.CollegeName">
                             <i class="fas fa-chevron-down text-gray-400 transition-transform text-xs"
                                :class="{ 'rotate-180': expandedCollegeMobile === '@collegeIdMobile' }"></i>

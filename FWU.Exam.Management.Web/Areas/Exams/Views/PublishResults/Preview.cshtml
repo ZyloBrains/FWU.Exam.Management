@@ -8,7 +8,7 @@
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex items-center gap-3">
-        <a asp-controller="ExamSchedules" asp-action="Details" asp-area="Exams" asp-route-id="@ViewBag.ExamScheduleId"
+        <a asp-controller="ExamSchedules" asp-action="Details" asp-area="Exams" asp-route-id="@ViewBag.ExamScheduleId" aria-label="Back"
            class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition">
             <i class="fas fa-arrow-left text-gray-600"></i>
         </a>
@@ -47,9 +47,9 @@
         <form asp-action="LoadPreview" method="post" class="flex flex-wrap items-end gap-4">
             @Html.AntiForgeryToken()
             <input type="hidden" name="examScheduleId" value="@ViewBag.ExamScheduleId" />
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-medium text-gray-600 mb-1">Select College</label>
-                <select name="collegeId" class="w-72 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                <select name="collegeId" class="w-full sm:w-72 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-green-500">
                     <option value="">-- Select College --</option>
                     @foreach (SelectListItem item in (SelectList)ViewBag.Colleges)
                     {
@@ -75,8 +75,8 @@
                 <p class="text-2xl font-bold text-indigo-700">@Model.SubjectsCount</p>
                 <p class="text-xs font-medium text-indigo-600 mt-1">Subjects</p>
             </div>
-            <div class="bg-blue-50 rounded-lg p-4 text-center border border-blue-100">
-                <p class="text-2xl font-bold text-blue-700">@(Model.CollegeName ?? "-")</p>
+            <div class="col-span-2 md:col-span-1 bg-blue-50 rounded-lg p-4 text-center border border-blue-100">
+                <p class="text-base sm:text-2xl font-bold text-blue-700 break-words">@(Model.CollegeName ?? "-")</p>
                 <p class="text-xs font-medium text-blue-600 mt-1">College</p>
             </div>
             <div class="bg-amber-50 rounded-lg p-4 text-center border border-amber-100">
@@ -112,7 +112,7 @@
 
         <!-- Student Results -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-300 overflow-hidden">
-            <div class="p-4 border-b bg-gray-50 flex items-center justify-between">
+            <div class="p-4 border-b bg-gray-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <h2 class="text-base font-semibold text-gray-700">
                     <i class="fas fa-users mr-2 text-green-500"></i>Student Results Preview
                 </h2>
@@ -145,7 +145,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+                <table class="table-stack min-w-full text-sm">
                     <thead>
                         <tr class="bg-gray-100 border-b text-xs">
                             <th class="px-3 py-2 text-left font-semibold text-gray-600">S.N.</th>
@@ -164,15 +164,15 @@
                         {
                             var student = Model.Students[i];
                             <tr class="hover:bg-gray-50">
-                                <td class="px-3 py-2 text-gray-600">@(i + 1)</td>
-                                <td class="px-3 py-2 font-medium text-gray-800">@(student.SymbolNumber ?? "-")</td>
-                                <td class="px-3 py-2 text-gray-700">@(student.RegistrationNumber ?? "-")</td>
-                                <td class="px-3 py-2 font-medium text-gray-800">@(student.StudentName ?? "-")</td>
-                                <td class="px-3 py-2 text-center text-gray-600">@(student.DateOfBirthBs ?? "-")</td>
-                                <td class="px-3 py-2 text-center font-bold @(student.GPA >= 2.0m ? "text-green-700" : "text-red-600")">
+                                <td data-label="S.N." class="px-3 py-2 text-gray-600">@(i + 1)</td>
+                                <td data-label="Symbol No." class="px-3 py-2 font-medium text-gray-800">@(student.SymbolNumber ?? "-")</td>
+                                <td data-label="Reg. No." class="px-3 py-2 text-gray-700">@(student.RegistrationNumber ?? "-")</td>
+                                <td data-label="Student Name" class="px-3 py-2 font-medium text-gray-800">@(student.StudentName ?? "-")</td>
+                                <td data-label="DOB" class="px-3 py-2 text-center text-gray-600">@(student.DateOfBirthBs ?? "-")</td>
+                                <td data-label="GPA" class="px-3 py-2 text-center font-bold @(student.GPA >= 2.0m ? "text-green-700" : "text-red-600")">
                                     @(student.GPA?.ToString("F2") ?? "-")
                                 </td>
-                                <td class="px-3 py-2 text-center">
+                                <td data-label="Result" class="px-3 py-2 text-center">
                                     @if (student.Result == "Pass")
                                     {
                                         <span class="px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-700 rounded-full">
@@ -186,7 +186,7 @@
                                         </span>
                                     }
                                 </td>
-                                <td class="px-3 py-2 text-center text-xs">
+                                <td data-label="Published" class="px-3 py-2 text-center text-xs">
                                     @if (student.IsPublished)
                                     {
                                         <span class="px-2 py-0.5 font-semibold bg-sky-100 text-sky-700 rounded-full">Yes</span>
@@ -196,17 +196,20 @@
                                         <span class="text-gray-400">No</span>
                                     }
                                 </td>
-                                <td class="px-3 py-2 text-center">
-                                    <a asp-action="Marksheets" asp-route-examScheduleId="@ViewBag.ExamScheduleId" asp-route-collegeId="@Model.CollegeId"
-                                       asp-route-examRegistrationId="@student.ExamRegistrationId" target="_blank" rel="noopener"
-                                       class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-md hover:bg-indigo-100 border border-indigo-200/50">
-                                        <i class="fas fa-file-alt text-[10px]"></i> View
-                                    </a>
-                                    @if (student.GradesDifferingFromCalculation > 0)
-                                    {
-                                        <i class="fas fa-exclamation-triangle text-amber-500 ml-1"
-                                           title="@student.GradesDifferingFromCalculation stored grade(s) differ from the grade publishing calculates from the marks."></i>
-                                    }
+                                <td data-label="Marksheet" class="px-3 py-2 text-center">
+                                    <div class="inline-flex items-center">
+                                        <a asp-action="Marksheets" asp-route-examScheduleId="@ViewBag.ExamScheduleId" asp-route-collegeId="@Model.CollegeId"
+                                           asp-route-examRegistrationId="@student.ExamRegistrationId" target="_blank" rel="noopener"
+                                           class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-md hover:bg-indigo-100 border border-indigo-200/50">
+                                            <i class="fas fa-file-alt text-[10px]"></i> View
+                                        </a>
+                                        @if (student.GradesDifferingFromCalculation > 0)
+                                        {
+                                            <i class="fas fa-exclamation-triangle text-amber-500 ml-1" role="img"
+                                               aria-label="@student.GradesDifferingFromCalculation stored grade(s) differ from the grade publishing calculates from the marks."
+                                               title="@student.GradesDifferingFromCalculation stored grade(s) differ from the grade publishing calculates from the marks."></i>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }

@@ -6,7 +6,7 @@
 }
 
 <div class="space-y-6">
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-8 text-center">
         @if (User.Identity?.IsAuthenticated ?? false)
         {
             <div class="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-5">
@@ -14,7 +14,7 @@
             </div>
             <h1 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">@ViewData["Title"]</h1>
             <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@loginUrl" method="post">
-                <button type="submit" class="px-6 py-3 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
+                <button type="submit" class="w-full sm:w-auto px-6 py-3 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
                     <i class="fas fa-sign-out-alt mr-1"></i> Click here to Logout
                 </button>
             </form>

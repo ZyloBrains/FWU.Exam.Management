@@ -68,7 +68,7 @@
             <input type="hidden" name="sort" value="@currentSort" />
             <input type="hidden" name="sortDir" value="@currentSortDir" />
             <input type="hidden" name="pageSize" value="@pageSize" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-purple-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-purple-700 transition-colors">
                     Search
                 </button>
@@ -87,19 +87,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="boardname" asp-route-sortDir="@(currentSort == "boardname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "boardname" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+               class="px-3 py-2 rounded-full @(currentSort == "boardname" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Board Name @(currentSort == "boardname" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="countryname" asp-route-sortDir="@(currentSort == "countryname" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "countryname" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+               class="px-3 py-2 rounded-full @(currentSort == "countryname" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Country @(currentSort == "countryname" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="remarks" asp-route-sortDir="@(currentSort == "remarks" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "remarks" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+               class="px-3 py-2 rounded-full @(currentSort == "remarks" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Remarks @(currentSort == "remarks" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+               class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Status @(currentSort == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>
@@ -206,13 +206,13 @@
                 <div class="flex items-center gap-2 pt-4 border-t border-gray-100 mt-2">
                     @if (HasPerm("boards.edit"))
                     {
-                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             Edit
                         </a>
                     }
                     @if (HasPerm("boards.delete"))
                     {
-                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Delete
                         </a>
                     }

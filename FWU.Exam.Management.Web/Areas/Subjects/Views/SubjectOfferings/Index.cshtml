@@ -27,7 +27,7 @@
             </div>
         </div>
         <div class="flex items-center gap-3">
-            <div class="relative">
+            <div class="sm:relative">
                 <button x-on:click="openExport = !openExport"
                         class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
                     <i class="fas fa-download text-xs"></i> Export
@@ -35,7 +35,7 @@
                 <div x-show="openExport"
                      x-on:click.away="openExport = false"
                      x-transition
-                     class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-10">
+                     class="absolute left-4 right-4 sm:left-auto sm:right-0 mt-2 sm:w-48 bg-white rounded-md shadow-lg border border-gray-200 z-10">
                     <a asp-action="ExportToCsv" asp-area="Subjects"
                        asp-route-curriculumVersionId="@(ViewBag.CurrentCurriculumVersionId as int?)"
                        asp-route-programId="@(ViewBag.CurrentProgramId as int?)"

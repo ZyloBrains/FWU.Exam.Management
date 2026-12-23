@@ -1,6 +1,6 @@
 @model ExportDropdownModel
 
-<div class="relative" x-data="{ openExport: false }">
+<div class="sm:relative" x-data="{ openExport: false }">
     <button x-on:click="openExport = !openExport"
             class="inline-flex items-center gap-2 px-4 py-2.5 @Model.ButtonClass text-white text-xs sm:text-sm font-medium rounded-lg transition-colors shadow-sm">
         <i class="fas fa-download text-xs"></i> Export
@@ -8,7 +8,7 @@
     <div x-show="openExport"
          x-on:click.away="openExport = false"
          x-transition
-         class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-10">
+         class="absolute left-4 right-4 sm:left-auto sm:right-0 mt-2 sm:w-48 bg-white rounded-md shadow-lg border border-gray-200 z-10">
         @if (Model.JavascriptCallbacks != null && Model.JavascriptCallbacks.TryGetValue("csv", out var csvJs))
         {
             <a href="javascript:void(0)" onclick="@csvJs" class="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100">

@@ -32,7 +32,7 @@
                         <span asp-validation-for="Name" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         <div>
                             <label asp-for="OfficeCode" class="text-xs sm:text-sm font-medium text-gray-700"></label>
                             <input asp-for="OfficeCode" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter office code" />
@@ -51,7 +51,7 @@
                     </div>
 
                     <!-- Address & Email side by side -->
-                    <div class="grid grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
                             <label asp-for="Address" class="text-xs sm:text-sm font-medium text-gray-700"></label>
                             <input asp-for="Address" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter address" />
@@ -81,9 +81,9 @@
                 <div class="space-y-4">
                     <div>
                         <label class="text-xs sm:text-sm font-medium text-gray-700">Admin Password</label>
-                        <div class="flex gap-2">
+                        <div class="flex flex-col sm:flex-row gap-2">
                             <input type="text" name="adminPassword" id="adminPassword"
-                                   class="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono"
+                                   class="flex-1 min-w-0 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono"
                                    placeholder="Leave empty to auto-generate" />
                             <button type="button" onclick="generatePassword()"
                                     class="px-4 py-2 bg-gray-100 text-gray-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-200 transition border border-gray-300">

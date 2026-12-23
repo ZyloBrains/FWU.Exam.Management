@@ -48,7 +48,7 @@
                 <input id="searchBox" type="search" placeholder="Search by card number, schedule, registration no, student name..."
                        class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 *:flex-1 sm:*:flex-none *:justify-center">
                 <button type="button" x-on:click="showFilters = !showFilters"
                         :class="showFilters ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-white text-gray-700 border-gray-200'"
                         class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border rounded-lg hover:bg-gray-50 transition-colors">
@@ -432,13 +432,13 @@
                             <div class="text-gray-800">${esc(generatedDate)}</div>
                         </div>
                         <div class="flex items-center gap-2 pt-3 mt-2 border-t border-gray-100">
-                            <a href="${base}/Exams/AdmitCards/Details/${item.id}" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
+                            <a href="${base}/Exams/AdmitCards/Details/${item.id}" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 <i class="fas fa-eye mr-1"></i> Details
                             </a>
-                            ${canDownload ? `<a href="${base}/Exams/AdmitCards/Download/${item.id}" class="flex-1 text-center py-2 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
+                            ${canDownload ? `<a href="${base}/Exams/AdmitCards/Download/${item.id}" class="flex-1 text-center py-2.5 text-sm font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
                                 <i class="fas fa-download mr-1"></i> Download
                             </a>` : ''}
-                            ${canDelete ? `<a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('${item.id}')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                            ${canDelete ? `<a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('${item.id}')" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                                 <i class="fas fa-trash mr-1"></i> Delete
                             </a>` : ''}
                         </div>

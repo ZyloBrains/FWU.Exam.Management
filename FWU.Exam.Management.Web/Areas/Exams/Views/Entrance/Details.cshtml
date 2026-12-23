@@ -9,7 +9,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-            <a asp-action="AdminList" class="p-2 text-gray-500 hover:bg-gray-100 rounded-lg">
+            <a asp-action="AdminList" aria-label="Back to applications" class="p-2 text-gray-500 hover:bg-gray-100 rounded-lg">
                 <i class="fas fa-arrow-left"></i>
             </a>
             <div>
@@ -383,7 +383,7 @@
                     <form asp-action="Reject" method="post" class="inline" onsubmit="return confirm('Reject this application?');">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <input type="text" name="remarks" placeholder="Rejection reason..." class="px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-400" required />
                             <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm">
                                 <i class="fas fa-times text-xs"></i> Reject

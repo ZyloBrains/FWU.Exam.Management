@@ -5,7 +5,7 @@
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
-<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-8">
     <div class="flex items-center gap-3 mb-6">
         <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
             <i class="fas fa-mobile-alt text-blue-600 text-sm"></i>
@@ -44,7 +44,7 @@
                         <span asp-validation-for="Input.Code" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
                     <div asp-validation-summary="ModelOnly" class="text-sm text-red-600 bg-red-50 rounded-lg p-3"></div>
-                    <button type="submit" class="px-6 py-3 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
+                    <button type="submit" class="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
                         <i class="fas fa-check mr-1"></i> Verify
                     </button>
                 </form>
