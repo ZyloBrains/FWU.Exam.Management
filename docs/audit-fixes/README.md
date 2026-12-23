@@ -31,6 +31,7 @@ Item ids are the audit's: C for critical, H for high. Three documents are not au
 | 21 | H7 | [SMS and email can only be sent to the GumpNow gateway](H7-messaging-gateway.md) |
 | 22 | H6 | [Credentials no longer reach the audit log](H6-audit-log-secrets.md) |
 | 23 | H3 | [Sessions end or refresh when an account changes](H3-session-revocation.md) |
+| 24 | H10 | [New rows cannot repeat a key that should be unique; the old ones are reported, not touched](H10-stop-new-duplicates.md) |
 | 25 | C2 follow-up | [Registration numbers are unique across the system and never reach someone else's account](C2-registration-number-binding.md) |
 
 The commits are in the order the work was done, which is why C7 comes before C5. The main part of H15 (the voucher lookup now filters in SQL) is in the C6 commit. Commit 24 is the index and the remaining-work list. Commit 25 closes a route left open by C2: a registration number posted by hand or imported could bind another student's account. It also makes registration numbers unique across the whole system.

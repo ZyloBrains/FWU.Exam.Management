@@ -10,7 +10,8 @@ public interface IExamSubjectResultService
     Task<(List<ExamSubjectResult> Items, int TotalCount)> GetExamSubjectResultsAsync(int page, int pageSize, string? search, string sort, string sortDir, int? examScheduleId = null, int? examRegistrationId = null);
     Task<List<ExamSubjectResult>> GetFilteredItemsAsync(string? search, int? examScheduleId = null);
     Task<ExamSubjectResult?> GetExamSubjectResultByIdAsync(int id);
-    Task CreateExamSubjectResultAsync(ExamSubjectResult examSubjectResult);
+    /// <summary>Creates the result row, or says why not: the form already has an active row for that subject.</summary>
+    Task<(bool Success, string? Error)> CreateExamSubjectResultAsync(ExamSubjectResult examSubjectResult);
     Task UpdateExamSubjectResultAsync(ExamSubjectResult examSubjectResult);
     Task DeleteExamSubjectResultAsync(int id);
     Task<bool> ExamSubjectResultExistsAsync(int id);

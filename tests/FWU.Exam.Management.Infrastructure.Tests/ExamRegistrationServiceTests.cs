@@ -188,6 +188,46 @@ public class ExamRegistrationServiceTests
     }
 
     [Fact]
+    public async Task GetStudentExamFormsAsync_CountsPaidFormsAndAdmitCards_InScopeOnly()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), ctx =>
+        {
+            SeedForms(ctx);
+
+            // Student 3's payment was started but never confirmed, so it does not count.
+            ctx.StudentRegistrations.Add(TestData.StudentRegistration(3, "stu3@test.com"));
+            ctx.ApplicationVouchers.Add(TestData.Voucher(3, 3, 21));
+            ctx.ExamRegistrations.Add(TestData.ExamRegistration(5, 21, 3));
+            ctx.PaymentRequestLogs.Add(new PaymentRequestLog
+            {
+                TenantId = TestData.TenantId,
+                PaymentRequestLogStatus = 3,
+                InvoiceNumber = "INV-3",
+                ForwardedTimestamp = DateTime.UtcNow,
+                FullName = "Test Student",
+                Amount = 1000,
+                FullRequestContent = "{}",
+                PaymentTypeId = 1,
+                StudentRegistrationId = 3,
+                ExamScheduleId = 21
+            });
+
+            // One live card and one withdrawn card in the college, one in another college.
+            ctx.AdmitCards.AddRange(
+                new AdmitCard { TenantId = TestData.TenantId, ExamRegistrationId = 3, ExamScheduleId = 21, AdmitCardNumber = "AC-3", GeneratedDate = DateTime.UtcNow, IsActive = true },
+                new AdmitCard { TenantId = TestData.TenantId, ExamRegistrationId = 1, ExamScheduleId = 21, AdmitCardNumber = "AC-1", GeneratedDate = DateTime.UtcNow, IsActive = false },
+                new AdmitCard { TenantId = TestData.TenantId, ExamRegistrationId = 2, ExamScheduleId = 21, AdmitCardNumber = "AC-2", GeneratedDate = DateTime.UtcNow, IsActive = true });
+        });
+
+        var result = await CreateService(db).GetStudentExamFormsAsync(null, null, null, null, 1, 50);
+
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(2, result.PaymentConfirmedCount);
+        Assert.Equal(1, result.AdmitCardGeneratedCount);
+        Assert.Equal(2, result.PendingAdmitCardCount);
+    }
+
+    [Fact]
     public async Task GetExamRegistrationsAsync_CollegeAdmin_ReturnsOnlyOwnCollege_AndMatchesDashboardMetric()
     {
         using var db = new TestDb(TestTenantContext.Standard(TestData.TenantId), SeedForms);

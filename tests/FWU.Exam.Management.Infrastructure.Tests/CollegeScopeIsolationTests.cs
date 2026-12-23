@@ -286,8 +286,8 @@ public class CollegeScopeIsolationTests
             ProgramsId = TestData.ProgramId, IsActive = true, Status = RegistrationStatus.AdminVerified, Sgpa = "4.00"
         };
 
-        Assert.False(await service.CreateExamRegistrationAsync(foreign, canSetStatus: false));
-        Assert.True(await service.CreateExamRegistrationAsync(own, canSetStatus: false));
+        Assert.False((await service.CreateExamRegistrationAsync(foreign, canSetStatus: false)).Success);
+        Assert.True((await service.CreateExamRegistrationAsync(own, canSetStatus: false)).Success);
 
         db.Context.ChangeTracker.Clear();
         var created = await db.Context.ExamRegistrations.SingleAsync(r => r.Id == own.Id);

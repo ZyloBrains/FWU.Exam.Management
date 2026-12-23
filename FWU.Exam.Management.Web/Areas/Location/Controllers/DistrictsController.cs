@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Web.Helpers;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -14,6 +15,7 @@ namespace FWU.Exam.Management.Web.Areas.Location.Controllers;
 
 [Area("Location")]
 [RequirePermission("districts.view")]
+[MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class DistrictsController(IDistrictService districtService) : Controller
 {
 

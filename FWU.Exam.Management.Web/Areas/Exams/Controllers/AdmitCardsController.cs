@@ -20,6 +20,7 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 
 [Area("Exams")]
 [RequirePermission("admitcards.view")]
+[MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class AdmitCardsController(
     IAdmitCardService admitCardService,
     AppDbContext context,

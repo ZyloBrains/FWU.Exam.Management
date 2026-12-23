@@ -261,6 +261,7 @@ public static class AppMenu
             [
                 M("Subject Triplicate", "fa-file-invoice", ["reports.subjecttriplicate"], R("Reports", "Reports", "SubjectTriplicate"), ["subject triplicate"]),
                 M("Attendance Sheet", "fa-clipboard-check", ["reports.attendanceheet"], R("Reports", "Reports", "AttendanceSheet"), ["attendance", "sheet"]),
+                M("Duplicate Records", "fa-clone", ["reports.duplicates"], R("Reports", "Reports", "Duplicates"), ["duplicate", "duplicates", "twice"]),
             ],
             Landing: R("Reports", "Reports", "Index"),
             SectionActiveOns: [R("Reports", "Reports", null)]),

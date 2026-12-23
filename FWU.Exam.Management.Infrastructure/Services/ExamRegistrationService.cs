@@ -76,10 +76,18 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
     private Task<bool> IsCollegeInScopeAsync(int collegeId) =>
         context.Colleges.AsNoTracking().ApplyScope(userContext).AnyAsync(c => c.Id == collegeId);
 
-    public async Task<bool> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
+    public const string DuplicateFormMessage = "This student already has an active exam form for this exam schedule.";
+
+    public async Task<(bool Success, string? Error)> CreateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
         if (!await IsCollegeInScopeAsync(examRegistration.CollegeId))
-            return false;
+            return (false, "You can only create registrations for a college you manage.");
+
+        // One active form per student and exam (H10). The unique index behind it covers
+        // rows added after its release; this check gives the same answer for all of them.
+        if (examRegistration.StudentRegistrationId.HasValue
+            && await ActiveFormExistsAsync(examRegistration.StudentRegistrationId.Value, examRegistration.ExamScheduleId))
+            return (false, DuplicateFormMessage);
 
         // Only the exam office picks a status or SGPA. Everyone else starts a registration
         // as Pending and moves it through Verify / Approve.
@@ -94,9 +102,24 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         }
 
         context.ExamRegistrations.Add(examRegistration);
-        await context.SaveChangesAsync();
-        return true;
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            context.Entry(examRegistration).State = EntityState.Detached;
+            return (false, DuplicateFormMessage);
+        }
+        return (true, null);
     }
+
+    private Task<bool> ActiveFormExistsAsync(int studentRegistrationId, int examScheduleId) =>
+        context.ExamRegistrations
+            .IgnoreQueryFilters()
+            .AnyAsync(er => er.IsActive
+                         && er.StudentRegistrationId == studentRegistrationId
+                         && er.ExamScheduleId == examScheduleId);
 
     public async Task<bool> UpdateExamRegistrationAsync(ExamRegistration examRegistration, bool canSetStatus)
     {
@@ -1240,57 +1263,16 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
 
     private async Task<(int PaymentConfirmedCount, int AdmitCardGeneratedCount)> ComputeStatsAsync(IQueryable<ExamRegistration> scopedQuery)
     {
-        var all = await scopedQuery
-            .Select(er => new { er.Id, er.ApplicationVoucherId, er.ExamScheduleId })
-            .ToListAsync();
+        // Counted in SQL Server: the forms in scope can run to tens of thousands.
+        var paymentConfirmedCount = await scopedQuery.CountAsync(er =>
+            context.ApplicationVouchers!.Any(v => v.Id == er.ApplicationVoucherId
+                && v.StudentRegistrationId != null
+                && context.PaymentRequestLogs!.Any(prl => prl.ExamScheduleId == er.ExamScheduleId
+                    && prl.StudentRegistrationId == v.StudentRegistrationId
+                    && prl.PaymentRequestLogStatus == 1)));
 
-        var allIds = all.Select(x => x.Id).ToList();
-        var scheduleIds = all.Select(x => x.ExamScheduleId).Distinct().ToList();
-
-        var voucherIds = all.Where(x => x.ApplicationVoucherId.HasValue).Select(x => x.ApplicationVoucherId!.Value).Distinct().ToList();
-        var vouchers = voucherIds.Count > 0
-            ? await context.ApplicationVouchers!
-                .AsNoTracking()
-                .Where(v => voucherIds.Contains(v.Id))
-                .Select(v => new { v.Id, v.StudentRegistrationId })
-                .ToListAsync()
-            : [];
-
-        var erIdToSrId = vouchers
-            .Where(v => v.StudentRegistrationId.HasValue)
-            .ToDictionary(v => v.Id, v => v.StudentRegistrationId!.Value);
-
-        var srIds = erIdToSrId.Values.Distinct().ToList();
-
-        var confirmedPairs = new HashSet<(int ExamScheduleId, int StudentRegistrationId)>();
-        if (scheduleIds.Count > 0 && srIds.Count > 0)
-        {
-            var logs = await context.PaymentRequestLogs!
-                .AsNoTracking()
-                .Where(prl => scheduleIds.Contains(prl.ExamScheduleId)
-                           && prl.StudentRegistrationId != null
-                           && srIds.Contains(prl.StudentRegistrationId.Value)
-                           && prl.PaymentRequestLogStatus == 1)
-                .Select(prl => new { prl.ExamScheduleId, prl.StudentRegistrationId })
-                .ToListAsync();
-
-            foreach (var log in logs)
-                confirmedPairs.Add((log.ExamScheduleId, log.StudentRegistrationId!.Value));
-        }
-
-        var paymentConfirmedCount = all.Count(x =>
-            x.ApplicationVoucherId.HasValue
-            && erIdToSrId.TryGetValue(x.ApplicationVoucherId.Value, out var srId)
-            && confirmedPairs.Contains((x.ExamScheduleId, srId)));
-
-        var admitCardGeneratedCount = allIds.Count > 0
-            ? await context.AdmitCards!
-                .AsNoTracking()
-                .Where(ac => ac.IsActive && allIds.Contains(ac.ExamRegistrationId))
-                .Select(ac => ac.ExamRegistrationId)
-                .Distinct()
-                .CountAsync()
-            : 0;
+        var admitCardGeneratedCount = await scopedQuery.CountAsync(er =>
+            context.AdmitCards!.Any(ac => ac.IsActive && ac.ExamRegistrationId == er.Id));
 
         return (paymentConfirmedCount, admitCardGeneratedCount);
     }

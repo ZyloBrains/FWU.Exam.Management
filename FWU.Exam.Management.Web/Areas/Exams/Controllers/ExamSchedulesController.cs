@@ -22,6 +22,7 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 
 [Area("Exams")]
 [RequirePermission("examschedules.view")]
+[MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class ExamSchedulesController(
     IExamScheduleService examScheduleService,
     IAuditLogWriter auditLogWriter) : Controller

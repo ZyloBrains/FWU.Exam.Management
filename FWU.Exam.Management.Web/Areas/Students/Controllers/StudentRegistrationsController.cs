@@ -24,6 +24,7 @@ namespace FWU.Exam.Management.Web.Areas.Students.Controllers;
 [Area("Students")]
 [Authorize(Roles = Role.BackOfficeRoles)]
 [RequirePermission("students.view")]
+[MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class StudentRegistrationsController(IStudentRegistrationService studentRegistrationService, UserManager<AppUser> userManager, AppDbContext context, IFileUploadHelper fileUploadHelper, IUserContext userContext, ITenantContext tenantContext) : Controller
 {
     /// <summary>

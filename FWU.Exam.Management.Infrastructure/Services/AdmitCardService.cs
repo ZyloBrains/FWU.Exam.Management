@@ -11,6 +11,9 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 
 public class AdmitCardService(AppDbContext context, IUserContext userContext) : IAdmitCardService
 {
+    // How many ids one lookup query sends to SQL Server.
+    private const int LookupBatchSize = 1000;
+
     private readonly Dictionary<int, string?> _tenantSignatureCache = [];
 
     private async Task<string?> GetTenantControllerSignatureAsync(int tenantId)
@@ -80,7 +83,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
     {
         var admitCard = await LoadAdmitCardAsync(id);
         if (admitCard == null || !IsInScope(admitCard)) return null;
-        await EnrichAdmitCardAsync(admitCard);
+        await EnrichAdmitCardsAsync([admitCard]);
         return admitCard;
     }
 
@@ -94,7 +97,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
                       || admitCard.StudentRegistrationId == studentRegistrationId;
         if (!isOwner) return null;
 
-        await EnrichAdmitCardAsync(admitCard);
+        await EnrichAdmitCardsAsync([admitCard]);
         return admitCard;
     }
 
@@ -125,56 +128,84 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             .ToListAsync();
     }
 
-    private async Task<List<Subject>> LoadRegisteredSubjectsAsync(AdmitCard admitCard)
+    private async Task<ILookup<int, Subject>> LoadRegisteredSubjectsAsync(IEnumerable<AdmitCard> admitCards)
     {
-        var results = await context.ExamSubjectResults
-            .AsNoTracking()
-            .Include(r => r.SubjectOffering)
-                .ThenInclude(so => so!.SubjectCatalog)
-            .Where(r => r.ExamRegistrationId == admitCard.ExamRegistrationId && r.IsActive)
-            .OrderBy(r => r.SubjectOffering!.DisplayOrder)
-            .ThenBy(r => r.Id)
-            .ToListAsync();
+        var results = new List<ExamSubjectResult>();
+        foreach (var ids in admitCards.Select(ac => ac.ExamRegistrationId).Distinct().Chunk(LookupBatchSize))
+        {
+            results.AddRange(await context.ExamSubjectResults
+                .AsNoTracking()
+                .Include(r => r.SubjectOffering)
+                    .ThenInclude(so => so!.SubjectCatalog)
+                .Where(r => ids.Contains(r.ExamRegistrationId) && r.IsActive)
+                .OrderBy(r => r.SubjectOffering!.DisplayOrder)
+                .ThenBy(r => r.Id)
+                .ToListAsync());
+        }
 
+        // A lookup keeps the order of the rows within each form.
         return results
             .Where(r => r.SubjectOffering?.SubjectCatalog != null)
-            .Select(r => new Subject
+            .ToLookup(r => r.ExamRegistrationId, r => new Subject
             {
                 Code = r.SubjectOffering!.SubjectCatalog!.SubjectCode,
                 Name = r.SubjectOffering.SubjectCatalog.SubjectName,
                 Theory = r.IsTheoryRegistered ?? r.SubjectOffering.HasTheory,
                 Practical = r.IsPracticalRegistered ?? r.SubjectOffering.HasPractical,
                 Remarks = null
-            })
-            .ToList();
+            });
     }
 
-    private async Task<List<Subject>> LoadCurriculumSubjectsAsync(AdmitCard admitCard)
+    private async Task<List<SubjectOffering>> LoadCurriculumOfferingsAsync(int programId, int semesterId)
     {
-        var schedule = admitCard.ExamSchedule;
-        var semesterId = schedule?.SemesterInstance?.SemesterId ?? 0;
-        if (schedule == null || semesterId == 0) return [];
-
-        var subjectOfferings = await context.SubjectOfferings
+        return await context.SubjectOfferings
             .AsNoTracking()
             .Include(so => so.SubjectCatalog)
-            .Where(so => so.ProgramId == schedule.ProgramId
+            .Where(so => so.ProgramId == programId
                       && so.SemesterId == semesterId)
             .OrderBy(so => so.DisplayOrder)
             .ToListAsync();
-
-        return subjectOfferings
-            .Where(so => so.SubjectCatalog != null)
-            .Select(so => new Subject
-            {
-                Code = so.SubjectCatalog!.SubjectCode,
-                Name = so.SubjectCatalog.SubjectName,
-                Theory = so.HasTheory,
-                Practical = so.HasPractical,
-                Remarks = null
-            })
-            .ToList();
     }
+
+    /// <summary>
+    /// The photo and signature of each student account, by registration number. Students
+    /// have UserName = RegistrationNumber; legacy rows stored the registration number in
+    /// the Email column instead, so that is tried for the numbers no user name matches.
+    /// </summary>
+    private async Task<Dictionary<string, StudentImages>> LoadStudentImagesAsync(IEnumerable<string?> registrationNumbers)
+    {
+        var images = new Dictionary<string, StudentImages>(StringComparer.OrdinalIgnoreCase);
+        var numbers = registrationNumbers
+            .Where(number => !string.IsNullOrEmpty(number))
+            .Select(number => number!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var batch in numbers.Chunk(LookupBatchSize))
+        {
+            var userNames = batch.Select(number => number.ToUpperInvariant()).ToArray();
+            var byUserName = await context.Users
+                .Where(u => u.NormalizedUserName != null && userNames.Contains(u.NormalizedUserName))
+                .Select(u => new { Key = u.NormalizedUserName!, u.ProfilePath, u.SignaturePath })
+                .ToListAsync();
+            foreach (var user in byUserName)
+                images.TryAdd(user.Key, new StudentImages(user.ProfilePath, user.SignaturePath));
+
+            var unmatched = batch.Where(number => !images.ContainsKey(number)).ToArray();
+            if (unmatched.Length == 0) continue;
+
+            var byEmail = await context.Users
+                .Where(u => u.Email != null && unmatched.Contains(u.Email))
+                .Select(u => new { Key = u.Email!, u.ProfilePath, u.SignaturePath })
+                .ToListAsync();
+            foreach (var user in byEmail)
+                images.TryAdd(user.Key, new StudentImages(user.ProfilePath, user.SignaturePath));
+        }
+
+        return images;
+    }
+
+    private sealed record StudentImages(string? PhotoPath, string? SignaturePath);
 
     public async Task<List<AdmitCard>> GetAdmitCardsForPrintAsync(int? examScheduleId = null, string? search = null)
     {
@@ -215,8 +246,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             .ThenBy(ac => ac.AdmitCardNumber)
             .ToListAsync();
 
-        foreach (var admitCard in admitCards)
-            await EnrichAdmitCardAsync(admitCard);
+        await EnrichAdmitCardsAsync(admitCards);
 
         return admitCards;
     }
@@ -260,40 +290,76 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
         return false;
     }
 
-    private async Task EnrichAdmitCardAsync(AdmitCard admitCard)
+    /// <summary>
+    /// Fills in what a printed card shows but the row does not store. Everything is loaded
+    /// for all the cards together, so the number of queries does not grow with each card.
+    /// </summary>
+    private async Task EnrichAdmitCardsAsync(IReadOnlyCollection<AdmitCard> admitCards)
     {
-        if (admitCard.ExamSchedule != null)
+        if (admitCards.Count == 0) return;
+
+        var registeredSubjects = await LoadRegisteredSubjectsAsync(admitCards.Where(ac => ac.ExamSchedule != null));
+        var studentImages = await LoadStudentImagesAsync(admitCards
+            .Where(ac => string.IsNullOrEmpty(ac.PhotoPath) || string.IsNullOrEmpty(ac.SignaturePath))
+            .Select(ac => StudentOf(ac)?.RegistrationNumber));
+        var curriculum = new Dictionary<(int ProgramId, int SemesterId), List<SubjectOffering>>();
+
+        foreach (var admitCard in admitCards)
         {
-            admitCard.Subjects = await LoadRegisteredSubjectsAsync(admitCard);
+            if (admitCard.ExamSchedule != null)
+            {
+                admitCard.Subjects = registeredSubjects[admitCard.ExamRegistrationId].ToList();
 
-            if (admitCard.Subjects.Count == 0)
-                admitCard.Subjects = await LoadCurriculumSubjectsAsync(admitCard);
+                if (admitCard.Subjects.Count == 0)
+                    admitCard.Subjects = await GetCurriculumSubjectsAsync(admitCard.ExamSchedule, curriculum);
+            }
+
+            await FillCardAsync(admitCard, studentImages);
         }
+    }
 
-        var sr = admitCard.StudentRegistration
-            ?? admitCard.ExamRegistration?.ApplicationVoucher?.StudentRegistration;
+    private async Task<List<Subject>> GetCurriculumSubjectsAsync(ExamSchedule schedule,
+        Dictionary<(int ProgramId, int SemesterId), List<SubjectOffering>> curriculum)
+    {
+        var semesterId = schedule.SemesterInstance?.SemesterId ?? 0;
+        if (semesterId == 0) return [];
 
+        var key = (schedule.ProgramId, semesterId);
+        if (!curriculum.TryGetValue(key, out var offerings))
+            curriculum[key] = offerings = await LoadCurriculumOfferingsAsync(schedule.ProgramId, semesterId);
+
+        return offerings
+            .Where(so => so.SubjectCatalog != null)
+            .Select(so => new Subject
+            {
+                Code = so.SubjectCatalog!.SubjectCode,
+                Name = so.SubjectCatalog.SubjectName,
+                Theory = so.HasTheory,
+                Practical = so.HasPractical,
+                Remarks = null
+            })
+            .ToList();
+    }
+
+    private static Domain.Entities.Students.StudentRegistration? StudentOf(AdmitCard admitCard) =>
+        admitCard.StudentRegistration
+        ?? admitCard.ExamRegistration?.ApplicationVoucher?.StudentRegistration;
+
+    private async Task FillCardAsync(AdmitCard admitCard, Dictionary<string, StudentImages> studentImages)
+    {
+        var sr = StudentOf(admitCard);
         if (sr != null)
         {
             admitCard.StudentRegistrationId ??= sr.Id;
             admitCard.StudentRegistration ??= sr;
             admitCard.RegistrationNumber ??= sr.RegistrationNumber;
 
-            if (string.IsNullOrEmpty(admitCard.PhotoPath) || string.IsNullOrEmpty(admitCard.SignaturePath))
+            if ((string.IsNullOrEmpty(admitCard.PhotoPath) || string.IsNullOrEmpty(admitCard.SignaturePath))
+                && !string.IsNullOrEmpty(sr.RegistrationNumber)
+                && studentImages.TryGetValue(sr.RegistrationNumber, out var images))
             {
-                if (!string.IsNullOrEmpty(sr.RegistrationNumber))
-                {
-                    // Students have UserName = RegistrationNumber; legacy rows stored the
-                    // registration number in the Email column instead.
-                    var appUser = await context.Users.FirstOrDefaultAsync(u =>
-                        u.NormalizedUserName == sr.RegistrationNumber.ToUpperInvariant()
-                        || (u.Email != null && u.Email == sr.RegistrationNumber));
-                    if (appUser != null)
-                    {
-                        admitCard.PhotoPath ??= appUser.ProfilePath;
-                        admitCard.SignaturePath ??= appUser.SignaturePath;
-                    }
-                }
+                admitCard.PhotoPath ??= images.PhotoPath;
+                admitCard.SignaturePath ??= images.SignaturePath;
             }
         }
 
@@ -325,10 +391,36 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             admitCard.ControllerSignaturePath = tenantSignature;
     }
 
+    public const string DuplicateCardMessage = "An active admit card already exists for this exam form.";
+
     public async Task CreateAdmitCardAsync(AdmitCard admitCard)
     {
+        // One active admit card per exam form (H10), the rule the unique index applies to
+        // rows added after its release.
+        if (admitCard.IsActive && await ActiveCardExistsAsync(admitCard.ExamRegistrationId))
+            throw new InvalidOperationException(DuplicateCardMessage);
+
         context.AdmitCards.Add(admitCard);
-        await context.SaveChangesAsync();
+        await SaveNewCardsAsync([admitCard]);
+    }
+
+    private Task<bool> ActiveCardExistsAsync(int examRegistrationId) =>
+        context.AdmitCards
+            .IgnoreQueryFilters()
+            .AnyAsync(ac => ac.IsActive && ac.ExamRegistrationId == examRegistrationId);
+
+    private async Task SaveNewCardsAsync(IReadOnlyCollection<AdmitCard> admitCards)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            foreach (var card in admitCards)
+                context.Entry(card).State = EntityState.Detached;
+            throw new InvalidOperationException(DuplicateCardMessage, ex);
+        }
     }
 
     public async Task UpdateAdmitCardAsync(AdmitCard admitCard)
@@ -380,6 +472,9 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
                 "Please assign symbol numbers first via Exam Center Distribution.");
         }
 
+        if (await ActiveCardExistsAsync(registration.Id))
+            throw new InvalidOperationException(DuplicateCardMessage);
+
         var studentUser = await ResolveStudentUserAsync(registration);
         var controllerSignaturePath = await GetTenantControllerSignatureAsync(registration.TenantId);
 
@@ -414,7 +509,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
         };
 
         context.AdmitCards.Add(admitCard);
-        await context.SaveChangesAsync();
+        await SaveNewCardsAsync([admitCard]);
         return admitCard;
     }
 
@@ -453,6 +548,12 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             : [];
         var srLookup = studentRegistrations.ToDictionary(sr => sr.Id);
 
+        var studentImages = await LoadStudentImagesAsync(registrations
+            .Where(r => !existingRegistrationIds.Contains(r.Id)
+                     && r.ApplicationVoucherId.HasValue
+                     && erIdToSrId.ContainsKey(r.ApplicationVoucherId.Value))
+            .Select(r => srLookup.GetValueOrDefault(erIdToSrId[r.ApplicationVoucherId!.Value])?.RegistrationNumber));
+
         var admitCards = new List<AdmitCard>();
         foreach (var registration in registrations)
         {
@@ -473,14 +574,11 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
                 resolvedSrId = srId;
                 resolvedStudentRegNumber = sr.RegistrationNumber;
 
-                if (!string.IsNullOrEmpty(sr.RegistrationNumber))
+                if (!string.IsNullOrEmpty(sr.RegistrationNumber)
+                    && studentImages.TryGetValue(sr.RegistrationNumber, out var images))
                 {
-                    var appUser = await context.Users.FirstOrDefaultAsync(u => u.Email == sr.RegistrationNumber);
-                    if (appUser != null)
-                    {
-                        photoPath = appUser.ProfilePath;
-                        signaturePath = appUser.SignaturePath;
-                    }
+                    photoPath = images.PhotoPath;
+                    signaturePath = images.SignaturePath;
                 }
             }
 
@@ -506,7 +604,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
         if (admitCards.Count > 0)
         {
             context.AdmitCards.AddRange(admitCards);
-            await context.SaveChangesAsync();
+            await SaveNewCardsAsync(admitCards);
         }
 
         return admitCards;
@@ -683,8 +781,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             .ThenBy(ac => ac.AdmitCardNumber)
             .ToListAsync();
 
-        foreach (var admitCard in admitCards)
-            await EnrichAdmitCardAsync(admitCard);
+        await EnrichAdmitCardsAsync(admitCards);
 
         return admitCards;
     }
