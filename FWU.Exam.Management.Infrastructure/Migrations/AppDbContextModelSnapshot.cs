@@ -2147,6 +2147,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("NameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("OfficeCode")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2471,6 +2475,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("LevelNameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(255)
@@ -3299,6 +3307,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<int?>("BoardId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DegreeNameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<int>("Duration")
                         .HasColumnType("int");
 
@@ -3330,6 +3342,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("ProgramNameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(255)
@@ -4397,6 +4413,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("SubjectNameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<int>("SubjectTypeId")
                         .HasColumnType("int");
 
@@ -4582,6 +4602,41 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasFilter("[OfficeCode] IS NOT NULL");
 
                     b.ToTable("Tenants");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.TenantSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("PrintNepaliNamesOnCertificates")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequireDoubleEntryBeforePublish")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowSubjectNamesInLedger")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UpdatedByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("TenantSettings");
                 });
 
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.UserAttachment", b =>
@@ -6459,6 +6514,17 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Navigation("Semester");
 
                     b.Navigation("SubjectCatalog");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.TenantSetting", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Tenant");
                 });

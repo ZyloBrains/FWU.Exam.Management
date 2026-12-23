@@ -319,6 +319,7 @@ public static class Permissions
     public const string TenantsCreate = "tenants.create";
     public const string TenantsEdit = "tenants.edit";
     public const string TenantsDelete = "tenants.delete";
+    public const string TenantSettingsManage = "tenantsettings.manage";
 
     // Student Categories
     public const string StudentCategoriesView = "studentcategories.view";
@@ -636,6 +637,7 @@ public static class Permissions
         (TenantsCreate, "Create Tenants", GroupTenants, "Create new tenants"),
         (TenantsEdit, "Edit Tenants", GroupTenants, "Edit existing tenants"),
         (TenantsDelete, "Delete Tenants", GroupTenants, "Delete tenants"),
+        (TenantSettingsManage, "Manage Office Settings", GroupTenants, "Change the office's result and certificate settings (FWUEMIS GlobalSetting): Nepali names on certificates, double entry before publishing, subject names in the ledger"),
 
         (StudentCategoriesView, "View Student Categories", GroupStudentCategories, "View student category list"),
         (StudentCategoriesCreate, "Create Student Categories", GroupStudentCategories, "Create new student categories"),
@@ -806,6 +808,7 @@ public static class Permissions
             ReportsSummary,
             ReportsSubjectTriplicate,
             ReportsDuplicates, ReportsMarksLedger, ReportsResultSummary,
+            TenantSettingsManage,
 
             AuditLogView,
             // BackupRestoreManage is deliberately absent: a backup holds every tenant's

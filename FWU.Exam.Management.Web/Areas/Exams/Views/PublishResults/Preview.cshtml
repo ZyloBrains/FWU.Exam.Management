@@ -122,6 +122,17 @@
             </div>
         }
 
+        @if (Model.RequiresDoubleEntry && Model.NotDoubleEnteredCount > 0)
+        {
+            <div role="alert" class="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-900">
+                <i class="fas fa-keyboard mt-0.5" aria-hidden="true"></i>
+                <p>
+                    @Model.NotDoubleEnteredCount subject mark@(Model.NotDoubleEnteredCount == 1 ? " has" : "s have") no agreeing second entry.
+                    This office requires double entry before publishing (Office Settings): enter the confirming theory and practical marks first.
+                </p>
+            </div>
+        }
+
         <!-- Student Results -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-300 overflow-hidden">
             <div class="p-4 border-b bg-gray-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -152,6 +163,13 @@
                             </button>
                         </form>
                     }
+                }
+                else if (Model.RequiresDoubleEntry && Model.NotDoubleEnteredCount > 0)
+                {
+                    <button type="button" disabled title="Every theory and practical mark needs an agreeing second entry before publishing."
+                            class="px-5 py-2 bg-gray-400 text-white text-sm font-semibold rounded-lg cursor-not-allowed shadow-md">
+                        <i class="fas fa-keyboard mr-1"></i> Double entry incomplete (@Model.NotDoubleEnteredCount)
+                    </button>
                 }
                 else if (Model.NotPublishedHereCount > 0)
                 {

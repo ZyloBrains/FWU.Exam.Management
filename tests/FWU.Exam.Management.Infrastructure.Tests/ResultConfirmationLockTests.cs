@@ -23,7 +23,7 @@ public class ResultConfirmationLockTests
     private const int OfferingId = MarksEntryTestSeed.CurrentOfferingId;
 
     private static PublishResultsService Publisher(TestDb db) =>
-        new(db.Context, new GradeCalculationService(db.Context));
+        new(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
     private static TheoryMarksService TheoryService(TestDb db) =>
         new(db.Context, MarksEntryTestSeed.CollegeAdmin(), new GradeCalculationService(db.Context));

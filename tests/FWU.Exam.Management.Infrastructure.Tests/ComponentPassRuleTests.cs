@@ -205,7 +205,7 @@ public class ComponentPassRuleTests
             row.ObtainedMarksTheoryInternal = 38;
             ctx.ExamSubjectResults.Add(row);
         });
-        var service = new PublishResultsService(db.Context, new GradeCalculationService(db.Context));
+        var service = new PublishResultsService(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
         var preview = await service.GetPreviewAsync(MarksEntryTestSeed.ScheduleId, TestData.CollegeId);
 

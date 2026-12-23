@@ -16,6 +16,11 @@ public class Faculty : ITenantScoped
     [MaxLength(20)]
     [Display(Name = "Short Name")]
     public string? ShortName { get; set; }
+
+    /// <summary>FWUEMIS <c>FacultyNameNepali</c>: the faculty's name as printed on Nepali certificates.</summary>
+    [MaxLength(200)]
+    [Display(Name = "Faculty Name (Nepali)")]
+    public string? NameNepali { get; set; }
     [MaxLength(50)]
     [Display(Name = "Contact Number")]
     public string ContactNumber { get; set; } = string.Empty;

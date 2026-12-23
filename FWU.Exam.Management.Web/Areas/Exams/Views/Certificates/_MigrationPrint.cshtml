@@ -6,9 +6,9 @@
         This is to certify that <span class="cert-strong">@Model.Student.StudentName</span>
         @if (!string.IsNullOrWhiteSpace(Model.Student.StudentNameNepali)) { <span class="cert-nep">(@Model.Student.StudentNameNepali)</span> },
         Registration No. <span class="cert-strong">@(Model.Student.RegistrationNumber ?? "-")</span>,
-        was a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>
-        in the program <span class="cert-strong">@(Model.Student.ProgramName ?? "-")</span>
-        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-")) of this University.
+        was a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>@if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.CollegeNameNepali)) { <span class="cert-nep"> (@Model.Student.CollegeNameNepali)</span> }
+        in the program <span class="cert-strong">@(Model.Student.ProgramName ?? "-")</span>@if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.ProgramNameNepali)) { <span class="cert-nep"> (@Model.Student.ProgramNameNepali)</span> }
+        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-"))@if (Model.PrintNepaliNames && (!string.IsNullOrWhiteSpace(Model.Student.LevelNameNepali) || !string.IsNullOrWhiteSpace(Model.Student.FacultyNameNepali))) { <span class="cert-nep"> (@(Model.Student.LevelNameNepali ?? "-"), @(Model.Student.FacultyNameNepali ?? "-"))</span> } of this University.
     </p>
     <p class="cert-body">
         The University has no objection to the migration of the student to any other university or institution.

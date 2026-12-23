@@ -17,6 +17,11 @@ public class Level
     [Display(Name = "Level Name")]
     public string LevelName { get; set; } = string.Empty;
 
+    /// <summary>FWUEMIS <c>LevelNameNepali</c>: the level's name as printed on Nepali certificates.</summary>
+    [MaxLength(200)]
+    [Display(Name = "Level Name (Nepali)")]
+    public string? LevelNameNepali { get; set; }
+
     [Display(Name = "Level Display Order")]
     public int? LevelDisplayOrder { get; set; }
 

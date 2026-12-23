@@ -227,7 +227,7 @@ In priority order, because the office cannot stop issuing documents:
 4. Roll coding and decoding workflow, if the office keeps anonymised marking.
 5. Reports still missing: 12-subject ledger in the FWUEMIS layout and result summary by college and program (**done 24 Dec 2026**, `docs/fwuemis-parity/P6-ledger-and-result-summary.md`); result for web, UGC data, question packeting, absentee entry.
 6. Marginal pass policy, threshold moderation display for old Engineering results, examiner register: only if the office asks.
-7. Nepali names on Program, Subject, Level and Division, plus the tenant settings that FWUEMIS keeps in `GlobalSetting`.
+7. Nepali names on Program, Subject, Level and Division, plus the tenant settings that FWUEMIS keeps in `GlobalSetting`. (**done 24 Dec 2026** for the names and the three switches the app acts on: `docs/fwuemis-parity/P7-nepali-names-and-office-settings.md`)
 
 ### Phase 8: cut-over (freeze date plus 1 week)
 

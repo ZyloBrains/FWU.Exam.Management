@@ -22,6 +22,11 @@ public class SubjectCatalog : ITenantScoped
     [Display(Name = "Short Name")]
     public string? ShortName { get; set; }
 
+    /// <summary>FWUEMIS <c>SubjectNameNepali</c>: the subject's name as printed on Nepali transcripts.</summary>
+    [MaxLength(200)]
+    [Display(Name = "Subject Name (Nepali)")]
+    public string? SubjectNameNepali { get; set; }
+
     [MaxLength(500)]
     [Display(Name = "Description")]
     public string? Description { get; set; }

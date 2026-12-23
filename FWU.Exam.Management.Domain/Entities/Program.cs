@@ -35,6 +35,16 @@ public class Program
     [Display(Name = "Short Name")]
     public string ShortName { get; set; } = string.Empty;
 
+    /// <summary>FWUEMIS <c>ProgramNameNepali</c>: the program's name as printed on Nepali certificates.</summary>
+    [MaxLength(200)]
+    [Display(Name = "Program Name (Nepali)")]
+    public string? ProgramNameNepali { get; set; }
+
+    /// <summary>FWUEMIS <c>DegreeNameNepali</c>: the degree title as printed on Nepali certificates.</summary>
+    [MaxLength(200)]
+    [Display(Name = "Degree Name (Nepali)")]
+    public string? DegreeNameNepali { get; set; }
+
     [Range(1, int.MaxValue)]
     [Display(Name = "Duration")]
     public int Duration { get; set; }

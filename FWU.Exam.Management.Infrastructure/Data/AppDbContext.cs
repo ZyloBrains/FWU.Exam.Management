@@ -109,6 +109,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<GradingSchemeProgram> GradingSchemePrograms { get; set; } = null!;
     public DbSet<DivisionRule> DivisionRules { get; set; } = null!;
     public DbSet<IssuedDocument> IssuedDocuments { get; set; } = null!;
+    public DbSet<TenantSetting> TenantSettings { get; set; } = null!;
     public DbSet<GradeGroup> GradeGroups { get; set; } = null!;
     public DbSet<GradePoint> GradePoints { get; set; } = null!;
     public DbSet<EntranceExamApplication> EntranceExamApplications { get; set; } = null!;
@@ -902,6 +903,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .WithMany()
             .HasForeignKey(bv => bv.BankVoucherUserAttachmentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<TenantSetting>(entity =>
+        {
+            entity.HasIndex(s => s.TenantId).IsUnique();
+            entity.HasOne(s => s.Tenant).WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         builder.Entity<IssuedDocument>(entity =>
         {

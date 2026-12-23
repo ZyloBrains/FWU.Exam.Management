@@ -12,3 +12,4 @@ Each change has one document here: what FWUEMIS did, what changed, why it was do
 | 4 | P4 | [Division from the CGPA](P4-division-rules.md) |
 | 5 | P5 | [The certificate issue register](P5-certificate-register.md) |
 | 6 | P6 | [The marks ledger and the result summary](P6-ledger-and-result-summary.md) |
+| 7 | P7 | [Nepali names and the office settings](P7-nepali-names-and-office-settings.md) |

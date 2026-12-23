@@ -183,7 +183,7 @@ public class RegistrationStatusRulesTests
     }
 
     private static PublishResultsService Publisher(TestDb db) =>
-        new(db.Context, new GradeCalculationService(db.Context));
+        new(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
     [Fact]
     public async Task PublishPreview_ListsOnlyTheClearedForm_AndCountsTheOthers()

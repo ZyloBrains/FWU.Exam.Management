@@ -82,7 +82,7 @@ public class PublishResultsMarksheetTests
     };
 
     private static PublishResultsService Publisher(TestDb db) =>
-        new(db.Context, new GradeCalculationService(db.Context));
+        new(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
     private static async Task<PublishResultsStudentDto> FirstStudent(TestDb db)
     {

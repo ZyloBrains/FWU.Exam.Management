@@ -23,7 +23,7 @@ public class CertificateRegisterServiceTests
         new TestUserContext().WithUser("admin", null, null, [], [Role.SuperAdmin]);
 
     private static CertificateRegisterService Service(TestDb db, TestUserContext? user = null, TestAuditLogWriter? audit = null) =>
-        new(db.Context, user ?? SuperAdmin(), db.Tenant, new GradeCalculationService(db.Context), audit ?? new TestAuditLogWriter());
+        new(db.Context, user ?? SuperAdmin(), db.Tenant, new GradeCalculationService(db.Context), audit ?? new TestAuditLogWriter(), new TestTenantSettingsService());
 
     private static ResultRecord Published(string registrationNumber, int scheduleId = ScheduleId) => new()
     {
