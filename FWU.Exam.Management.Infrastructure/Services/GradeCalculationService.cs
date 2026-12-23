@@ -50,6 +50,7 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         var scheme = context.GradingSchemes
             .AsNoTracking()
             .Include(s => s.GradeDefinitions)
+            .Include(s => s.DivisionRules)
             .FirstOrDefault(s => s.Id == schemeId);
 
         _schemeByIdCache[schemeId] = scheme;

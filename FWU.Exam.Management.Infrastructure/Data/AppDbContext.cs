@@ -107,6 +107,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<GradingScheme> GradingSchemes { get; set; } = null!;
     public DbSet<GradeDefinition> GradeDefinitions { get; set; } = null!;
     public DbSet<GradingSchemeProgram> GradingSchemePrograms { get; set; } = null!;
+    public DbSet<DivisionRule> DivisionRules { get; set; } = null!;
     public DbSet<GradeGroup> GradeGroups { get; set; } = null!;
     public DbSet<GradePoint> GradePoints { get; set; } = null!;
     public DbSet<EntranceExamApplication> EntranceExamApplications { get; set; } = null!;
@@ -900,6 +901,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .WithMany()
             .HasForeignKey(bv => bv.BankVoucherUserAttachmentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<DivisionRule>(entity =>
+        {
+            entity.Property(r => r.MinCgpa).HasPrecision(4, 2);
+            entity.Property(r => r.MaxCgpa).HasPrecision(4, 2);
+            entity.HasOne(r => r.GradingScheme)
+                .WithMany(s => s.DivisionRules)
+                .HasForeignKey(r => r.GradingSchemeId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => new { r.GradingSchemeId, r.DisplayOrder });
+        });
 
         builder.Entity<GradingSchemeProgram>()
             .HasKey(gsp => new { gsp.GradingSchemeId, gsp.ProgramId });
