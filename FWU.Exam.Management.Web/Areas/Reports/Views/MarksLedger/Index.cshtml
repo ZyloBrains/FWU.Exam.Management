@@ -1,0 +1,272 @@
+@model FWU.Exam.Management.Web.ViewModels.MarksLedgerReportViewModel
+@using System.Globalization
+@using FWU.Exam.Management.Application.DTOs
+@{
+    ViewData["Title"] = "Marks Ledger";
+    var ledger = Model.Ledger;
+}
+
+@functions {
+    private static string Num(float? value) =>
+        value.HasValue ? value.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
+
+    private static string Num(decimal? value) =>
+        value.HasValue ? value.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
+
+    private static string Point(decimal? value) =>
+        value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "";
+
+    /// <summary>The SGPA shown: the published one when there is one, else the ledger's own.</summary>
+    private static string Sgpa(ExamMarksLedgerStudentDto student) =>
+        !string.IsNullOrWhiteSpace(student.PublishedSgpa) ? student.PublishedSgpa! : Point(student.ComputedSgpa);
+
+    private static string ResultClass(string? result) => result switch
+    {
+        "Pass" => "text-emerald-700 font-semibold",
+        "Fail" => "text-red-700 font-semibold",
+        _ => "text-gray-400"
+    };
+}
+
+<div class="space-y-6">
+    <div class="flex items-center gap-3 no-print">
+        <a asp-area="Reports" asp-controller="Reports" asp-action="Index" class="text-gray-400 hover:text-gray-600 transition-colors" aria-label="Back to reports">
+            <i class="fas fa-arrow-left text-lg"></i>
+        </a>
+        <div class="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center">
+            <i class="fas fa-table text-rose-600"></i>
+        </div>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Marks Ledger</h1>
+            <p class="text-xs sm:text-sm text-gray-500">Every student of an exam at one college with marks, grade, grade point, credits and grade value per subject, then total, SGPA and result</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 no-print">
+        <form asp-action="Index" method="get" id="ledgerFilter" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label for="academicYearId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                    <select id="academicYearId" name="academicYearId" asp-items="Model.AcademicYears" data-cascade
+                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- Select Academic Year --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="programId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Program</label>
+                    <select id="programId" name="programId" asp-items="Model.Programs" data-cascade disabled="@(!Model.AcademicYearId.HasValue)"
+                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm disabled:bg-gray-100">
+                        <option value="">-- Select Program --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="examScheduleId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Exam</label>
+                    <select id="examScheduleId" name="examScheduleId" asp-items="Model.ExamSchedules" data-cascade disabled="@(!Model.ProgramId.HasValue)"
+                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm disabled:bg-gray-100">
+                        <option value="">-- Select Exam --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="collegeId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">College</label>
+                    <select id="collegeId" name="collegeId" asp-items="Model.Colleges" disabled="@(!Model.ExamScheduleId.HasValue)"
+                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm disabled:bg-gray-100">
+                        <option value="">-- Select College --</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                    <i class="fas fa-search text-xs"></i> Show
+                </button>
+                @if (Model.HasLedger)
+                {
+                    <a asp-action="Excel" asp-route-examScheduleId="@ledger!.ExamScheduleId" asp-route-collegeId="@ledger.CollegeId"
+                       class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-green-700 transition-colors shadow-sm">
+                        <i class="fas fa-file-excel text-xs"></i> Excel
+                    </a>
+                    <a asp-action="Pdf" asp-route-examScheduleId="@ledger.ExamScheduleId" asp-route-collegeId="@ledger.CollegeId"
+                       class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm">
+                        <i class="fas fa-file-pdf text-xs"></i> PDF
+                    </a>
+                    <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors shadow-sm">
+                        <i class="fas fa-print text-xs"></i> Print
+                    </button>
+                }
+            </div>
+        </form>
+    </div>
+
+    @if (Model.NotFound)
+    {
+        <div role="alert" class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800 no-print">
+            <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
+            No ledger for that exam and college: it is not in your scope, or has no exam forms.
+        </div>
+    }
+    else if (!Model.HasLedger)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500 no-print">
+            <i class="fas fa-table text-4xl text-gray-300 mb-3"></i>
+            <p>Choose the academic year, program, exam and college, then Show.</p>
+        </div>
+    }
+    else
+    {
+        var subjects = ledger!.Subjects;
+        var blockColumns = 8;
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 ledger-sheet">
+            <div class="ledger-head mb-4">
+                <p class="text-center text-base font-bold text-gray-800">Far Western University</p>
+                <p class="text-center text-sm font-semibold text-gray-700">Marks Ledger: @ledger.ExamScheduleName</p>
+                <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1 text-xs text-gray-600">
+                    <span>Program: <strong>@ledger.ProgramName</strong></span>
+                    <span>Level: <strong>@ledger.LevelName</strong></span>
+                    <span>Semester: <strong>@ledger.SemesterName</strong></span>
+                    <span>Academic Year: <strong>@ledger.AcademicYearName</strong></span>
+                    <span>Exam Type: <strong>@ledger.ExamTypeName</strong></span>
+                    <span>College: <strong>@ledger.CollegeName@(string.IsNullOrWhiteSpace(ledger.CollegeCode) ? "" : $" ({ledger.CollegeCode})")</strong></span>
+                </div>
+                <p class="text-center text-xs text-gray-500 mt-1">
+                    @ledger.Students.Count student@(ledger.Students.Count == 1 ? "" : "s"), @subjects.Count subject@(subjects.Count == 1 ? "" : "s").
+                    @if (ledger.SubjectsWithoutMarks > 0)
+                    {
+                        <span>@ledger.SubjectsWithoutMarks subject@(ledger.SubjectsWithoutMarks == 1 ? "" : "s") without marks.</span>
+                    }
+                    Columns per subject: PR practical, IR internal, TH theory, T total, G grade, GP grade point, CHr credit hours, GV grade value (CHr × GP). A grey cell is a subject the student does not sit; a blank cell is a mark not yet entered.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto ledger-scroll">
+                <table class="ledger-table min-w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th rowspan="2" class="ledger-sticky ledger-sticky-1 border px-2 py-1 text-left">S.N.</th>
+                            <th rowspan="2" class="ledger-sticky ledger-sticky-2 border px-2 py-1 text-left">Symbol No.</th>
+                            <th rowspan="2" class="ledger-sticky ledger-sticky-3 border px-2 py-1 text-left">Registration No.</th>
+                            <th rowspan="2" class="ledger-sticky ledger-sticky-4 border px-2 py-1 text-left">Student Name</th>
+                            @foreach (var subject in subjects)
+                            {
+                                <th colspan="@blockColumns" class="border px-2 py-1 text-center bg-blue-50" title="@subject.SubjectName">
+                                    @subject.SubjectCode
+                                </th>
+                            }
+                            <th rowspan="2" class="border px-2 py-1 text-right">Total</th>
+                            <th rowspan="2" class="border px-2 py-1 text-right">Credits</th>
+                            <th rowspan="2" class="border px-2 py-1 text-right">Grade Value</th>
+                            <th rowspan="2" class="border px-2 py-1 text-right">SGPA</th>
+                            <th rowspan="2" class="border px-2 py-1 text-center">Result</th>
+                        </tr>
+                        <tr class="bg-gray-50">
+                            @foreach (var subject in subjects)
+                            {
+                                <th class="border px-1 py-1 text-right" title="Practical@(subject.PracticalFullMark.HasValue ? " / " + Num(subject.PracticalFullMark) : "")">PR</th>
+                                <th class="border px-1 py-1 text-right" title="Internal@(subject.InternalFullMark.HasValue ? " / " + Num(subject.InternalFullMark) : "")">IR</th>
+                                <th class="border px-1 py-1 text-right" title="Theory@(subject.TheoryFullMark.HasValue ? " / " + Num(subject.TheoryFullMark) : "")">TH</th>
+                                <th class="border px-1 py-1 text-right">T</th>
+                                <th class="border px-1 py-1 text-center">G</th>
+                                <th class="border px-1 py-1 text-right">GP</th>
+                                <th class="border px-1 py-1 text-right">CHr</th>
+                                <th class="border px-1 py-1 text-right">GV</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var serial = 0; }
+                        @foreach (var student in ledger.Students)
+                        {
+                            serial++;
+                            <tr class="hover:bg-gray-50">
+                                <td class="ledger-sticky ledger-sticky-1 border px-2 py-1 text-gray-600">@serial</td>
+                                <td class="ledger-sticky ledger-sticky-2 border px-2 py-1 font-medium text-gray-800 whitespace-nowrap">@student.ExamRollNo</td>
+                                <td class="ledger-sticky ledger-sticky-3 border px-2 py-1 text-gray-700 whitespace-nowrap">@student.RegistrationNo</td>
+                                <td class="ledger-sticky ledger-sticky-4 border px-2 py-1 text-gray-800 whitespace-nowrap">@student.FullName</td>
+                                @foreach (var subject in subjects)
+                                {
+                                    var marks = student.For(subject.SubjectCode);
+                                    if (marks == null)
+                                    {
+                                        <td colspan="@blockColumns" class="border bg-gray-100"></td>
+                                        continue;
+                                    }
+                                    <td class="border px-1 py-1 text-right">@marks.PracticalText</td>
+                                    <td class="border px-1 py-1 text-right">@marks.InternalText</td>
+                                    <td class="border px-1 py-1 text-right">@marks.TheoryText</td>
+                                    <td class="border px-1 py-1 text-right font-medium">@Num(marks.Total)</td>
+                                    <td class="border px-1 py-1 text-center @(marks.Grade is "F" or "Abs" or "Exp" or "NQ" or "WH" ? "text-red-700 font-semibold" : "")">@marks.Grade</td>
+                                    <td class="border px-1 py-1 text-right">@Point(marks.GradePoint)</td>
+                                    <td class="border px-1 py-1 text-right">@Num(marks.CreditHours)</td>
+                                    <td class="border px-1 py-1 text-right">@Point(marks.GradeValue)</td>
+                                }
+                                <td class="border px-2 py-1 text-right font-semibold">@Num(student.Total)</td>
+                                <td class="border px-2 py-1 text-right">@Num(student.TotalCredits)</td>
+                                <td class="border px-2 py-1 text-right">@Point(student.TotalGradeValue)</td>
+                                <td class="border px-2 py-1 text-right font-semibold">@Sgpa(student)</td>
+                                <td class="border px-2 py-1 text-center @ResultClass(student.StudentResult)">@(student.StudentResult ?? "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-gray-50 font-semibold">
+                            <td colspan="4" class="ledger-sticky ledger-sticky-1 border px-2 py-1 text-left">
+                                @ledger.Students.Count student@(ledger.Students.Count == 1 ? "" : "s"):
+                                @ledger.Students.Count(s => s.StudentResult == "Pass") passed,
+                                @ledger.Students.Count(s => s.StudentResult == "Fail") failed,
+                                @ledger.Students.Count(s => s.StudentResult != "Pass" && s.StudentResult != "Fail") pending
+                            </td>
+                            <td colspan="@(subjects.Count * blockColumns + 5)" class="border"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <p class="text-xs text-gray-500 mt-3 ledger-foot">Generated @ledger.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) UTC. SGPA is the published value where a result is published, else total grade value over total credits.</p>
+        </div>
+    }
+</div>
+
+<style>
+    .ledger-sticky { position: sticky; background: #fff; z-index: 1; }
+    .ledger-table thead .ledger-sticky { background: #f3f4f6; z-index: 2; }
+    .ledger-table tfoot .ledger-sticky { background: #f9fafb; }
+    .ledger-sticky-1 { left: 0; }
+    .ledger-sticky-2 { left: 3rem; }
+    .ledger-sticky-3 { left: 9.5rem; }
+    .ledger-sticky-4 { left: 18.5rem; }
+    .ledger-scroll { max-height: 70vh; }
+    .ledger-table th, .ledger-table td { border-color: #d1d5db; }
+
+    @@media print {
+        @@page { size: A3 landscape; margin: 8mm; }
+        .no-print, nav, header, footer, aside, [data-sidebar], .sidebar { display: none !important; }
+        body { background: #fff !important; }
+        .ledger-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
+        .ledger-scroll { overflow: visible !important; max-height: none !important; }
+        .ledger-table { font-size: 7pt; width: 100%; }
+        .ledger-table th, .ledger-table td { padding: 1px 3px !important; }
+        .ledger-sticky { position: static; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+    }
+</style>
+
+@section Scripts {
+    <script>
+        // Choosing a year, program or exam reloads the page with the lists below it filled;
+        // the lists below the changed one are cleared so stale choices are not kept.
+        (function () {
+            var form = document.getElementById('ledgerFilter');
+            var order = ['academicYearId', 'programId', 'examScheduleId', 'collegeId'];
+            form.querySelectorAll('select[data-cascade]').forEach(function (select) {
+                select.addEventListener('change', function () {
+                    var index = order.indexOf(select.id);
+                    for (var i = index + 1; i < order.length; i++) {
+                        var below = document.getElementById(order[i]);
+                        below.value = '';
+                        below.disabled = true;
+                    }
+                    form.submit();
+                });
+            });
+        })();
+    </script>
+}

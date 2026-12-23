@@ -1,0 +1,207 @@
+@model FWU.Exam.Management.Web.ViewModels.ResultSummaryReportViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Result Summary";
+    var report = Model.Report;
+    string Pct(decimal? value) => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+    string PctClass(decimal? value) => !value.HasValue ? "text-gray-400" : value.Value >= 50 ? "text-emerald-700 font-semibold" : "text-red-600 font-semibold";
+}
+
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print">
+        <div class="flex items-center gap-3">
+            <a asp-action="Index" class="text-gray-400 hover:text-gray-600 transition-colors" aria-label="Back to reports">
+                <i class="fas fa-arrow-left text-lg"></i>
+            </a>
+            <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+                <i class="fas fa-chart-bar text-emerald-600"></i>
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Result Summary</h1>
+                <p class="text-xs sm:text-sm text-gray-500">Appeared, passed, failed and pending per exam and college, as the FWUEMIS result summary</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <a asp-action="ResultSummaryExport"
+               asp-route-academicYearId="@Model.Filter.AcademicYearId" asp-route-levelId="@Model.Filter.LevelId"
+               asp-route-facultyId="@Model.Filter.FacultyId" asp-route-programId="@Model.Filter.ProgramId"
+               asp-route-semesterId="@Model.Filter.SemesterId" asp-route-examTypeId="@Model.Filter.ExamTypeId"
+               asp-route-collegeId="@Model.Filter.CollegeId"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors shadow-sm">
+                <i class="fas fa-file-excel text-emerald-600"></i> Export Excel
+            </a>
+            <button type="button" onclick="window.print()"
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors shadow-sm">
+                <i class="fas fa-print"></i> Print
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 no-print">
+        <form asp-action="ResultSummary" method="get" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label for="AcademicYearId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                    <select id="AcademicYearId" name="AcademicYearId" asp-items="Model.AcademicYears" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Academic Years --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="LevelId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Level</label>
+                    <select id="LevelId" name="LevelId" asp-items="Model.Levels" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Levels --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="FacultyId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Faculty</label>
+                    <select id="FacultyId" name="FacultyId" asp-items="Model.Faculties" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Faculties --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ProgramId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Program</label>
+                    <select id="ProgramId" name="ProgramId" asp-items="Model.Programs" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Programs --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="SemesterId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Semester</label>
+                    <select id="SemesterId" name="SemesterId" asp-items="Model.Semesters" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Semesters --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ExamTypeId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Exam Type</label>
+                    <select id="ExamTypeId" name="ExamTypeId" asp-items="Model.ExamTypes" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <option value="">-- All Exam Types --</option>
+                    </select>
+                </div>
+                @if (Model.ShowCollegeFilter)
+                {
+                    <div>
+                        <label for="CollegeId" class="block text-xs sm:text-sm font-medium text-gray-700 mb-1">College</label>
+                        <select id="CollegeId" name="CollegeId" asp-items="Model.Colleges" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                            <option value="">-- All Colleges --</option>
+                        </select>
+                    </div>
+                }
+            </div>
+            <div class="flex items-center gap-3 pt-2">
+                <button type="submit" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 bg-indigo-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                    <i class="fas fa-search text-xs"></i> Apply
+                </button>
+                <a asp-action="ResultSummary" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 bg-gray-100 text-gray-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors">
+                    <i class="fas fa-times text-xs"></i> Reset
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="print-only hidden">
+        <h1 class="text-xl font-bold text-gray-800">Result Summary</h1>
+        <p class="text-sm text-gray-600">@(string.IsNullOrWhiteSpace(Model.FilterDescription) ? "All exams" : Model.FilterDescription) · generated @report.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) UTC</p>
+    </div>
+
+    @if (report.Rows.Count == 0)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-chart-bar text-gray-400 text-2xl"></i>
+            </div>
+            <h3 class="text-base sm:text-lg font-semibold text-gray-700 mb-2">No exams match these filters</h3>
+            <p class="text-gray-500 text-xs sm:text-sm max-w-md mx-auto">
+                A line appears once an exam has cleared exam forms or published results at a college within your scope.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 no-print">
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Exams · colleges</p><p class="text-xl font-bold text-gray-800">@report.Rows.Count</p></div>
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Forms</p><p class="text-xl font-bold text-gray-800">@report.TotalForms</p></div>
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Appeared</p><p class="text-xl font-bold text-gray-800">@report.TotalAppeared</p></div>
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Passed</p><p class="text-xl font-bold text-emerald-700">@report.TotalPassed</p></div>
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Failed</p><p class="text-xl font-bold text-red-600">@report.TotalFailed</p></div>
+            <div class="bg-white rounded-xl border border-gray-200 p-4"><p class="text-xs text-gray-500">Pass %</p><p class="text-xl font-bold @PctClass(report.TotalPassPercent)">@Pct(report.TotalPassPercent)</p></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="table-stack min-w-full text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 border-b text-xs">
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Academic Year</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Level</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Faculty</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Program</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Semester</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Exam Type</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">College</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Forms</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Appeared</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Passed</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Failed</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Pending</th>
+                            <th class="px-3 py-2 text-right font-semibold text-gray-600">Pass %</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach (var row in report.Rows)
+                        {
+                            <tr class="hover:bg-gray-50">
+                                <td data-label="Academic Year" class="px-3 py-2 text-gray-700">@row.AcademicYearName</td>
+                                <td data-label="Level" class="px-3 py-2 text-gray-700">@row.LevelName</td>
+                                <td data-label="Faculty" class="px-3 py-2 text-gray-700">@row.FacultyName</td>
+                                <td data-label="Program" class="px-3 py-2 text-gray-800 font-medium">@row.ProgramName</td>
+                                <td data-label="Semester" class="px-3 py-2 text-gray-700">@row.SemesterName</td>
+                                <td data-label="Exam Type" class="px-3 py-2 text-gray-700">@row.ExamTypeName</td>
+                                <td data-label="College" class="px-3 py-2 text-gray-700" title="@row.ExamScheduleName">
+                                    @row.CollegeName
+                                    @if (!string.IsNullOrEmpty(row.CollegeCode))
+                                    {
+                                        <span class="text-xs text-gray-400">(@row.CollegeCode)</span>
+                                    }
+                                </td>
+                                <td data-label="Forms" class="px-3 py-2 text-right text-gray-700">@row.Forms</td>
+                                <td data-label="Appeared" class="px-3 py-2 text-right text-gray-800">@row.Appeared</td>
+                                <td data-label="Passed" class="px-3 py-2 text-right text-emerald-700">@row.Passed</td>
+                                <td data-label="Failed" class="px-3 py-2 text-right text-red-600">@row.Failed</td>
+                                <td data-label="Pending" class="px-3 py-2 text-right @(row.Pending > 0 ? "text-amber-600" : "text-gray-400")">@row.Pending</td>
+                                <td data-label="Pass %" class="px-3 py-2 text-right @PctClass(row.PassPercent)">@Pct(row.PassPercent)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-gray-50 border-t font-semibold text-gray-800">
+                            <td class="px-3 py-2" colspan="7" data-label="Total">Total</td>
+                            <td data-label="Forms" class="px-3 py-2 text-right">@report.TotalForms</td>
+                            <td data-label="Appeared" class="px-3 py-2 text-right">@report.TotalAppeared</td>
+                            <td data-label="Passed" class="px-3 py-2 text-right text-emerald-700">@report.TotalPassed</td>
+                            <td data-label="Failed" class="px-3 py-2 text-right text-red-600">@report.TotalFailed</td>
+                            <td data-label="Pending" class="px-3 py-2 text-right">@report.TotalPending</td>
+                            <td data-label="Pass %" class="px-3 py-2 text-right @PctClass(report.TotalPassPercent)">@Pct(report.TotalPassPercent)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <p class="text-xs text-gray-500 no-print">
+            Forms are exam forms cleared to sit (approved, not withheld or rejected). Appeared are published result records; Passed are those whose result is Pass.
+            Pending are cleared forms whose result is not published yet.
+        </p>
+    }
+</div>
+
+@section Styles {
+    <style>
+        @@media print {
+            @@page { size: A4 landscape; margin: 10mm; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            nav, aside, header, footer { display: none !important; }
+            body { background: #fff; }
+            .table-stack { font-size: 10px; }
+            .table-stack th, .table-stack td { padding: 2px 4px !important; border: 1px solid #ddd; }
+        }
+    </style>
+}

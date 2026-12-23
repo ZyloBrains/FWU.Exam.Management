@@ -225,7 +225,7 @@ In priority order, because the office cannot stop issuing documents:
 3. Convocation list generation from issued transcripts, with grace numbers.
    (Division bands per grading scheme and the program CGPA on the student marksheet: **done 24 Dec 2026**, `docs/fwuemis-parity/P4-division-rules.md`; the OLD/NEW scheme mapping needs the office's confirmation.)
 4. Roll coding and decoding workflow, if the office keeps anonymised marking.
-5. Reports still missing: 12-subject ledger in the FWUEMIS layout, result summary by college and program, result for web, UGC data, question packeting, absentee entry.
+5. Reports still missing: 12-subject ledger in the FWUEMIS layout and result summary by college and program (**done 24 Dec 2026**, `docs/fwuemis-parity/P6-ledger-and-result-summary.md`); result for web, UGC data, question packeting, absentee entry.
 6. Marginal pass policy, threshold moderation display for old Engineering results, examiner register: only if the office asks.
 7. Nepali names on Program, Subject, Level and Division, plus the tenant settings that FWUEMIS keeps in `GlobalSetting`.
 

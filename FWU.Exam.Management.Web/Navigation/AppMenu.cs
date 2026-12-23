@@ -263,8 +263,10 @@ public static class AppMenu
                 M("Subject Triplicate", "fa-file-invoice", ["reports.subjecttriplicate"], R("Reports", "Reports", "SubjectTriplicate"), ["subject triplicate"]),
                 M("Attendance Sheet", "fa-clipboard-check", ["reports.attendanceheet"], R("Reports", "Reports", "AttendanceSheet"), ["attendance", "sheet"]),
                 M("Duplicate Records", "fa-clone", ["reports.duplicates"], R("Reports", "Reports", "Duplicates"), ["duplicate", "duplicates", "twice"]),
+                M("Marks Ledger", "fa-table", ["reports.marksledger"], R("Reports", "MarksLedger", "Index"), ["ledger", "marks ledger", "tabulation"]),
+                M("Result Summary", "fa-chart-pie", ["reports.resultsummary"], R("Reports", "Reports", "ResultSummary"), ["result summary", "pass percentage", "appeared", "passed"]),
             ],
             Landing: R("Reports", "Reports", "Index"),
-            SectionActiveOns: [R("Reports", "Reports", null)]),
+            SectionActiveOns: [R("Reports", "Reports", null), R("Reports", "MarksLedger", null)]),
     ];
 }

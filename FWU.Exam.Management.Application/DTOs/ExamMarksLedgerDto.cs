@@ -115,12 +115,33 @@ public class ExamMarksLedgerStudentDto
     /// <summary>The subjects the student sits, in the exam's subject order.</summary>
     public List<ExamMarksLedgerMarksDto> Subjects { get; set; } = [];
 
+    /// <summary>Pass or Fail of the published result record when there is one, else <see cref="Remark"/>.</summary>
+    public string? StudentResult { get; set; }
+
+    /// <summary>The SGPA of the published result record, as stored; null while unpublished.</summary>
+    public string? PublishedSgpa { get; set; }
+
     public ExamMarksLedgerMarksDto? For(string subjectCode) =>
         Subjects.FirstOrDefault(m => string.Equals(m.SubjectCode, subjectCode, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Sum of the subject totals; null while no mark has been entered.</summary>
     public float? Total => Subjects.Any(m => m.HasAnyMarks)
         ? Subjects.Sum(m => m.Total ?? 0f)
+        : null;
+
+    /// <summary>Credit hours of the subjects that carry a grade point and credits (FWUEMIS TotalCrHr); null when none.</summary>
+    public decimal? TotalCredits => Subjects.Any(m => m.GradeValue.HasValue)
+        ? Subjects.Where(m => m.GradeValue.HasValue).Sum(m => (decimal)m.CreditHours!.Value)
+        : null;
+
+    /// <summary>Sum of credit × grade point over the same subjects (FWUEMIS TotalGV); null when none.</summary>
+    public decimal? TotalGradeValue => Subjects.Any(m => m.GradeValue.HasValue)
+        ? Subjects.Where(m => m.GradeValue.HasValue).Sum(m => m.GradeValue!.Value)
+        : null;
+
+    /// <summary>The FWUEMIS SGPA from the ledger itself: total grade value over total credits, two places.</summary>
+    public decimal? ComputedSgpa => TotalCredits > 0 && TotalGradeValue.HasValue
+        ? Math.Round(TotalGradeValue.Value / TotalCredits.Value, 2, MidpointRounding.AwayFromZero)
         : null;
 }
 
@@ -156,6 +177,17 @@ public class ExamMarksLedgerMarksDto
             : value.HasValue ? value.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
 
     public string? Grade { get; set; }
+
+    /// <summary>The grade point of <see cref="Grade"/> under the exam's grading scheme; 0 for F and the mark tokens.</summary>
+    public decimal? GradePoint { get; set; }
+
+    /// <summary>The subject's credit hours, from its catalogue entry.</summary>
+    public float? CreditHours { get; set; }
+
+    /// <summary>Credit × grade point (FWUEMIS GV), two places; null until both are known.</summary>
+    public decimal? GradeValue => GradePoint.HasValue && CreditHours.HasValue
+        ? Math.Round(GradePoint.Value * (decimal)CreditHours.Value, 2, MidpointRounding.AwayFromZero)
+        : null;
 
     /// <summary>The stored subject result (Pass/Fail), used for the student's remark.</summary>
     public string? Remark { get; set; }
