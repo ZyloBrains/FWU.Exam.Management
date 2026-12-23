@@ -108,6 +108,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<GradeDefinition> GradeDefinitions { get; set; } = null!;
     public DbSet<GradingSchemeProgram> GradingSchemePrograms { get; set; } = null!;
     public DbSet<DivisionRule> DivisionRules { get; set; } = null!;
+    public DbSet<IssuedDocument> IssuedDocuments { get; set; } = null!;
     public DbSet<GradeGroup> GradeGroups { get; set; } = null!;
     public DbSet<GradePoint> GradePoints { get; set; } = null!;
     public DbSet<EntranceExamApplication> EntranceExamApplications { get; set; } = null!;
@@ -901,6 +902,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .WithMany()
             .HasForeignKey(bv => bv.BankVoucherUserAttachmentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<IssuedDocument>(entity =>
+        {
+            entity.Property(d => d.Cgpa).HasPrecision(4, 2);
+            entity.HasOne(d => d.StudentRegistration).WithMany().HasForeignKey(d => d.StudentRegistrationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.StudentAdmission).WithMany().HasForeignKey(d => d.StudentAdmissionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.Program).WithMany().HasForeignKey(d => d.ProgramId).OnDelete(DeleteBehavior.Restrict);
+            // One issue number per document type within an office (FWUEMIS IssueNo).
+            entity.HasIndex(d => new { d.TenantId, d.DocumentType, d.IssueNumber }).IsUnique();
+            entity.HasIndex(d => new { d.StudentRegistrationId, d.DocumentType });
+            entity.HasIndex(d => d.IssuedDate);
+            entity.HasIndex(d => d.LegacyPrintedDocumentId);
+        });
 
         builder.Entity<DivisionRule>(entity =>
         {

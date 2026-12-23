@@ -1,0 +1,28 @@
+@model CertificatePrintDto
+@using System.Globalization
+@{
+    string Cgpa(decimal? v) => v.HasValue ? v.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+}
+<section class="cert-page">
+    @await Html.PartialAsync("_CertificateHeader", Model, new ViewDataDictionary(ViewData) { ["CertificateTitle"] = "Provisional Certificate" })
+
+    <p class="cert-body">
+        This is to certify that <span class="cert-strong">@Model.Student.StudentName</span>
+        @if (!string.IsNullOrWhiteSpace(Model.Student.StudentNameNepali)) { <span class="cert-nep">(@Model.Student.StudentNameNepali)</span> },
+        Registration No. <span class="cert-strong">@(Model.Student.RegistrationNumber ?? "-")</span>,
+        a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>,
+        has completed all the requirements of the program
+        <span class="cert-strong">@(Model.Student.ProgramName ?? "-")</span>
+        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-")) of this University
+        in the year <span class="cert-strong">@(Model.CompletionYear ?? "-")</span>,
+        securing a Cumulative Grade Point Average of <span class="cert-strong">@Cgpa(Model.Cgpa)</span>
+        in the <span class="cert-strong">@(Model.Division ?? "-")</span>
+        @if (!string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="cert-nep">(@Model.DivisionNepali)</span> }
+        division.
+    </p>
+    <p class="cert-body">
+        This provisional certificate is issued pending the award of the original certificate.
+    </p>
+
+    @await Html.PartialAsync("_CertificateFooter", Model)
+</section>

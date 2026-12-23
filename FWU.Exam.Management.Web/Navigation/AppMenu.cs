@@ -155,9 +155,10 @@ public static class AppMenu
                 M("Marksheets", "fa-file-alt", ["resultrecords.manage"], R("Exams", "Marksheets", "Index"), ["marksheet", "mark sheet", "academic record", "print", "result"],
                     [R("Exams", "Marksheets", null), R("Exams", "PublishResults", "Marksheets")]),
                 M("Retotaling", "fa-redo-alt", ["retotaling.view"], R("Exams", "RetotalRequests", "Index"), ["retotal", "re-evaluation", "recheck"]),
+                M("Certificate Register", "fa-certificate", ["certificates.view"], R("Exams", "Certificates", "Index"), ["certificate", "transcript", "migration", "provisional", "original"]),
             ],
             Landing: R(null, "Section", "Results"),
-            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "Marksheets", null), R("Exams", "PublishResults", null), R("Exams", "RetotalRequests", null)],
+            SectionActiveOns: [R("Exams", "ExamSubjectResults", null), R("Exams", "ResultRecords", null), R("Exams", "ResultImports", null), R("Exams", "Marksheets", null), R("Exams", "PublishResults", null), R("Exams", "RetotalRequests", null), R("Exams", "Certificates", null)],
             HideFromStudents: true),
 
         new("Payments", "Payments", "fa-money-bill-wave",
@@ -262,8 +263,10 @@ public static class AppMenu
                 M("Subject Triplicate", "fa-file-invoice", ["reports.subjecttriplicate"], R("Reports", "Reports", "SubjectTriplicate"), ["subject triplicate"]),
                 M("Attendance Sheet", "fa-clipboard-check", ["reports.attendanceheet"], R("Reports", "Reports", "AttendanceSheet"), ["attendance", "sheet"]),
                 M("Duplicate Records", "fa-clone", ["reports.duplicates"], R("Reports", "Reports", "Duplicates"), ["duplicate", "duplicates", "twice"]),
+                M("Marks Ledger", "fa-table", ["reports.marksledger"], R("Reports", "MarksLedger", "Index"), ["ledger", "marks ledger", "tabulation"]),
+                M("Result Summary", "fa-chart-pie", ["reports.resultsummary"], R("Reports", "Reports", "ResultSummary"), ["result summary", "pass percentage", "appeared", "passed"]),
             ],
             Landing: R("Reports", "Reports", "Index"),
-            SectionActiveOns: [R("Reports", "Reports", null)]),
+            SectionActiveOns: [R("Reports", "Reports", null), R("Reports", "MarksLedger", null)]),
     ];
 }

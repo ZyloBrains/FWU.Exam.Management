@@ -139,206 +139,23 @@ public partial class ExamResultImportService
             .FirstOrDefaultAsync(es => es.Id == examScheduleId, cancellationToken)
             ?? throw new KeyNotFoundException("Exam schedule not found.");
 
-        // Read past the college filter: access to this college was checked above,
-        // and its code fills the Code column even where the faculty link is missing.
-        var college = await context.Colleges
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(c => c.Id == effectiveCollege)
-            .Select(c => new { c.Name, c.Code })
-            .FirstOrDefaultAsync(cancellationToken);
-
         // The same forms the import and its export use: active, not withheld or rejected.
         var registrationQuery = ApplyFacultyScope(context.ExamRegistrations
-            .AsNoTracking()
             .Where(er => er.ExamScheduleId == schedule.Id
                       && er.CollegeId == effectiveCollege
                       && er.IsActive
                       && er.Status != RegistrationStatus.Withheld
                       && er.Status != RegistrationStatus.Rejected));
 
-        var registrations = await registrationQuery
-            .Include(er => er.SemesterEnrollment).ThenInclude(se => se!.StudentAdmission)
-                .ThenInclude(sa => sa!.StudentRegistration)
-            .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
-            .Include(er => er.StudentRegistration)
-            .ToListAsync(cancellationToken);
+        // The exam's grading scheme gives each grade its grade point and grade value
+        // for the ledger columns (P6); the import layout export does not use them.
+        var scheme = gradeCalculationService.ResolveSchemeForProgram(
+            schedule.ProgramId, schedule.SemesterInstance?.AcademicYearId);
 
-        // A form's subjects are its result rows on this exam: registering creates
-        // one per subject with no marks, and marks entry fills them in.
-        var registrationIds = registrationQuery.Select(er => er.Id);
-        var results = await context.ExamSubjectResults
-            .AsNoTracking()
-            .Include(esr => esr.SubjectOffering).ThenInclude(so => so!.SubjectCatalog)
-            .Where(esr => esr.ExamScheduleId == schedule.Id
-                       && esr.IsActive
-                       && registrationIds.Contains(esr.ExamRegistrationId))
-            .ToListAsync(cancellationToken);
-
-        var subjects = BuildLedgerSubjects(results);
-        var subjectOrder = subjects
-            .Select((subject, index) => (subject.SubjectCode, index))
-            .ToDictionary(entry => entry.SubjectCode, entry => entry.index, StringComparer.OrdinalIgnoreCase);
-
-        var resultsByRegistration = results
-            .GroupBy(esr => esr.ExamRegistrationId)
-            .ToDictionary(group => group.Key, group => group.ToList());
-
-        var genderNames = await LoadGenderNamesAsync(cancellationToken);
-
-        var students = registrations
-            .Select(registration => BuildLedgerStudent(
-                registration,
-                resultsByRegistration.GetValueOrDefault(registration.Id) ?? [],
-                subjectOrder,
-                genderNames))
-            .OrderBy(student => string.IsNullOrEmpty(student.ExamRollNo))
-            .ThenBy(student => student.ExamRollNo?.Length ?? 0)
-            .ThenBy(student => student.ExamRollNo, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(student => student.FullName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(student => student.ExamRegistrationId)
-            .ToList();
-
-        return new ExamMarksLedgerDto
-        {
-            ExamScheduleId = schedule.Id,
-            ExamScheduleName = schedule.ExamScheduleName,
-            ExamTypeId = schedule.ExamTypeId,
-            ExamTypeName = schedule.ExamType?.Name ?? ExamTypeName(schedule.ExamTypeId),
-            AcademicYearName = schedule.SemesterInstance?.AcademicYear?.AcademicYearName ?? "",
-            LevelName = schedule.Program?.Level?.LevelName ?? "",
-            ProgramName = schedule.Program?.ProgramName ?? "",
-            SemesterName = schedule.SemesterInstance?.Semester?.Name ?? "",
-            CollegeId = effectiveCollege,
-            CollegeName = college?.Name ?? $"College {effectiveCollege.ToString(CultureInfo.InvariantCulture)}",
-            CollegeCode = college?.Code,
-            GeneratedAtUtc = DateTime.UtcNow,
-            Subjects = subjects,
-            Students = students
-        };
+        return await ExamMarksLedgerBuilder.LoadAsync(
+            context, schedule, effectiveCollege, registrationQuery, scheme,
+            gradeCalculationService.GetGradePointValue, cancellationToken);
     }
-
-    /// <summary>
-    /// The exam's subject columns, one per subject code, in the subjects' display
-    /// order. A component shows when the subject has it or a mark is stored for it,
-    /// so no stored mark is left without a column.
-    /// </summary>
-    private static List<ExamMarksLedgerSubjectDto> BuildLedgerSubjects(List<ExamSubjectResult> results) =>
-        results
-            .GroupBy(LedgerSubjectCode, StringComparer.OrdinalIgnoreCase)
-            .Select(group =>
-            {
-                var offering = group
-                    .Select(esr => esr.SubjectOffering)
-                    .OfType<Domain.Entities.Subjects.SubjectOffering>()
-                    .OrderBy(so => so.DisplayOrder)
-                    .ThenBy(so => so.Id)
-                    .FirstOrDefault();
-
-                return new
-                {
-                    DisplayOrder = offering?.DisplayOrder ?? int.MaxValue,
-                    Subject = new ExamMarksLedgerSubjectDto
-                    {
-                        SubjectCode = group.Key,
-                        SubjectName = offering?.SubjectCatalog?.SubjectName ?? "",
-                        HasTheory = group.Any(esr => esr.SubjectOffering?.HasTheory == true || esr.ObtainedMarksTheory.HasValue || esr.TheoryMarkStatus != MarkStatus.Normal),
-                        HasInternal = group.Any(esr => esr.SubjectOffering?.HasInternal == true || esr.ObtainedMarksTheoryInternal.HasValue || esr.InternalMarkStatus != MarkStatus.Normal),
-                        HasPractical = group.Any(esr => esr.SubjectOffering?.HasPractical == true || esr.ObtainedMarksPractical.HasValue || esr.PracticalMarkStatus != MarkStatus.Normal),
-                        TheoryFullMark = offering?.TheoryFullMarks,
-                        InternalFullMark = offering?.InternalTheoryFullMarks,
-                        PracticalFullMark = offering?.PracticalFullMarks
-                    }
-                };
-            })
-            .OrderBy(entry => entry.DisplayOrder)
-            .ThenBy(entry => entry.Subject.SubjectCode, StringComparer.OrdinalIgnoreCase)
-            .Select(entry => entry.Subject)
-            .ToList();
-
-    private static ExamMarksLedgerStudentDto BuildLedgerStudent(
-        ExamRegistration registration,
-        List<ExamSubjectResult> results,
-        IReadOnlyDictionary<string, int> subjectOrder,
-        IReadOnlyDictionary<int, string> genderNames)
-    {
-        var admission = registration.SemesterEnrollment?.StudentAdmission;
-        var ownStudent = registration.StudentRegistration ?? registration.ApplicationVoucher?.StudentRegistration;
-
-        // The registration number the results are stored under: the form's own
-        // student first, as Publish Results and the marksheets take it.
-        var registrationNo = NullIfBlank(registration.StudentRegistration?.RegistrationNumber)
-                             ?? NullIfBlank(registration.ApplicationVoucher?.StudentRegistration?.RegistrationNumber)
-                             ?? NullIfBlank(admission?.StudentRegistration?.RegistrationNumber)
-                             ?? "";
-
-        var fullName = admission != null
-            ? admission.FirstName.GetFullName(admission.MiddleName, admission.LastName)
-            : NullIfBlank(registration.ApplicationVoucher?.StudentName)
-              ?? (ownStudent != null ? ownStudent.FirstName.GetFullName(ownStudent.MiddleName, ownStudent.LastName) : "");
-
-        // The gender of the same student the registration number is taken from,
-        // then the admission's own when the student record has none.
-        var gender = GenderNameOf(registration.StudentRegistration?.GenderId, genderNames)
-                     ?? GenderNameOf(registration.ApplicationVoucher?.StudentRegistration?.GenderId, genderNames)
-                     ?? GenderNameOf(admission?.StudentRegistration?.GenderId, genderNames)
-                     ?? GenderNameOf(admission?.GenderId, genderNames);
-
-        // One entry per subject code: marks stored on two rows of one subject
-        // (for example theory and practical apart) are put together.
-        var subjects = results
-            .OrderBy(esr => esr.Id)
-            .GroupBy(LedgerSubjectCode, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new ExamMarksLedgerMarksDto
-            {
-                SubjectCode = group.Key,
-                Theory = group.Select(esr => esr.ObtainedMarksTheory).FirstOrDefault(m => m.HasValue),
-                Internal = group.Select(esr => esr.ObtainedMarksTheoryInternal).FirstOrDefault(m => m.HasValue),
-                Practical = group.Select(esr => esr.ObtainedMarksPractical).FirstOrDefault(m => m.HasValue),
-                TheoryStatus = group.Select(esr => esr.TheoryMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
-                InternalStatus = group.Select(esr => esr.InternalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
-                PracticalStatus = group.Select(esr => esr.PracticalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
-                Grade = group.Select(esr => NullIfBlank(esr.GradeLetter)).FirstOrDefault(g => g != null),
-                Remark = group.Select(esr => NullIfBlank(esr.Remarks)).FirstOrDefault(r => r != null)
-            })
-            .OrderBy(marks => subjectOrder.GetValueOrDefault(marks.SubjectCode, int.MaxValue))
-            .ThenBy(marks => marks.SubjectCode, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return new ExamMarksLedgerStudentDto
-        {
-            ExamRegistrationId = registration.Id,
-            RegistrationNo = registrationNo,
-            FullName = fullName,
-            ExamRollNo = NullIfBlank(registration.ExamRollNumber) ?? NullIfBlank(registration.SymbolNumber),
-            Sgpa = ParseDecimal(registration.Sgpa),
-            Gender = gender,
-            Remark = LedgerRemark(subjects),
-            Subjects = subjects
-        };
-    }
-
-    /// <summary>Fail when a subject failed, Pass when every subject passed, otherwise blank.</summary>
-    private static string? LedgerRemark(List<ExamMarksLedgerMarksDto> subjects)
-    {
-        if (subjects.Count == 0) return null;
-
-        if (subjects.Any(s => string.Equals(s.Remark, "Fail", StringComparison.OrdinalIgnoreCase)))
-            return "Fail";
-
-        return subjects.All(s => string.Equals(s.Remark, "Pass", StringComparison.OrdinalIgnoreCase))
-            ? "Pass"
-            : null;
-    }
-
-    /// <summary>
-    /// The subject code a result is shown under. A result whose subject cannot be
-    /// read (for example one outside the office's subject list) keeps a placeholder,
-    /// so its marks are not dropped from the export.
-    /// </summary>
-    private static string LedgerSubjectCode(ExamSubjectResult result) =>
-        NullIfBlank(result.SubjectOffering?.SubjectCatalog?.SubjectCode)
-        ?? $"#{result.SubjectOfferingId.ToString(CultureInfo.InvariantCulture)}";
 
     private static byte[] BuildExamMarksWorkbook(ExamMarksLedgerDto ledger)
     {

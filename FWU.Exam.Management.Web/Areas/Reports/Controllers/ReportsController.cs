@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Helpers;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Interfaces;
@@ -19,7 +20,8 @@ public class ReportsController(
     IUserContext userContext,
     ISubjectTriplicateService subjectTriplicateService,
     IAttendanceSheetService attendanceSheetService,
-    IDuplicateRecordsReportService duplicateRecordsReportService) : Controller
+    IDuplicateRecordsReportService duplicateRecordsReportService,
+    IResultSummaryReportService resultSummaryReportService) : Controller
 {
     public IActionResult Index()
     {
@@ -84,6 +86,92 @@ public class ReportsController(
     {
         await PopulateSelectLists(filter);
         return View(filter);
+    }
+
+    /// <summary>
+    /// FWUEMIS VwResultSummary: cleared forms, appeared (published results), passed, failed
+    /// and pending per exam schedule and college, with every filter optional.
+    /// </summary>
+    [RequirePermission("reports.resultsummary")]
+    public async Task<IActionResult> ResultSummary(ResultSummaryFilterDto filter)
+    {
+        filter ??= new ResultSummaryFilterDto();
+        var model = await BuildResultSummaryViewModelAsync(filter);
+        model.Report = await resultSummaryReportService.BuildAsync(filter);
+        return View(model);
+    }
+
+    [RequirePermission("reports.resultsummary")]
+    public async Task<IActionResult> ResultSummaryExport(ResultSummaryFilterDto filter)
+    {
+        filter ??= new ResultSummaryFilterDto();
+        var model = await BuildResultSummaryViewModelAsync(filter);
+        var report = await resultSummaryReportService.BuildAsync(filter);
+        var bytes = ResultSummaryExcelExporter.Build(report, model.FilterDescription);
+        var name = $"ResultSummary_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx";
+        return File(bytes, ResultSummaryExcelExporter.ContentType, name);
+    }
+
+    private async Task<ResultSummaryReportViewModel> BuildResultSummaryViewModelAsync(ResultSummaryFilterDto filter)
+    {
+        var academicYears = await context.AcademicYears.AsNoTracking()
+            .OrderByDescending(a => a.AcademicYearCode)
+            .Select(a => new { a.Id, Name = a.AcademicYearName })
+            .ToListAsync();
+        var levels = await context.Levels.AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.LevelDisplayOrder).ThenBy(l => l.LevelName)
+            .Select(l => new { l.Id, Name = l.LevelName })
+            .ToListAsync();
+        var faculties = await context.Faculties.AsNoTracking()
+            .ApplyScope(userContext)
+            .OrderBy(f => f.Name)
+            .Select(f => new { f.Id, f.Name })
+            .ToListAsync();
+        var programs = await context.Programs.AsNoTracking()
+            .ApplyScope(userContext)
+            .Where(p => p.IsActive)
+            .OrderBy(p => p.ProgramName)
+            .Select(p => new { p.Id, Name = p.ProgramName })
+            .ToListAsync();
+        var examTypes = await context.ExamTypes.AsNoTracking()
+            .OrderBy(e => e.Name)
+            .Select(e => new { e.Id, e.Name })
+            .ToListAsync();
+        var colleges = await context.Colleges.AsNoTracking()
+            .ApplyScope(userContext)
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name)
+            .Select(c => new { c.Id, c.Name })
+            .ToListAsync();
+        var semesters = (await context.Semesters.AsNoTracking()
+            .OrderBy(s => s.Number)
+            .ToListAsync())
+            .Select(s => new { s.Id, Name = SemesterDisplayHelper.Format(s) })
+            .ToList();
+
+        var parts = new List<string>();
+        if (filter.AcademicYearId.HasValue) parts.Add("Academic year " + (academicYears.FirstOrDefault(a => a.Id == filter.AcademicYearId)?.Name ?? filter.AcademicYearId.ToString()));
+        if (filter.LevelId.HasValue) parts.Add("Level " + (levels.FirstOrDefault(l => l.Id == filter.LevelId)?.Name ?? filter.LevelId.ToString()));
+        if (filter.FacultyId.HasValue) parts.Add("Faculty " + (faculties.FirstOrDefault(f => f.Id == filter.FacultyId)?.Name ?? filter.FacultyId.ToString()));
+        if (filter.ProgramId.HasValue) parts.Add("Program " + (programs.FirstOrDefault(p => p.Id == filter.ProgramId)?.Name ?? filter.ProgramId.ToString()));
+        if (filter.SemesterId.HasValue) parts.Add(semesters.FirstOrDefault(s => s.Id == filter.SemesterId)?.Name ?? ("Semester " + filter.SemesterId));
+        if (filter.ExamTypeId.HasValue) parts.Add("Exam type " + (examTypes.FirstOrDefault(e => e.Id == filter.ExamTypeId)?.Name ?? filter.ExamTypeId.ToString()));
+        if (filter.CollegeId.HasValue) parts.Add("College " + (colleges.FirstOrDefault(c => c.Id == filter.CollegeId)?.Name ?? filter.CollegeId.ToString()));
+
+        return new ResultSummaryReportViewModel
+        {
+            Filter = filter,
+            AcademicYears = new SelectList(academicYears, "Id", "Name", filter.AcademicYearId),
+            Levels = new SelectList(levels, "Id", "Name", filter.LevelId),
+            Faculties = new SelectList(faculties, "Id", "Name", filter.FacultyId),
+            Programs = new SelectList(programs, "Id", "Name", filter.ProgramId),
+            ExamTypes = new SelectList(examTypes, "Id", "Name", filter.ExamTypeId),
+            Colleges = new SelectList(colleges, "Id", "Name", filter.CollegeId),
+            Semesters = new SelectList(semesters, "Id", "Name", filter.SemesterId),
+            ShowCollegeFilter = userContext.IsSuperAdmin || userContext.IsFacultyAdmin,
+            FilterDescription = string.Join(" · ", parts)
+        };
     }
 
     [RequirePermission("reports.tabulationtriplicate")]
