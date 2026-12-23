@@ -2,6 +2,7 @@ using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Interceptor;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FWU.Exam.Management.Infrastructure.Tests;
@@ -13,7 +14,7 @@ public sealed class TestDb : IDisposable
     public AppDbContext Context { get; }
     public TestTenantContext Tenant { get; }
 
-    public TestDb(TestTenantContext tenant, Action<AppDbContext>? seed = null)
+    public TestDb(TestTenantContext tenant, Action<AppDbContext>? seed = null, params IInterceptor[] interceptors)
     {
         Tenant = tenant;
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -22,6 +23,7 @@ public sealed class TestDb : IDisposable
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
             .AddInterceptors(new TenantSaveChangesInterceptor(tenant, NullLogger<TenantSaveChangesInterceptor>.Instance))
+            .AddInterceptors(interceptors)
             .Options;
 
         Context = new AppDbContext(options, NullLogger<AppDbContext>.Instance, tenant);
