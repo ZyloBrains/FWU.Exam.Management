@@ -1,4 +1,5 @@
 @model InternalMarksSearchResultDto
+@using FWU.Exam.Management.Domain.Enums
 
 @{
     ViewData["Title"] = "Internal Marks";
@@ -124,7 +125,16 @@
                                                 <input type="hidden" name="Students[@i].ExamSubjectResultId" value="@(s.ExamSubjectResultId ?? 0)" />
                                                 <input type="number" name="Students[@i].TheoryInternal" value="@s.TheoryInternal?.ToString("F1")" step="0.1"
                                                        aria-label="Internal marks for @s.StudentName"
-                                                       class="w-full border border-gray-300 rounded px-2 py-1.5 text-base sm:text-sm text-center focus:ring-2 focus:ring-teal-500" />
+                                                       @(s.InternalStatus != MarkStatus.Normal ? "disabled" : "")
+                                                       class="internal-marks-input w-full border border-gray-300 rounded px-2 py-1.5 text-base sm:text-sm text-center focus:ring-2 focus:ring-teal-500" />
+                                                @* A status (absent, not qualified, withheld) replaces the number, as FWUEMIS wrote Abs, NQ or WH in the mark column. *@
+                                                <select name="Students[@i].InternalStatus" aria-label="Internal mark status for @s.StudentName"
+                                                        class="internal-marks-status mt-1 w-full border border-gray-300 rounded px-1 py-1 text-xs focus:ring-2 focus:ring-teal-500">
+                                                    <option value="Normal" selected="@(s.InternalStatus == MarkStatus.Normal)">Marks</option>
+                                                    <option value="Absent" selected="@(s.InternalStatus == MarkStatus.Absent)">Absent (Abs)</option>
+                                                    <option value="NotQualified" selected="@(s.InternalStatus == MarkStatus.NotQualified)">Not qualified (NQ)</option>
+                                                    <option value="Withheld" selected="@(s.InternalStatus == MarkStatus.Withheld)">Withheld (WH)</option>
+                                                </select>
                                             </div>
                                         </td>
                                     </tr>
@@ -381,6 +391,17 @@
 
         $('#SubjectOfferingId').on('change', function () {
             checkSearchReady();
+        });
+
+        // A status (absent, not qualified, withheld) replaces the number: choosing one
+        // empties and locks the marks box; "Marks" unlocks it.
+        $(document).on('change', '.internal-marks-status', function () {
+            var $input = $(this).closest('div').find('.internal-marks-input');
+            if ($(this).val() !== 'Normal') {
+                $input.val('').prop('disabled', true).addClass('bg-gray-100 text-gray-400');
+            } else {
+                $input.prop('disabled', false).removeClass('bg-gray-100 text-gray-400');
+            }
         });
     </script>
 }

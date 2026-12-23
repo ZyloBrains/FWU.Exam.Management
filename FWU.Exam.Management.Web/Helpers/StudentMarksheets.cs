@@ -1,6 +1,8 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Students;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Web.ViewModels;
 
@@ -123,7 +125,14 @@ public static class StudentMarksheets
             .Select(esr =>
             {
                 var gradeLetter = esr.GradeLetter?.Trim().ToUpperInvariant();
-                var isFailed = gradeLetter is "F" or "NG";
+                // FWUEMIS: Abs, Exp, NQ and WH are failed subjects. The token is shown
+                // in its own casing, not upper-cased like a grade.
+                var isToken = esr.MarkStatus != MarkStatus.Normal || MarkStatusRules.IsToken(gradeLetter);
+                if (isToken && MarkStatusRules.TryParse(gradeLetter, out var tokenStatus) && tokenStatus != MarkStatus.Normal)
+                    gradeLetter = MarkStatusRules.Token(tokenStatus);
+                else if (isToken && esr.MarkStatus != MarkStatus.Normal)
+                    gradeLetter = MarkStatusRules.Token(esr.MarkStatus);
+                var isFailed = isToken || gradeLetter is "F" or "NG";
                 var isSubmitted = esr.IsSubmitted;
                 var hasGrade = !string.IsNullOrEmpty(gradeLetter);
 

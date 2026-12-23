@@ -1,4 +1,5 @@
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
@@ -49,6 +50,26 @@ public class ExamSubjectResult : IAuditable, ITenantScoped
     [Range(0, float.MaxValue)]
     [Display(Name = "Obtained Marks Practical Internal")]
     public float? ObtainedMarksPracticalInternal { get; set; }
+
+    /// <summary>Why the theory mark is not a number (absent, expelled, withheld); Normal when it is one.</summary>
+    [Display(Name = "Theory Mark Status")]
+    public MarkStatus TheoryMarkStatus { get; set; }
+
+    /// <summary>Why the practical mark is not a number (absent, not qualified, withheld); Normal when it is one.</summary>
+    [Display(Name = "Practical Mark Status")]
+    public MarkStatus PracticalMarkStatus { get; set; }
+
+    /// <summary>Why the internal marks are not numbers (absent, not qualified, withheld); Normal when they are.</summary>
+    [Display(Name = "Internal Mark Status")]
+    public MarkStatus InternalMarkStatus { get; set; }
+
+    /// <summary>
+    /// The status of the whole subject, combined from the three components by
+    /// <c>MarkStatusRules.Combine</c> whenever grades are assigned. When it is not
+    /// Normal the grade letter is the status token and the subject is failed.
+    /// </summary>
+    [Display(Name = "Mark Status")]
+    public MarkStatus MarkStatus { get; set; }
 
     [MaxLength(3)]
     [Display(Name = "Grade Letter")]

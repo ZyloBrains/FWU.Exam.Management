@@ -372,6 +372,7 @@ public class CollegeAdminMarksService(
                 AcademicYearName = identity?.AcademicYearName ?? "",
                 TheoryInternal = existing?.ObtainedMarksTheoryInternal,
                 PracticalInternal = existing?.ObtainedMarksPracticalInternal,
+                InternalStatus = existing?.InternalMarkStatus ?? MarkStatus.Normal,
                 IsSubmitted = existing?.IsSubmitted ?? false
             };
         }).ToList();
@@ -647,10 +648,17 @@ public class CollegeAdminMarksService(
                     }
                 }
 
-                if (student.TheoryInternal.HasValue)
-                    entity.ObtainedMarksTheoryInternal = student.TheoryInternal;
-                if (student.PracticalInternal.HasValue)
-                    entity.ObtainedMarksPracticalInternal = student.PracticalInternal;
+                // A status (absent, not qualified, withheld) replaces the numbers; "Marks"
+                // with blank boxes keeps the stored numbers, as before.
+                MarkStatusRules.EnsureAllowed(MarkComponent.Internal, student.InternalStatus);
+                entity.InternalMarkStatus = student.InternalStatus;
+                if (student.InternalStatus == MarkStatus.Normal)
+                {
+                    if (student.TheoryInternal.HasValue)
+                        entity.ObtainedMarksTheoryInternal = student.TheoryInternal;
+                    if (student.PracticalInternal.HasValue)
+                        entity.ObtainedMarksPracticalInternal = student.PracticalInternal;
+                }
                 gradeCalculationService.AssignGrades(entity, gradingOffering, entity.IsSupplementary);
 
                 if (dto.SubmitAll || student.IsSubmitted)
@@ -817,6 +825,10 @@ public class CollegeAdminMarksService(
                 PracticalInternal = existing?.ObtainedMarksPracticalInternal,
                 TotalMarks = existing?.ObtainedMarks,
                 GradeLetter = existing?.GradeLetter,
+                TheoryStatus = existing?.TheoryMarkStatus ?? MarkStatus.Normal,
+                PracticalStatus = existing?.PracticalMarkStatus ?? MarkStatus.Normal,
+                InternalStatus = existing?.InternalMarkStatus ?? MarkStatus.Normal,
+                MarkStatus = existing?.MarkStatus ?? MarkStatus.Normal,
                 IsSubmitted = existing?.IsSubmitted ?? false
             };
         }).ToList();
@@ -992,12 +1004,16 @@ public class CollegeAdminMarksService(
                 if (isReExam && existing != null && existing.SubjectOfferingId != subjectOfferingId)
                     gradingOffering = existing.SubjectOffering ?? subjectOffering;
 
-                float? theoryMarks = float.TryParse(theoryStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var tVal) ? tVal : null;
-                float? theoryConfirmMarks = float.TryParse(theoryConfirmStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var tcVal) ? tcVal : null;
-                float? practicalMarks = float.TryParse(practicalStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var pVal) ? pVal : null;
-                float? practicalConfirmMarks = float.TryParse(practicalConfirmStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var pcVal) ? pcVal : null;
-                float? theoryInternal = float.TryParse(theoryInternalStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var tiVal) ? tiVal : null;
-                float? practicalInternal = float.TryParse(practicalInternalStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var piVal) ? piVal : null;
+                // A cell may hold a number or a status token (Abs, Exp, NQ, WH), as in
+                // FWUEMIS sheets. The token sets the component's status and leaves the
+                // mark empty.
+                var theoryMarks = ParseMarkCell(theoryStr, MarkComponent.Theory, out var theoryStatus);
+                var theoryConfirmMarks = ParseMarkCell(theoryConfirmStr, MarkComponent.Theory, out _);
+                var practicalMarks = ParseMarkCell(practicalStr, MarkComponent.Practical, out var practicalStatus);
+                var practicalConfirmMarks = ParseMarkCell(practicalConfirmStr, MarkComponent.Practical, out _);
+                var theoryInternal = ParseMarkCell(theoryInternalStr, MarkComponent.Internal, out var internalStatus);
+                var practicalInternal = ParseMarkCell(practicalInternalStr, MarkComponent.Internal, out var practicalInternalStatus);
+                if (internalStatus == MarkStatus.Normal) internalStatus = practicalInternalStatus;
 
                 int? schemeId = isReExam
                     ? importBatchSchemes.GetValueOrDefault(examReg.Id)
@@ -1012,6 +1028,9 @@ public class CollegeAdminMarksService(
                     existing.ObtainedMarksPracticalConfirm = practicalConfirmMarks;
                     existing.ObtainedMarksTheoryInternal = theoryInternal;
                     existing.ObtainedMarksPracticalInternal = practicalInternal;
+                    existing.TheoryMarkStatus = theoryStatus;
+                    existing.PracticalMarkStatus = practicalStatus;
+                    existing.InternalMarkStatus = internalStatus;
                     if (!existing.GradingSchemeId.HasValue) existing.GradingSchemeId = schemeId;
                     gradeCalculationService.AssignGrades(existing, gradingOffering, existing.IsSupplementary);
                 }
@@ -1031,6 +1050,9 @@ public class CollegeAdminMarksService(
                         ObtainedMarksPracticalConfirm = practicalConfirmMarks,
                         ObtainedMarksTheoryInternal = theoryInternal,
                         ObtainedMarksPracticalInternal = practicalInternal,
+                        TheoryMarkStatus = theoryStatus,
+                        PracticalMarkStatus = practicalStatus,
+                        InternalMarkStatus = internalStatus,
                         IsActive = true,
                         IsSubmitted = false
                     };
@@ -1218,17 +1240,18 @@ public class CollegeAdminMarksService(
             ws.Cell(row, 2).Value = name ?? "";
             ws.Cell(row, 3).Value = er.ExamRollNumber ?? "";
             ws.Cell(row, 4).Value = regNo ?? "";
-            ws.Cell(row, 5).Value = result?.ObtainedMarksTheory ?? 0;
-            ws.Cell(row, 6).Value = result?.ObtainedMarksTheoryConfirm ?? 0;
-            ws.Cell(row, 7).Value = result?.ObtainedMarksPractical ?? 0;
-            ws.Cell(row, 8).Value = result?.ObtainedMarksPracticalConfirm ?? 0;
-            ws.Cell(row, 9).Value = result?.ObtainedMarksTheoryInternal?.ToString() ?? "";
-            ws.Cell(row, 10).Value = result?.ObtainedMarksPracticalInternal?.ToString() ?? "";
+            // A component with a status shows its token (Abs, Exp, NQ, WH) in place of a number.
+            SetMarkCell(ws.Cell(row, 5), result?.ObtainedMarksTheory ?? 0, result?.TheoryMarkStatus ?? MarkStatus.Normal);
+            SetMarkCell(ws.Cell(row, 6), result?.ObtainedMarksTheoryConfirm ?? 0, result?.TheoryMarkStatus ?? MarkStatus.Normal);
+            SetMarkCell(ws.Cell(row, 7), result?.ObtainedMarksPractical ?? 0, result?.PracticalMarkStatus ?? MarkStatus.Normal);
+            SetMarkCell(ws.Cell(row, 8), result?.ObtainedMarksPracticalConfirm ?? 0, result?.PracticalMarkStatus ?? MarkStatus.Normal);
+            SetMarkCell(ws.Cell(row, 9), result?.ObtainedMarksTheoryInternal, result?.InternalMarkStatus ?? MarkStatus.Normal);
+            SetMarkCell(ws.Cell(row, 10), result?.ObtainedMarksPracticalInternal, result?.InternalMarkStatus ?? MarkStatus.Normal);
             ws.Cell(row, 11).Value = result?.ObtainedMarks?.ToString() ?? "";
             ws.Cell(row, 12).Value = result?.GradeLetter ?? "";
             ws.Cell(row, 13).Value = result == null
                 ? ""
-                : gradeCalculationService.IsStudentPassing(result.ObtainedMarksTheory, result.ObtainedMarksPractical, subjectOffering) ? "Pass" : "Fail";
+                : gradeCalculationService.IsStudentPassing(result, subjectOffering) ? "Pass" : "Fail";
             ws.Cell(row, 14).Value = result?.IsSubmitted == true ? "Yes" : "No";
 
             row++;
@@ -1239,6 +1262,36 @@ public class CollegeAdminMarksService(
         using var ms = new MemoryStream();
         workbook.SaveAs(ms);
         return ms.ToArray();
+    }
+
+    /// <summary>
+    /// A mark cell of an uploaded sheet: a number, a status token (Abs, Exp, NQ, WH) or
+    /// blank. A token that may not be written on the component is an error, as a
+    /// number above the full marks would be.
+    /// </summary>
+    private static float? ParseMarkCell(string raw, MarkComponent component, out MarkStatus status)
+    {
+        status = MarkStatus.Normal;
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+
+        if (MarkStatusRules.TryParse(raw, out var parsed))
+        {
+            MarkStatusRules.EnsureAllowed(component, parsed);
+            status = parsed;
+            return null;
+        }
+
+        return float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static void SetMarkCell(IXLCell cell, float? value, MarkStatus status)
+    {
+        if (status != MarkStatus.Normal)
+            cell.Value = MarkStatusRules.Token(status) ?? "";
+        else if (value.HasValue)
+            cell.Value = value.Value;
+        else
+            cell.Value = "";
     }
 
     private IQueryable<ExamSchedule> ScopedScheduleQuery(int effectiveCollegeId)

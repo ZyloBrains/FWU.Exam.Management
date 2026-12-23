@@ -229,13 +229,14 @@ public static class ExamMarksLedgerPdfExporter
 
                     foreach (var (label, _) in Components(subject))
                     {
-                        var value = label switch
+                        // The number, or the FWUEMIS token (Abs, Exp, NQ, WH) when the component has a status.
+                        var text = label switch
                         {
-                            "TH" => marks?.Theory,
-                            "IR" => marks?.Internal,
-                            _ => marks?.Practical
+                            "TH" => marks?.TheoryText,
+                            "IR" => marks?.InternalText,
+                            _ => marks?.PracticalText
                         };
-                        table.Cell().Element(c => BodyCell(c, notTaken)).AlignRight().Text(FormatMark(value));
+                        table.Cell().Element(c => BodyCell(c, notTaken)).AlignRight().Text(text ?? "");
                     }
 
                     table.Cell().Element(c => BodyCell(c, notTaken)).AlignRight().Text(FormatMark(marks?.Total)).SemiBold();

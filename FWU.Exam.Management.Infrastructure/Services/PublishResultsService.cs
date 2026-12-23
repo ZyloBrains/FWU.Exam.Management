@@ -1,9 +1,11 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Entities.Subjects;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data;
@@ -183,12 +185,33 @@ public class PublishResultsService(
                 var totalMarks = gradeCalculationService.CalculateTotalMarks(
                     theory, practical, theoryInternal, practicalInternal);
 
-                var overall = gradeCalculationService.CalculateGrade(totalMarks, offering, gradingScheme);
+                // FWUEMIS: a subject with a mark status (absent, expelled, not qualified,
+                // withheld) is graded with its token, carries grade point 0 into the
+                // SGPA like an F, and fails the student.
+                var markStatus = MarkStatusRules.Combine(result.TheoryMarkStatus, result.PracticalMarkStatus, result.InternalMarkStatus);
 
-                decimal? gradePoint = null;
-                if (gradingScheme != null && !string.IsNullOrEmpty(overall.GradeLetter))
+                GradeResult overall;
+                decimal? gradePoint;
+                if (markStatus != MarkStatus.Normal)
                 {
-                    gradePoint = gradeCalculationService.GetGradePointValue(overall.GradeLetter, gradingScheme);
+                    overall = new GradeResult
+                    {
+                        GradeLetter = MarkStatusRules.Token(markStatus)!,
+                        GradePoint = 0m,
+                        IsPass = false,
+                        Remark = "Fail"
+                    };
+                    gradePoint = 0m;
+                }
+                else
+                {
+                    overall = gradeCalculationService.CalculateGrade(totalMarks, offering, gradingScheme);
+
+                    gradePoint = null;
+                    if (gradingScheme != null && !string.IsNullOrEmpty(overall.GradeLetter))
+                    {
+                        gradePoint = gradeCalculationService.GetGradePointValue(overall.GradeLetter, gradingScheme);
+                    }
                 }
 
                 if (gradePoint.HasValue && creditHours > 0)
@@ -199,7 +222,7 @@ public class PublishResultsService(
 
                 if (reg.IsSupplementary)
                 {
-                    if (!gradeCalculationService.IsStudentPassing(theory, practical, offering, true))
+                    if (!gradeCalculationService.IsStudentPassing(result, offering, true))
                         hasFail = true;
                 }
                 else
@@ -209,7 +232,8 @@ public class PublishResultsService(
 
                 // The grade stored with the result is the one the student's marksheet shows.
                 var storedLetter = result.GradeLetter?.Trim().ToUpperInvariant();
-                var storedDefinition = string.IsNullOrEmpty(storedLetter)
+                var storedIsToken = MarkStatusRules.IsToken(storedLetter);
+                var storedDefinition = string.IsNullOrEmpty(storedLetter) || storedIsToken
                     ? null
                     : gradingScheme?.GradeDefinitions?
                         .FirstOrDefault(gd => string.Equals(gd.GradeLetter?.Trim(), storedLetter, StringComparison.OrdinalIgnoreCase));
@@ -225,11 +249,18 @@ public class PublishResultsService(
                     InternalMarks = theoryInternal,
                     PracticalMarks = practical,
                     TotalMarks = totalMarks,
+                    TheoryStatus = result.TheoryMarkStatus,
+                    PracticalStatus = result.PracticalMarkStatus,
+                    InternalStatus = result.InternalMarkStatus,
+                    MarkStatus = markStatus,
                     GradeLetter = overall.GradeLetter,
                     GradePoint = gradePoint,
-                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null : storedLetter,
-                    StoredGradePoint = storedDefinition?.GradePoint,
-                    StoredGradeIsPass = storedDefinition?.IsPass
+                    // A stored token is shown as the token itself, in FWUEMIS casing.
+                    StoredGradeLetter = string.IsNullOrEmpty(storedLetter) ? null
+                        : storedIsToken && MarkStatusRules.TryParse(storedLetter, out var storedStatus) ? MarkStatusRules.Token(storedStatus)
+                        : storedLetter,
+                    StoredGradePoint = storedIsToken ? 0m : storedDefinition?.GradePoint,
+                    StoredGradeIsPass = storedIsToken ? false : storedDefinition?.IsPass
                 });
             }
 

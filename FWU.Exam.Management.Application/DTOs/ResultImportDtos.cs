@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 /// <summary>
@@ -202,6 +204,19 @@ public class ResultImportRowDto
     public float? TheoryMarks { get; set; }
     public float? PracticalMarks { get; set; }
     public float? InternalMarks { get; set; }
+
+    /// <summary>The token read in the theory mark cell (Abs, Exp, WH); Normal when the cell is a number or blank.</summary>
+    public MarkStatus TheoryStatus { get; set; }
+
+    /// <summary>The token read in the practical mark cell (Abs, NQ, WH); Normal when the cell is a number or blank.</summary>
+    public MarkStatus PracticalStatus { get; set; }
+
+    /// <summary>The token read in the internal mark cell (Abs, NQ, WH); Normal when the cell is a number or blank.</summary>
+    public MarkStatus InternalStatus { get; set; }
+
+    /// <summary>The subject's status from the three cells, by the FWUEMIS precedence.</summary>
+    public MarkStatus CombinedStatus => Domain.Constants.MarkStatusRules.Combine(TheoryStatus, PracticalStatus, InternalStatus);
+
     public string GradeLetter { get; set; } = string.Empty;
     public decimal? GradePoint { get; set; }
     public decimal? Sgpa { get; set; }

@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Web.Authorization;
@@ -161,7 +162,7 @@ public class PracticalMarksController(IPracticalMarksService practicalMarksServi
     public IActionResult ExportPracticalMarksPreview([FromForm] PracticalMarksSaveDto dto, string? format, string? subjectName, string? context)
     {
         var rows = dto.Students
-            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.Practical))
+            .Select(s => MarksPreviewRow.Create(s.StudentName, s.RegistrationNumber, s.SymbolNumber, s.Practical, MarkStatusRules.Token(s.PracticalStatus)))
             .ToList();
 
         const string marksColumn = "Practical Marks";

@@ -1,5 +1,6 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -363,6 +364,7 @@ public class PracticalMarksService(
                 SymbolNumber = er.SymbolNumber ?? er.ExamRollNumber ?? "",
                 AcademicYearName = identity?.AcademicYearName ?? "",
                 Practical = existing?.ObtainedMarksPractical,
+                PracticalStatus = existing?.PracticalMarkStatus ?? MarkStatus.Normal,
                 IsSubmitted = existing?.IsSubmitted ?? false
             };
         }).ToList();
@@ -505,7 +507,11 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                     }
                 }
 
-                if (student.Practical.HasValue)
+                // A status (absent, not qualified, withheld) replaces the number; "Marks"
+                // with a blank box keeps the stored number, as before.
+                MarkStatusRules.EnsureAllowed(MarkComponent.Practical, student.PracticalStatus);
+                entity.PracticalMarkStatus = student.PracticalStatus;
+                if (student.PracticalStatus == MarkStatus.Normal && student.Practical.HasValue)
                     entity.ObtainedMarksPractical = student.Practical;
                 gradeCalculationService.AssignGrades(entity, gradingOffering, entity.IsSupplementary);
 

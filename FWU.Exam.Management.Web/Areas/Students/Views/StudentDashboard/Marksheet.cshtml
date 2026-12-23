@@ -154,7 +154,7 @@
                                         "B+" or "B" => "bg-blue-100 text-blue-700",
                                         "C+" or "C" => "bg-yellow-100 text-yellow-700",
                                         "D" => "bg-orange-100 text-orange-700",
-                                        "F" => "bg-red-100 text-red-700",
+                                        "F" or "Abs" or "Exp" or "NQ" or "WH" => "bg-red-100 text-red-700",
                                         _ => "bg-gray-100 text-gray-600"
                                     };
                                     var statusClass = subject.Status == "Pass" ? "bg-emerald-100 text-emerald-700" :
@@ -230,7 +230,7 @@
                             mobileIdx++;
                             var borderClass = subject.Status == "Fail" ? "border-l-4 border-l-red-400" :
                                                subject.Status == "Pending" ? "border-l-4 border-l-amber-400" : "";
-                            var gradeColor = subject.Grade == "F" ? "text-red-700" : "text-gray-800";
+                            var gradeColor = subject.Grade is "F" or "Abs" or "Exp" or "NQ" or "WH" ? "text-red-700" : "text-gray-800";
                             var statusClass = subject.Status == "Pass" ? "bg-emerald-100 text-emerald-700" :
                                                subject.Status == "Fail" ? "bg-red-100 text-red-700" :
                                                "bg-amber-100 text-amber-700";

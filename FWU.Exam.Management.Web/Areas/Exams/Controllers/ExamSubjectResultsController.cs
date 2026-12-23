@@ -48,7 +48,7 @@ public class ExamSubjectResultsController(
     [HttpPost]
     [RequirePermission("examsubjectresults.create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
+    public async Task<IActionResult> Create([Bind("ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,TheoryMarkStatus,PracticalMarkStatus,InternalMarkStatus,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
     {
         if (ModelState.IsValid)
         {
@@ -85,7 +85,7 @@ public class ExamSubjectResultsController(
     [HttpPost]
     [RequirePermission("examsubjectresults.edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,ExamRegistrationId,ExamTypeId,SubjectOfferingId,ExamScheduleId,ObtainedMarksTheory,ObtainedMarksTheoryConfirm,ObtainedMarksPractical,ObtainedMarksPracticalConfirm,ObtainedMarksTheoryInternal,ObtainedMarksPracticalInternal,TheoryMarkStatus,PracticalMarkStatus,InternalMarkStatus,GradeLetter,Remarks,IsActive,IsSubmitted,ObtainedMarks")] ExamSubjectResult examSubjectResult)
     {
         if (id != examSubjectResult.Id) return NotFound();
 

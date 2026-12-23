@@ -625,6 +625,9 @@ public class StudentDashboardService(
             float? carriedPractical = null;
             float? carriedPracticalInternal = null;
             float? carriedTheory = null;
+            var carriedPracticalStatus = MarkStatus.Normal;
+            var carriedTheoryStatus = MarkStatus.Normal;
+            var carriedInternalStatus = MarkStatus.Normal;
             float? carriedTheoryInternal = null;
 
             var legs = ResolveRegistrationLegs(subjectLegs, offeringId, offering);
@@ -645,6 +648,11 @@ public class StudentDashboardService(
                     carriedTheory = retakesTheory ? null : previousResult.ObtainedMarksTheory;
                     carriedPracticalInternal = previousResult.ObtainedMarksPracticalInternal;
                     carriedTheoryInternal = previousResult.ObtainedMarksTheoryInternal;
+                    // A status (absent, not qualified, withheld) travels with the mark it
+                    // stands for; a re-sat leg starts without one.
+                    carriedPracticalStatus = retakesPractical ? MarkStatus.Normal : previousResult.PracticalMarkStatus;
+                    carriedTheoryStatus = retakesTheory ? MarkStatus.Normal : previousResult.TheoryMarkStatus;
+                    carriedInternalStatus = previousResult.InternalMarkStatus;
                 }
             }
 
@@ -663,7 +671,11 @@ public class StudentDashboardService(
                 ObtainedMarksTheory = carriedTheory,
                 ObtainedMarksPractical = carriedPractical,
                 ObtainedMarksPracticalInternal = carriedPracticalInternal,
-                ObtainedMarksTheoryInternal = carriedTheoryInternal
+                ObtainedMarksTheoryInternal = carriedTheoryInternal,
+                TheoryMarkStatus = carriedTheoryStatus,
+                PracticalMarkStatus = carriedPracticalStatus,
+                InternalMarkStatus = carriedInternalStatus,
+                MarkStatus = MarkStatusRules.Combine(carriedTheoryStatus, carriedPracticalStatus, carriedInternalStatus)
             });
         }
 
@@ -1344,6 +1356,9 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             float? carriedPractical = null;
             float? carriedPracticalInternal = null;
             float? carriedTheory = null;
+            var carriedPracticalStatus = MarkStatus.Normal;
+            var carriedTheoryStatus = MarkStatus.Normal;
+            var carriedInternalStatus = MarkStatus.Normal;
             float? carriedTheoryInternal = null;
 
             var legs = ResolveRegistrationLegs(subjectLegs, subjectOfferingId, subjectOffering);
@@ -1364,6 +1379,11 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
                     carriedTheory = retakesTheory ? null : previousResult.ObtainedMarksTheory;
                     carriedPracticalInternal = previousResult.ObtainedMarksPracticalInternal;
                     carriedTheoryInternal = previousResult.ObtainedMarksTheoryInternal;
+                    // A status (absent, not qualified, withheld) travels with the mark it
+                    // stands for; a re-sat leg starts without one.
+                    carriedPracticalStatus = retakesPractical ? MarkStatus.Normal : previousResult.PracticalMarkStatus;
+                    carriedTheoryStatus = retakesTheory ? MarkStatus.Normal : previousResult.TheoryMarkStatus;
+                    carriedInternalStatus = previousResult.InternalMarkStatus;
                 }
             }
 
@@ -1383,7 +1403,11 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
                 ObtainedMarksTheory = carriedTheory,
                 ObtainedMarksPractical = carriedPractical,
                 ObtainedMarksPracticalInternal = carriedPracticalInternal,
-                ObtainedMarksTheoryInternal = carriedTheoryInternal
+                ObtainedMarksTheoryInternal = carriedTheoryInternal,
+                TheoryMarkStatus = carriedTheoryStatus,
+                PracticalMarkStatus = carriedPracticalStatus,
+                InternalMarkStatus = carriedInternalStatus,
+                MarkStatus = MarkStatusRules.Combine(carriedTheoryStatus, carriedPracticalStatus, carriedInternalStatus)
             });
         }
 
