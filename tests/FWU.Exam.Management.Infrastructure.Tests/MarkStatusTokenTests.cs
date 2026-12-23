@@ -391,7 +391,7 @@ public class MarkStatusTokenTests
             row.GradeLetter = "Abs";
             ctx.ExamSubjectResults.Add(row);
         });
-        var service = new PublishResultsService(db.Context, new GradeCalculationService(db.Context));
+        var service = new PublishResultsService(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
         var preview = await service.GetPreviewAsync(MarksEntryTestSeed.ScheduleId, TestData.CollegeId);
 

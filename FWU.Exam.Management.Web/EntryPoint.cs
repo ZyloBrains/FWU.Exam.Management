@@ -352,6 +352,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<ICertificateRegisterService, CertificateRegisterService>();
         builder.Services.AddScoped<IMarksLedgerReportService, MarksLedgerReportService>();
         builder.Services.AddScoped<IResultSummaryReportService, ResultSummaryReportService>();
+        builder.Services.AddScoped<ITenantSettingsService, TenantSettingsService>();
         builder.Services.AddScoped<IAuditLogService, AuditLogService>();
         builder.Services.AddScoped<IAuditLogWriter, AuditLogWriter>();
         builder.Services.AddScoped<IExamRollNumberService, ExamRollNumberService>();

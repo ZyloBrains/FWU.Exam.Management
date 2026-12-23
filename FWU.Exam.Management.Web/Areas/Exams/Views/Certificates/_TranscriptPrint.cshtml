@@ -41,7 +41,7 @@
                 {
                     <tr>
                         <td class="left code">@(s.SubjectCode ?? "-")</td>
-                        <td class="left">@(s.SubjectName ?? "-")</td>
+                        <td class="left">@(s.SubjectName ?? "-")@if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(s.SubjectNameNepali)) { <br /><span class="nep">@s.SubjectNameNepali</span> }</td>
                         <td>@Credits(s.CreditHours)</td>
                         <td>@(s.TheoryMarks ?? "-")</td>
                         <td>@(s.PracticalMarks ?? "-")</td>
@@ -65,7 +65,7 @@
     <div class="cert-summary">
         <span>Completion Year: @(Model.CompletionYear ?? "-")</span>
         <span>CGPA: @Cgpa(Model.Cgpa)</span>
-        <span>Division: @(Model.Division ?? "-") @if (!string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="nep">(@Model.DivisionNepali)</span> }</span>
+        <span>Division: @(Model.Division ?? "-") @if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="nep">(@Model.DivisionNepali)</span> }</span>
     </div>
 
     @await Html.PartialAsync("_CertificateFooter", Model)

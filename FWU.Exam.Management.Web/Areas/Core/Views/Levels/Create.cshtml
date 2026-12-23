@@ -39,6 +39,12 @@
                     <input asp-for="LevelName" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500" placeholder="Enter level name" />
                     <span asp-validation-for="LevelName" class="text-xs text-red-500 mt-1 block"></span>
                 </div>
+                <div>
+                    <label asp-for="LevelNameNepali" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Level Name (Nepali)</label>
+                    <input asp-for="LevelNameNepali" lang="ne" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500" placeholder="Level Name (Nepali)" />
+                    <p class="text-xs text-gray-500 mt-1">Printed on Nepali certificates.</p>
+                    <span asp-validation-for="LevelNameNepali" class="text-xs text-red-500 mt-1 block"></span>
+                </div>
                 <div class="md:col-span-2">
                     <label asp-for="Remarks" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
                     <textarea asp-for="Remarks" rows="3" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500" placeholder="Enter remarks (optional)"></textarea>

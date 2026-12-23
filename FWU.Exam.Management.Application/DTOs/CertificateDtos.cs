@@ -49,8 +49,12 @@ public class CertificateStudentSummaryDto
     public string? Gender { get; set; }
     public int? ProgramId { get; set; }
     public string? ProgramName { get; set; }
+    public string? ProgramNameNepali { get; set; }
+    public string? DegreeNameNepali { get; set; }
     public string? LevelName { get; set; }
+    public string? LevelNameNepali { get; set; }
     public string? FacultyName { get; set; }
+    public string? FacultyNameNepali { get; set; }
     public string? CollegeName { get; set; }
     public string? CollegeNameNepali { get; set; }
     public string? AcademicYearName { get; set; }
@@ -115,6 +119,9 @@ public class CertificatePrintDto
     public string? LogoPath { get; set; }
     public string? ControllerSignaturePath { get; set; }
 
+    /// <summary>Office setting: print the Nepali names (program, degree, level, faculty, college, subjects, division) under the English ones.</summary>
+    public bool PrintNepaliNames { get; set; }
+
     public CertificateStudentSummaryDto Student { get; set; } = new();
     public string? CompletionYear { get; set; }
     public decimal? Cgpa { get; set; }
@@ -143,6 +150,7 @@ public class CertificatePrintSubjectDto
 {
     public string? SubjectCode { get; set; }
     public string? SubjectName { get; set; }
+    public string? SubjectNameNepali { get; set; }
     public float? CreditHours { get; set; }
     public string? TheoryMarks { get; set; }
     public string? PracticalMarks { get; set; }

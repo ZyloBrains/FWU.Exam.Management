@@ -32,7 +32,18 @@
     <div><span class="cert-label">Registration No.:</span> @(Model.Student.RegistrationNumber ?? "-")</div>
     <div><span class="cert-label">Date of Birth (BS):</span> @(Model.Student.DateOfBirthBs ?? "-")</div>
     <div><span class="cert-label">Program:</span> @(Model.Student.ProgramName ?? "-")</div>
+    @if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.ProgramNameNepali))
+    {
+        <div><span class="cert-label">कार्यक्रम:</span> <span class="cert-nep">@Model.Student.ProgramNameNepali</span></div>
+    }
     <div><span class="cert-label">Level / Faculty:</span> @(Model.Student.LevelName ?? "-") / @(Model.Student.FacultyName ?? "-")</div>
+    @if (Model.PrintNepaliNames && (!string.IsNullOrWhiteSpace(Model.Student.LevelNameNepali) || !string.IsNullOrWhiteSpace(Model.Student.FacultyNameNepali)))
+    {
+        <div><span class="cert-label">तह / संकाय:</span> <span class="cert-nep">@(Model.Student.LevelNameNepali ?? "-") / @(Model.Student.FacultyNameNepali ?? "-")</span></div>
+    }
     <div><span class="cert-label">College:</span> @(Model.Student.CollegeName ?? "-")</div>
-    <div><span class="cert-label">क्याम्पस:</span> <span class="cert-nep">@(Model.Student.CollegeNameNepali ?? "-")</span></div>
+    @if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.CollegeNameNepali))
+    {
+        <div><span class="cert-label">क्याम्पस:</span> <span class="cert-nep">@Model.Student.CollegeNameNepali</span></div>
+    }
 </div>

@@ -147,7 +147,7 @@ public class ProgramsController(IProgramService programService, ISemesterService
     [RequirePermission("programs.create")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,LevelId,BoardId,ProgramCode,ProgramName,ShortName,Duration,GrandTotalMarks,HasMultipleIntakes,NumberOfSeats,ScholarshipSeats,Remarks,IsActive,RollNumberPrefix")] Program program)
+    public async Task<IActionResult> Create([Bind("Id,LevelId,BoardId,ProgramCode,ProgramName,ProgramNameNepali,DegreeNameNepali,ShortName,Duration,GrandTotalMarks,HasMultipleIntakes,NumberOfSeats,ScholarshipSeats,Remarks,IsActive,RollNumberPrefix")] Program program)
     {
         if (ModelState.IsValid)
         {
@@ -179,7 +179,7 @@ public class ProgramsController(IProgramService programService, ISemesterService
     [RequirePermission("programs.edit")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,BoardId,ProgramCode,ProgramName,ShortName,Duration,GrandTotalMarks,HasMultipleIntakes,NumberOfSeats,ScholarshipSeats,Remarks,IsActive,RollNumberPrefix")] Program program)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelId,BoardId,ProgramCode,ProgramName,ProgramNameNepali,DegreeNameNepali,ShortName,Duration,GrandTotalMarks,HasMultipleIntakes,NumberOfSeats,ScholarshipSeats,Remarks,IsActive,RollNumberPrefix")] Program program)
     {
         if (id != program.Id) return NotFound();
 

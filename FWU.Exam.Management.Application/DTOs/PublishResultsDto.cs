@@ -35,6 +35,12 @@ public class PublishResultsPreviewDto
     /// republished until they are unlocked.
     /// </summary>
     public int ConfirmedCount { get; set; }
+
+    /// <summary>Office setting (FWUEMIS IsDoubleEntry): every theory and practical mark needs an agreeing second entry before publishing.</summary>
+    public bool RequiresDoubleEntry { get; set; }
+
+    /// <summary>Subjects, over all students, whose theory or practical mark has no agreeing second entry.</summary>
+    public int NotDoubleEnteredCount { get; set; }
 }
 
 public class PublishResultsStudentDto
@@ -121,6 +127,12 @@ public class PublishResultsSubjectDto
 
     public bool StoredGradeDiffers =>
         !string.Equals(StoredGradeLetter?.Trim(), GradeLetter?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when every entered theory and practical mark has a confirming second entry equal
+    /// to it (FWUEMIS double entry). A mark not entered, or replaced by a status, needs none.
+    /// </summary>
+    public bool IsDoubleEntered { get; set; } = true;
 }
 
 public class PublishResultsConfirmDto

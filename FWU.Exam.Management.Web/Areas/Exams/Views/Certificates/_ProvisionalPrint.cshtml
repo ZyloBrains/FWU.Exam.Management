@@ -10,14 +10,15 @@
         This is to certify that <span class="cert-strong">@Model.Student.StudentName</span>
         @if (!string.IsNullOrWhiteSpace(Model.Student.StudentNameNepali)) { <span class="cert-nep">(@Model.Student.StudentNameNepali)</span> },
         Registration No. <span class="cert-strong">@(Model.Student.RegistrationNumber ?? "-")</span>,
-        a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>,
+        a student of <span class="cert-strong">@(Model.Student.CollegeName ?? "-")</span>@if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.CollegeNameNepali)) { <span class="cert-nep"> (@Model.Student.CollegeNameNepali)</span> },
         has completed all the requirements of the program
         <span class="cert-strong">@(Model.Student.ProgramName ?? "-")</span>
-        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-")) of this University
+        @if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.Student.DegreeNameNepali ?? Model.Student.ProgramNameNepali)) { <span class="cert-nep">(@(Model.Student.DegreeNameNepali ?? Model.Student.ProgramNameNepali))</span> }
+        (@(Model.Student.LevelName ?? "-"), @(Model.Student.FacultyName ?? "-"))@if (Model.PrintNepaliNames && (!string.IsNullOrWhiteSpace(Model.Student.LevelNameNepali) || !string.IsNullOrWhiteSpace(Model.Student.FacultyNameNepali))) { <span class="cert-nep"> (@(Model.Student.LevelNameNepali ?? "-"), @(Model.Student.FacultyNameNepali ?? "-"))</span> } of this University
         in the year <span class="cert-strong">@(Model.CompletionYear ?? "-")</span>,
         securing a Cumulative Grade Point Average of <span class="cert-strong">@Cgpa(Model.Cgpa)</span>
         in the <span class="cert-strong">@(Model.Division ?? "-")</span>
-        @if (!string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="cert-nep">(@Model.DivisionNepali)</span> }
+        @if (Model.PrintNepaliNames && !string.IsNullOrWhiteSpace(Model.DivisionNepali)) { <span class="cert-nep">(@Model.DivisionNepali)</span> }
         division.
     </p>
     <p class="cert-body">

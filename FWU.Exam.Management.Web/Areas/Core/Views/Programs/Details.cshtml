@@ -42,6 +42,10 @@
                 <div>
                     <p class="text-xs sm:text-sm font-medium text-gray-600">Program Name</p>
                     <p class="mt-1 text-gray-800 font-semibold">@Html.DisplayFor(model => model.ProgramName)</p>
+                    @if (!string.IsNullOrWhiteSpace(Model.ProgramNameNepali) || !string.IsNullOrWhiteSpace(Model.DegreeNameNepali))
+                    {
+                        <p class="mt-1 text-sm text-gray-600" lang="ne">@Model.ProgramNameNepali @(string.IsNullOrWhiteSpace(Model.DegreeNameNepali) ? "" : $"({Model.DegreeNameNepali})")</p>
+                    }
                 </div>
                 <div>
                     <p class="text-xs sm:text-sm font-medium text-gray-600">Roll Number Prefix</p>

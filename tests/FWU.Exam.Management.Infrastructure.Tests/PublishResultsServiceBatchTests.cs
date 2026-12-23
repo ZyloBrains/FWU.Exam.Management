@@ -8,7 +8,7 @@ namespace FWU.Exam.Management.Infrastructure.Tests;
 public class PublishResultsServiceBatchTests
 {
     private static PublishResultsService CreateService(TestDb db) =>
-        new(db.Context, new GradeCalculationService(db.Context));
+        new(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
 
     private static ExamRegistration PartialRegistration(int id, int scheduleId, int voucherId)
     {

@@ -15,7 +15,8 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 
 public class PublishResultsService(
     AppDbContext context,
-    IGradeCalculationService gradeCalculationService) : IPublishResultsService
+    IGradeCalculationService gradeCalculationService,
+    ITenantSettingsService tenantSettingsService) : IPublishResultsService
 {
     /// <summary>
     /// Every result this service publishes carries this master id. Results that reached the
@@ -41,6 +42,9 @@ public class PublishResultsService(
             .FirstOrDefaultAsync(s => s.Id == examScheduleId);
 
         if (schedule == null) return null;
+
+        // Office settings (FWUEMIS GlobalSetting): double entry before publishing.
+        var settings = await tenantSettingsService.GetAsync(schedule.TenantId);
 
         var college = await context.Colleges
             .AsNoTracking()
@@ -259,7 +263,9 @@ public class PublishResultsService(
                         : storedIsToken && MarkStatusRules.TryParse(storedLetter, out var storedStatus) ? MarkStatusRules.Token(storedStatus)
                         : storedLetter,
                     StoredGradePoint = storedIsToken ? 0m : storedDefinition?.GradePoint,
-                    StoredGradeIsPass = storedIsToken ? false : storedDefinition?.IsPass
+                    StoredGradeIsPass = storedIsToken ? false : storedDefinition?.IsPass,
+                    IsDoubleEntered = SameEntry(theory, result.ObtainedMarksTheoryConfirm)
+                                      && SameEntry(practical, result.ObtainedMarksPracticalConfirm)
                 });
             }
 
@@ -302,9 +308,15 @@ public class PublishResultsService(
             NotClearedCount = notClearedCount,
             NotPublishedHereCount = notPublishedHereCount,
             SubjectsCount = subjectOfferings.Count,
-            ConfirmedCount = students.Count(s => s.IsResultConfirmed)
+            ConfirmedCount = students.Count(s => s.IsResultConfirmed),
+            RequiresDoubleEntry = settings.RequireDoubleEntryBeforePublish,
+            NotDoubleEnteredCount = students.Sum(s => s.Subjects.Count(x => !x.IsDoubleEntered))
         };
     }
+
+    /// <summary>FWUEMIS double entry: a mark that was entered must have a second entry equal to it.</summary>
+    private static bool SameEntry(float? mark, float? confirm) =>
+        !mark.HasValue || (confirm.HasValue && Math.Abs(confirm.Value - mark.Value) < 0.001f);
 
     public async Task<PublishResultsResultDto> ConfirmResultsAsync(int examScheduleId, int collegeId, string confirmedBy)
     {
@@ -377,6 +389,14 @@ public class PublishResultsService(
         var preview = await GetPreviewAsync(examScheduleId, collegeId);
         if (preview == null)
             return new PublishResultsResultDto { Success = false, Message = "Exam schedule or college not found." };
+
+        if (preview.RequiresDoubleEntry && preview.NotDoubleEnteredCount > 0)
+            return new PublishResultsResultDto
+            {
+                Success = false,
+                Message = $"Not published: {preview.NotDoubleEnteredCount} subject mark(s) of {preview.ExamScheduleName} - {preview.CollegeName} " +
+                          "have no agreeing second entry. This office requires double entry before publishing (Office Settings)."
+            };
 
         if (preview.ConfirmedCount > 0)
             return new PublishResultsResultDto

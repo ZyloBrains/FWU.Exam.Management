@@ -1,0 +1,99 @@
+@model FWU.Exam.Management.Application.DTOs.TenantSettingsDto
+
+@{
+    ViewData["Title"] = "Office Settings";
+    var tenants = ViewBag.Tenants as SelectList;
+}
+
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center gap-3">
+        <a asp-area="" asp-controller="Section" asp-action="Index" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back">
+            <i class="fas fa-arrow-left text-gray-600"></i>
+        </a>
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center">
+                <i class="fas fa-sliders-h text-slate-600"></i>
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Office Settings</h1>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">How results are published and certificates print@(Model.TenantName != null ? $" for {Model.TenantName}" : "").</p>
+            </div>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string success)
+    {
+        <div role="status" class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg p-3">@success</div>
+    }
+    @if (TempData["ErrorMessage"] is string error)
+    {
+        <div role="alert" class="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg p-3">@error</div>
+    }
+
+    @if (tenants != null)
+    {
+        <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-wrap items-end gap-3">
+            <div>
+                <label for="tenantId" class="block text-xs font-medium text-gray-600 mb-1">Office</label>
+                <select id="tenantId" name="tenantId" asp-items="tenants" class="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-slate-500" onchange="this.form.submit()"></select>
+            </div>
+            <noscript><button type="submit" class="px-4 py-2 text-sm bg-gray-100 rounded-lg">Show</button></noscript>
+        </form>
+    }
+
+    <!-- Form Card -->
+    <div class="bg-white rounded-xl shadow-lg border border-gray-300 p-6 sm:p-8">
+        <form asp-action="Save" method="post" class="space-y-6">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="TenantId" />
+
+            <div>
+                <h2 class="text-base sm:text-lg font-semibold text-gray-700 mb-1 border-b pb-1">Settings</h2>
+                <p class="text-xs sm:text-sm text-gray-500 mb-4">Each switch stands for a setting the old FWUEMIS system kept in its GlobalSetting table.</p>
+
+                <div class="space-y-5">
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="PrintNepaliNamesOnCertificates" type="checkbox" class="mt-1 w-4 h-4 text-slate-600 rounded focus:ring-slate-500" />
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">Print Nepali names on certificates</span>
+                            <span class="block text-xs text-gray-500">Transcripts and certificates show the Nepali program, degree, level, faculty, college, subject and division names under the English ones where they are recorded (FWUEMIS: StudentNameInNepali, CollegeNameInNepali, ProgramNameInNepali, SubjectNameInNepali, LevelNameInNepali, FacultyNameInNepali, DivisionInNepali).</span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="RequireDoubleEntryBeforePublish" type="checkbox" class="mt-1 w-4 h-4 text-slate-600 rounded focus:ring-slate-500" />
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">Require double entry before publishing</span>
+                            <span class="block text-xs text-gray-500">A result can be published only when every theory and practical mark has a confirming second entry that agrees with it (FWUEMIS: IsDoubleEntry).</span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="ShowSubjectNamesInLedger" type="checkbox" class="mt-1 w-4 h-4 text-slate-600 rounded focus:ring-slate-500" />
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">Show subject names in the ledger</span>
+                            <span class="block text-xs text-gray-500">The marks ledger shows subject names, not only subject codes (FWUEMIS: IsDisplaySubjectNameInLedger).</span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-gray-200">
+                <p class="text-xs text-gray-500">
+                    @if (Model.UpdatedDate.HasValue)
+                    {
+                        <text>Last saved @Model.UpdatedDate.Value.ToString("yyyy-MM-dd HH:mm") UTC by @(Model.UpdatedByUsername ?? "-").</text>
+                    }
+                    else
+                    {
+                        <text>Never saved: the defaults apply.</text>
+                    }
+                </p>
+                <button type="submit" class="px-6 py-2 bg-slate-700 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition shadow-md">
+                    <i class="fas fa-save mr-1"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
