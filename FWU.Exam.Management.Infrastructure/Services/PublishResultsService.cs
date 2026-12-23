@@ -203,6 +203,13 @@ public class PublishResultsService(
                     };
                     gradePoint = 0m;
                 }
+                else if (!gradeCalculationService.IsStudentPassing(result, offering, reg.IsSupplementary))
+                {
+                    // FWUEMIS: a component below its own pass mark fails the subject
+                    // whatever the total says. The fail grade carries 0 points.
+                    overall = gradeCalculationService.FailingGrade(gradingScheme);
+                    gradePoint = gradingScheme == null ? 0m : overall.GradePoint;
+                }
                 else
                 {
                     overall = gradeCalculationService.CalculateGrade(totalMarks, offering, gradingScheme);
@@ -220,15 +227,7 @@ public class PublishResultsService(
                     totalCreditHours += creditHours;
                 }
 
-                if (reg.IsSupplementary)
-                {
-                    if (!gradeCalculationService.IsStudentPassing(result, offering, true))
-                        hasFail = true;
-                }
-                else
-                {
-                    if (!overall.IsPass) hasFail = true;
-                }
+                if (!overall.IsPass) hasFail = true;
 
                 // The grade stored with the result is the one the student's marksheet shows.
                 var storedLetter = result.GradeLetter?.Trim().ToUpperInvariant();

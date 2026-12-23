@@ -18,6 +18,15 @@ public interface IGradeCalculationService
     /// mark status (absent, expelled, not qualified, withheld).
     /// </summary>
     bool IsStudentPassing(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false);
+
+    /// <summary>
+    /// The FWUEMIS component rule: theory, practical and internal marks must each reach
+    /// their own pass mark. A component not yet entered is not judged.
+    /// </summary>
+    bool IsStudentPassing(float? theoryMarks, float? practicalMarks, float? theoryInternalMarks, SubjectOffering offering, bool isSupplementary = false);
+
+    /// <summary>The grade a failed subject gets: the scheme's lowest failing band, or F with 0 points.</summary>
+    GradeResult FailingGrade(Domain.Entities.GradingScheme? gradingScheme);
     float CalculateTotalMarks(float? theory, float? practical, float? theoryInternal, float? practicalInternal);
     void AssignGrades(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false);
 }

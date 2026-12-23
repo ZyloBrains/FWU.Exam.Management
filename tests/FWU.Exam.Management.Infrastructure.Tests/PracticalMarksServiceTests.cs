@@ -102,7 +102,8 @@ Assert.Equal([2, 4], old.Students.Select(s => s.ExamRegistrationId).OrderBy(id =
             SubjectOfferingId = MarksEntryTestSeed.OldPracticalOfferingId,
             Students =
             [
-                new StudentPracticalMarksRowDto { ExamRegistrationId = 2, Practical = 10 }
+                // 20 of 40 clears the practical pass mark (16), so the batch scheme's letter is kept (P2).
+                new StudentPracticalMarksRowDto { ExamRegistrationId = 2, Practical = 20 }
             ]
         });
 
@@ -118,7 +119,7 @@ Assert.Equal([2, 4], old.Students.Select(s => s.ExamRegistrationId).OrderBy(id =
 
         var row = Assert.Single(rows);
         Assert.Equal(MarksEntryTestSeed.OldPracticalOfferingId, row.SubjectOfferingId);
-        Assert.Equal(10, row.ObtainedMarksPractical);
+        Assert.Equal(20, row.ObtainedMarksPractical);
         Assert.Equal(MarksEntryTestSeed.BatchSchemeId, row.GradingSchemeId);
         Assert.Equal("B", row.GradeLetter);
     }

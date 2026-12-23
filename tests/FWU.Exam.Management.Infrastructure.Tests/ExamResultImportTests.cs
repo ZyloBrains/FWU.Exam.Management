@@ -1454,6 +1454,12 @@ public class ExamResultImportTests
         public bool IsStudentPassing(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false) =>
             inner.IsStudentPassing(result, offering, isSupplementary);
 
+        public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, float? theoryInternalMarks, SubjectOffering offering, bool isSupplementary = false) =>
+            inner.IsStudentPassing(theoryMarks, practicalMarks, theoryInternalMarks, offering, isSupplementary);
+
+        public GradeResult FailingGrade(GradingScheme? gradingScheme) =>
+            inner.FailingGrade(gradingScheme);
+
         public float CalculateTotalMarks(float? theory, float? practical, float? theoryInternal, float? practicalInternal) =>
             inner.CalculateTotalMarks(theory, practical, theoryInternal, practicalInternal);
 
