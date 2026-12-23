@@ -12,7 +12,7 @@
 
 <div class="space-y-6">
     <div class="flex items-center gap-3">
-        <a asp-action="Index" asp-area="Exams" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition">
+        <a asp-action="Index" asp-area="Exams" aria-label="Back" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition">
             <i class="fas fa-arrow-left text-gray-600"></i>
         </a>
         <div class="flex items-center gap-3">
@@ -27,7 +27,7 @@
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <form method="get" asp-action="Generate" asp-area="Exams" class="flex flex-col sm:flex-row gap-4 items-end">
+        <form method="get" asp-action="Generate" asp-area="Exams" class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-end">
             <div class="flex-1 w-full">
                 <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">Select Exam Schedule</label>
                 <select name="examScheduleId" class="select2 w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -65,13 +65,13 @@
         </div>
 
         @* ── Step Progress ── *@
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
             <h3 class="text-sm font-semibold text-gray-700 mb-1">Prerequisite Steps</h3>
             <p class="text-xs text-gray-500 mb-4">Only exam forms approved by the college and with symbol numbers assigned are eligible for admit cards. Pending forms must be approved first.</p>
             <div class="space-y-3">
 
                 @* Step 1: Symbol Numbers *@
-                <div class="flex items-center gap-4 p-4 rounded-lg @(symbolsAssigned ? "bg-green-50 border border-green-200" : "bg-red-50 border border-red-200")">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-4 p-4 rounded-lg @(symbolsAssigned ? "bg-green-50 border border-green-200" : "bg-red-50 border border-red-200")">
                     <div class="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center @(symbolsAssigned ? "bg-green-100" : "bg-red-100")">
                         @if (symbolsAssigned)
                         {
@@ -109,7 +109,7 @@
                 </div>
 
                 @* Step 2: Admit Cards *@
-                <div class="flex items-center gap-4 p-4 rounded-lg @(canGenerateCards ? "bg-blue-50 border border-blue-200" : totalCount == 0 ? "bg-gray-50 border border-gray-200" : "bg-gray-50 border border-gray-200")">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-4 p-4 rounded-lg @(canGenerateCards ? "bg-blue-50 border border-blue-200" : totalCount == 0 ? "bg-gray-50 border border-gray-200" : "bg-gray-50 border border-gray-200")">
                     <div class="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center @(canGenerateCards ? "bg-blue-100" : "bg-gray-100")">
                         @if (existingCount == totalCount && totalCount > 0)
                         {

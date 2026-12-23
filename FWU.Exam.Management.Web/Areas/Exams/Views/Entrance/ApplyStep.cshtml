@@ -95,38 +95,39 @@
                 <div class="flex items-center">
                     <div class="step-indicator active" data-step="1" aria-current="step">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white bg-teal-600">1</div>
-                        <span class="text-xs mt-1 font-medium text-teal-600">Program</span>
+                        <span class="hidden sm:block text-xs mt-1 font-medium text-teal-600">Program</span>
                     </div>
-                    <div class="w-12 h-0.5 mx-2 bg-gray-200 step-line" data-step="1"></div>
+                    <div class="w-3 sm:w-12 h-0.5 mx-1 sm:mx-2 bg-gray-200 step-line" data-step="1"></div>
                 </div>
                 <div class="flex items-center">
                     <div class="step-indicator" data-step="2">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-gray-400 bg-gray-200">2</div>
-                        <span class="text-xs mt-1 font-medium text-gray-400">Personal</span>
+                        <span class="hidden sm:block text-xs mt-1 font-medium text-gray-400">Personal</span>
                     </div>
-                    <div class="w-12 h-0.5 mx-2 bg-gray-200 step-line" data-step="2"></div>
+                    <div class="w-3 sm:w-12 h-0.5 mx-1 sm:mx-2 bg-gray-200 step-line" data-step="2"></div>
                 </div>
                 <div class="flex items-center">
                     <div class="step-indicator" data-step="3">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-gray-400 bg-gray-200">3</div>
-                        <span class="text-xs mt-1 font-medium text-gray-400">Address & Guardian</span>
+                        <span class="hidden sm:block text-xs mt-1 font-medium text-gray-400">Address & Guardian</span>
                     </div>
-                    <div class="w-12 h-0.5 mx-2 bg-gray-200 step-line" data-step="3"></div>
+                    <div class="w-3 sm:w-12 h-0.5 mx-1 sm:mx-2 bg-gray-200 step-line" data-step="3"></div>
                 </div>
                 <div class="flex items-center">
                     <div class="step-indicator" data-step="4">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-gray-400 bg-gray-200">4</div>
-                        <span class="text-xs mt-1 font-medium text-gray-400">Qualification</span>
+                        <span class="hidden sm:block text-xs mt-1 font-medium text-gray-400">Qualification</span>
                     </div>
-                    <div class="w-12 h-0.5 mx-2 bg-gray-200 step-line" data-step="4"></div>
+                    <div class="w-3 sm:w-12 h-0.5 mx-1 sm:mx-2 bg-gray-200 step-line" data-step="4"></div>
                 </div>
                 <div class="flex items-center">
                     <div class="step-indicator" data-step="5">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-gray-400 bg-gray-200">5</div>
-                        <span class="text-xs mt-1 font-medium text-gray-400">Documents & Submit</span>
+                        <span class="hidden sm:block text-xs mt-1 font-medium text-gray-400">Documents & Submit</span>
                     </div>
                 </div>
             </div>
+            <p class="sm:hidden mt-3 text-center text-xs font-medium text-gray-600" aria-live="polite">Step <span id="stepProgressCurrent">1</span> of 5</p>
         </div>
 
         <!-- Form -->
@@ -617,13 +618,13 @@
                 </div>
 
                 <!-- Navigation Buttons -->
-                <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
-                        <button type="button" id="prevBtn" hidden class="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
+                        <button type="button" id="prevBtn" hidden class="inline-flex w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
                             <i class="fas fa-arrow-left text-xs"></i> Previous
                         </button>
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center justify-end gap-3">
                         <a asp-area="" asp-controller="Home" asp-action="Index" class="text-sm text-gray-500 hover:text-gray-700 transition">Cancel</a>
                         <button type="button" id="nextBtn" class="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700 transition shadow-sm">
                             Next <i class="fas fa-arrow-right text-xs"></i>
@@ -743,6 +744,9 @@
                     var s = parseInt($(this).data('step'), 10);
                     $(this).toggleClass('bg-teal-500', s < step).toggleClass('bg-gray-200', s >= step);
                 });
+
+                // Phones hide the step labels, so the "Step n of 5" line below the row carries the count.
+                $('#stepProgressCurrent').text(step);
 
                 // The hidden attribute, not the "hidden" class: these buttons also carry
                 // "inline-flex", which comes later in the compiled stylesheet and would win.

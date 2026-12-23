@@ -22,22 +22,22 @@
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-6">
             <h3 class="text-sm font-semibold text-gray-700 mb-3">Program Summary</h3>
             <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
+                <div class="flex justify-between gap-4">
                     <span class="text-gray-500">Program</span>
-                    <span class="font-medium text-gray-800">@(schedule?.ProgramName ?? schedule?.ExamScheduleName)</span>
+                    <span class="font-medium text-gray-800 text-right">@(schedule?.ProgramName ?? schedule?.ExamScheduleName)</span>
                 </div>
                 @if (!string.IsNullOrEmpty(schedule?.CollegeName))
                 {
-                    <div class="flex justify-between">
+                    <div class="flex justify-between gap-4">
                         <span class="text-gray-500">College</span>
-                        <span class="font-medium text-gray-800">@schedule.CollegeName</span>
+                        <span class="font-medium text-gray-800 text-right">@schedule.CollegeName</span>
                     </div>
                 }
                 @if (!string.IsNullOrEmpty(schedule?.AcademicYearName))
                 {
-                    <div class="flex justify-between">
+                    <div class="flex justify-between gap-4">
                         <span class="text-gray-500">Academic Year</span>
-                        <span class="font-medium text-gray-800">@schedule.AcademicYearName</span>
+                        <span class="font-medium text-gray-800 text-right">@schedule.AcademicYearName</span>
                     </div>
                 }
                 <hr class="my-2" />

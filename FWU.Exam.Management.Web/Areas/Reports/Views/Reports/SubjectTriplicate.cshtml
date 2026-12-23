@@ -89,7 +89,7 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200 border border-gray-200 rounded-lg">
+                        <table class="table-stack min-w-full divide-y divide-gray-200 border border-gray-200 rounded-lg">
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">S.N</th>
@@ -109,12 +109,12 @@
                                 {
                                     serial++;
                                     <tr class="hover:bg-gray-50">
-                                        <td class="px-3 py-2 text-xs text-gray-600">@serial</td>
-                                        <td class="px-3 py-2 text-xs font-medium text-gray-800">@(student.SymbolNumber ?? "-")</td>
-                                        <td class="px-3 py-2 text-xs text-gray-600">@(student.RegistrationNumber ?? "-")</td>
-                                        <td class="px-3 py-2 text-sm font-medium text-gray-800">@(student.StudentName ?? "-")</td>
-                                        <td class="px-3 py-2 text-xs text-gray-600">@(student.ProgramName ?? "-")</td>
-                                        <td class="px-3 py-2 text-xs text-gray-700 max-w-md align-top">
+                                        <td data-label="S.N" class="px-3 py-2 text-xs text-gray-600">@serial</td>
+                                        <td data-label="Symbol No" class="px-3 py-2 text-xs font-medium text-gray-800">@(student.SymbolNumber ?? "-")</td>
+                                        <td data-label="Reg No" class="px-3 py-2 text-xs text-gray-600">@(student.RegistrationNumber ?? "-")</td>
+                                        <td data-label="Student Name" class="px-3 py-2 text-sm font-medium text-gray-800">@(student.StudentName ?? "-")</td>
+                                        <td data-label="Program" class="px-3 py-2 text-xs text-gray-600">@(student.ProgramName ?? "-")</td>
+                                        <td data-label="Selected Subjects" class="px-3 py-2 text-xs text-gray-700 max-w-md align-top">
                                             @if (student.Subjects.Count == 0)
                                             {
                                                 <span class="text-gray-400">-</span>
@@ -129,7 +129,7 @@
                                                 </ul>
                                             }
                                         </td>
-                                        <td class="px-3 py-2 text-center text-xs font-semibold text-gray-700">@student.SubjectCount</td>
+                                        <td data-label="No. of Subjects" class="px-3 py-2 text-center text-xs font-semibold text-gray-700">@student.SubjectCount</td>
                                     </tr>
                                 }
                             </tbody>

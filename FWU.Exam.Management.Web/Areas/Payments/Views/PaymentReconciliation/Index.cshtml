@@ -316,11 +316,11 @@
 
                     var rows = items.map(function (p, i) {
                         return '<tr class="border-b border-gray-100">' +
-                            '<td class="px-2 py-2 text-sm text-gray-800">' + (i + 1) + '</td>' +
-                            '<td class="px-2 py-2 text-sm font-medium text-gray-900">' + escapeHtml(p.studentName) + '</td>' +
-                            '<td class="px-2 py-2 text-sm text-gray-600">' + escapeHtml(p.invoiceNumber) + '</td>' +
-                            '<td class="px-2 py-2 text-sm text-gray-600">' + (p.gateway ? escapeHtml(p.gateway) : '-') + '</td>' +
-                            '<td class="px-2 py-2 text-sm text-gray-600 text-right">' + formatAmount(p.amount) + '</td>' +
+                            '<td data-label="#" class="px-2 py-2 text-sm text-gray-800">' + (i + 1) + '</td>' +
+                            '<td data-label="Student" class="px-2 py-2 text-sm font-medium text-gray-900">' + escapeHtml(p.studentName) + '</td>' +
+                            '<td data-label="Invoice" class="px-2 py-2 text-sm text-gray-600">' + escapeHtml(p.invoiceNumber) + '</td>' +
+                            '<td data-label="Gateway" class="px-2 py-2 text-sm text-gray-600">' + (p.gateway ? escapeHtml(p.gateway) : '-') + '</td>' +
+                            '<td data-label="Amount" class="px-2 py-2 text-sm text-gray-600 text-right">' + formatAmount(p.amount) + '</td>' +
                             '</tr>';
                     }).join('');
 
@@ -328,7 +328,7 @@
                         '<p class="text-sm text-gray-600 mb-4">The following ' + items.length +
                         ' pending payment(s) will be checked against the gateway:</p>' +
                         '<div class="overflow-auto rounded border border-gray-200">' +
-                        '<table class="w-full text-left"><thead class="sticky top-0 bg-gray-50 text-xs uppercase text-gray-500">' +
+                        '<table class="table-stack w-full text-left"><thead class="sticky top-0 bg-gray-50 text-xs uppercase text-gray-500">' +
                         '<tr><th class="px-2 py-2">#</th><th class="px-2 py-2">Student</th><th class="px-2 py-2">Invoice</th><th class="px-2 py-2">Gateway</th><th class="px-2 py-2 text-right">Amount</th></tr>' +
                         '</thead><tbody>' + rows + '</tbody></table></div>' +
                         '<div class="mt-5 flex justify-end gap-2">' +
@@ -404,10 +404,10 @@
 
             var rows = (result.items || []).map(function (o) {
                 return '<tr class="border-b border-gray-100">' +
-                    '<td class="px-2 py-2 text-sm font-medium text-gray-900">' + escapeHtml(o.studentName) + '</td>' +
-                    '<td class="px-2 py-2 text-sm text-gray-600">' + escapeHtml(o.invoiceNumber) + '</td>' +
-                    '<td class="px-2 py-2 text-sm text-gray-600 text-right">' + formatAmount(o.amount) + '</td>' +
-                    '<td class="px-2 py-2 text-right">' + badge(o.outcome) + '</td>' +
+                    '<td data-label="Student" class="px-2 py-2 text-sm font-medium text-gray-900">' + escapeHtml(o.studentName) + '</td>' +
+                    '<td data-label="Invoice" class="px-2 py-2 text-sm text-gray-600">' + escapeHtml(o.invoiceNumber) + '</td>' +
+                    '<td data-label="Amount" class="px-2 py-2 text-sm text-gray-600 text-right">' + formatAmount(o.amount) + '</td>' +
+                    '<td data-label="Result" class="px-2 py-2 text-right">' + badge(o.outcome) + '</td>' +
                     '</tr>';
             }).join('');
 
@@ -415,7 +415,7 @@
                 '<p class="text-sm text-gray-600 mb-4">Reconciliation finished. Summary of results:</p>' +
                 chart +
                 (rows ? '<div class="overflow-auto rounded border border-gray-200">' +
-                    '<table class="w-full text-left"><thead class="sticky top-0 bg-gray-50 text-xs uppercase text-gray-500">' +
+                    '<table class="table-stack w-full text-left"><thead class="sticky top-0 bg-gray-50 text-xs uppercase text-gray-500">' +
                     '<tr><th class="px-2 py-2">Student</th><th class="px-2 py-2">Invoice</th><th class="px-2 py-2 text-right">Amount</th><th class="px-2 py-2 text-right">Result</th></tr>' +
                     '</thead><tbody>' + rows + '</tbody></table></div>'
                     : '') +

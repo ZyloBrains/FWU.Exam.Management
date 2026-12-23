@@ -206,7 +206,31 @@
                     of <span class="font-medium">@totalCount</span> results
                 </p>
             </div>
-            <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm">
+            <div class="flex flex-1 justify-between sm:hidden">
+                @if (currentPage > 1)
+                {
+                    <a asp-action="Index" asp-route-page="@(currentPage - 1)" asp-route-search="@currentSearch" asp-route-fromDate="@currentFromDate" asp-route-toDate="@currentToDate" asp-route-pageSize="@pageSize"
+                       class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        Previous
+                    </a>
+                }
+                else
+                {
+                    <span class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-300 cursor-not-allowed">Previous</span>
+                }
+                @if (currentPage < totalPages)
+                {
+                    <a asp-action="Index" asp-route-page="@(currentPage + 1)" asp-route-search="@currentSearch" asp-route-fromDate="@currentFromDate" asp-route-toDate="@currentToDate" asp-route-pageSize="@pageSize"
+                       class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        Next
+                    </a>
+                }
+                else
+                {
+                    <span class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-300 cursor-not-allowed">Next</span>
+                }
+            </div>
+            <nav class="isolate hidden sm:inline-flex -space-x-px rounded-md shadow-sm">
                 <a asp-action="Index" asp-route-page="@(currentPage - 1)" asp-route-search="@currentSearch" asp-route-fromDate="@currentFromDate" asp-route-toDate="@currentToDate" asp-route-pageSize="@pageSize"
                    class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 @(currentPage == 1 ? "pointer-events-none opacity-50" : "")">
                     <i class="fas fa-chevron-left text-xs"></i>

@@ -19,7 +19,7 @@
              class="fixed inset-0 z-[110] flex items-center justify-center p-4"
              x-on:keydown.escape.window="profilePromptOpen = false">
             <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" x-on:click="profilePromptOpen = false"></div>
-            <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+            <div class="relative w-full max-w-md max-h-[90vh] overflow-x-hidden overflow-y-auto bg-white rounded-2xl shadow-2xl"
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="transform opacity-0 scale-95"
                  x-transition:enter-end="transform opacity-100 scale-100"
@@ -407,7 +407,7 @@
             @if (Model.Qualifications.Any())
             {
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
+                    <table class="table-stack w-full text-sm">
                         <thead>
                             <tr class="text-left text-xs uppercase tracking-wide text-gray-500 border-b border-gray-200 bg-blue-50/60">
                                 <th class="px-4 py-3 font-semibold">Institute</th>
@@ -420,10 +420,10 @@
                             @foreach (var q in Model.Qualifications)
                             {
                                 <tr class="hover:bg-gray-50 transition-colors">
-                                    <td class="px-4 py-3 text-gray-900 font-medium">@q.InstituteName</td>
-                                    <td class="px-4 py-3 text-gray-700">@(string.IsNullOrEmpty(q.ProgramName) ? "—" : q.ProgramName)</td>
-                                    <td class="px-4 py-3 text-gray-700">@(string.IsNullOrEmpty(q.PassedYear) ? "—" : q.PassedYear)</td>
-                                    <td class="px-4 py-3">
+                                    <td data-label="Institute" class="px-4 py-3 text-gray-900 font-medium">@q.InstituteName</td>
+                                    <td data-label="Program" class="px-4 py-3 text-gray-700">@(string.IsNullOrEmpty(q.ProgramName) ? "—" : q.ProgramName)</td>
+                                    <td data-label="Passed Year" class="px-4 py-3 text-gray-700">@(string.IsNullOrEmpty(q.PassedYear) ? "—" : q.PassedYear)</td>
+                                    <td data-label="Percentage" class="px-4 py-3">
                                         @if (!string.IsNullOrEmpty(q.Percentage))
                                         {
                                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">@q.Percentage%</span>

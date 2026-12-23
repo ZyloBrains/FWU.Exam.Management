@@ -184,13 +184,13 @@
             serialMobile++;
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
                 <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
                             <i class="fas fa-envelope-open-text text-purple-600 text-sm"></i>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <p class="text-xs text-gray-400 mb-0.5">#@serialMobile</p>
-                            <h3 class="font-semibold text-gray-800 text-sm truncate max-w-[200px]">@item.ApiUrl</h3>
+                            <h3 class="font-semibold text-gray-800 text-sm break-all">@item.ApiUrl</h3>
                             <p class="text-xs text-gray-500">Mode: @item.Mode</p>
                         </div>
                     </div>
@@ -207,7 +207,7 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-sm border-t border-gray-100 pt-3">
                     <div class="text-gray-500">From Address</div>
-                    <div class="text-gray-800">@item.FromAddr</div>
+                    <div class="text-gray-800 break-all">@item.FromAddr</div>
                     <div class="text-gray-500">Override Unsub</div>
                     <div class="text-gray-800">@(item.OverrideUnsubscription ? "Yes" : "No")</div>
                 </div>

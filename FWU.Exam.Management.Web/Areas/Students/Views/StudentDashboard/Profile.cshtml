@@ -106,8 +106,8 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-1 gap-2 sm:gap-5">
                         <div class="bg-gray-50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-100">
-                            <span class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Contact Number</span>
-                            <input type="text" name="contactNumber" value="@Model.ContactNumber" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
+                            <label for="contactNumber" class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Contact Number</label>
+                            <input type="text" id="contactNumber" name="contactNumber" value="@Model.ContactNumber" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
                         </div>
                     </div>
                 </div>
@@ -119,22 +119,22 @@
                         </div>
                         <h3 class="text-[11px] sm:text-sm font-semibold text-gray-800 uppercase tracking-wider">Other Information</h3>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-5">
                         <div class="bg-gray-50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-100">
-                            <span class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Address</span>
-                            <input type="text" name="address" value="@Model.Address" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
+                            <label for="address" class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Address</label>
+                            <input type="text" id="address" name="address" value="@Model.Address" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
                         </div>
                         <div class="bg-gray-50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-100">
-                            <span class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Blood Group</span>
-                            <input type="text" name="bloodGroup" value="@Model.BloodGroup" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
+                            <label for="bloodGroup" class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Blood Group</label>
+                            <input type="text" id="bloodGroup" name="bloodGroup" value="@Model.BloodGroup" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
                         </div>
                         <div class="bg-gray-50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-100">
-                            <span class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Nationality</span>
-                            <input type="text" name="nationality" value="@(string.IsNullOrEmpty(Model.Nationality) ? "" : Model.Nationality)" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
+                            <label for="nationality" class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Nationality</label>
+                            <input type="text" id="nationality" name="nationality" value="@(string.IsNullOrEmpty(Model.Nationality) ? "" : Model.Nationality)" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
                         </div>
                         <div class="bg-gray-50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-100">
-                            <span class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Religion</span>
-                            <input type="text" name="religion" value="@Model.Religion" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
+                            <label for="religion" class="text-[10px] sm:text-[11px] font-medium text-gray-400 uppercase tracking-wider">Religion</label>
+                            <input type="text" id="religion" name="religion" value="@Model.Religion" class="mt-0.5 sm:mt-1 w-full text-xs sm:text-sm font-semibold text-gray-800 bg-transparent border-0 border-b border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-0 p-0" />
                         </div>
                     </div>
                 </div>

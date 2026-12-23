@@ -280,11 +280,11 @@
         @if (totalPages > 1)
         {
             var qs = $"&kind={ViewBag.Kind}&entityName={ViewBag.EntityName}&actionType={ViewBag.Action}&activityType={ViewBag.ActivityType}&severity={ViewBag.Severity}&userName={ViewBag.UserName}&from={ViewBag.From}&to={ViewBag.To}&search={ViewBag.Search}";
-            <div class="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
+            <div class="px-4 py-3 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="text-xs sm:text-sm text-gray-500">
                     Showing @((page - 1) * pageSize + 1) to @Math.Min(page * pageSize, totalCount) of @totalCount
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                     @if (page > 1)
                     {
                         <a href="?page=@(page - 1)@qs"

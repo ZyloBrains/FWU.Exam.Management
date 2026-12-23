@@ -209,7 +209,7 @@
                 </div>
 
                 <div class="overflow-x-auto border border-gray-200 rounded-lg">
-                    <table class="min-w-full divide-y divide-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200 table-stack">
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-4 py-3 text-left">
@@ -230,23 +230,23 @@
                         <tbody class="divide-y divide-gray-100 bg-white">
                             <template x-for="s in students" :key="s.id">
                                 <tr class="hover:bg-blue-50 transition-colors" :class="selectedIds.includes(s.id) ? 'bg-blue-50' : ''">
-                                    <td class="px-4 py-3">
+                                    <td class="px-4 py-3" data-label="">
                                         <input type="checkbox" :value="s.id"
                                                x-on:change="toggleSelect(s.id)"
                                                :checked="selectedIds.includes(s.id)"
                                                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                     </td>
-                                    <td class="px-4 py-3 text-sm font-medium text-gray-800" x-text="s.fullName"></td>
-                                    <td class="px-4 py-3 text-sm">
+                                    <td class="px-4 py-3 text-sm font-medium text-gray-800" data-label="Name" x-text="s.fullName"></td>
+                                    <td class="px-4 py-3 text-sm" data-label="Login ID">
                                         <span x-show="s.hasEmail" class="text-gray-700" x-text="s.email"></span>
                                         <span x-show="!s.hasEmail" class="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-medium rounded-full">
                                             <i class="fas fa-key text-[10px]"></i>
                                             <span x-text="s.registrationNumber"></span>
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-600" x-text="s.registrationNumber || '-'"></td>
-                                    <td class="px-4 py-3 text-sm text-gray-600" x-text="s.collegeName"></td>
-                                    <td class="px-4 py-3 text-sm text-gray-600" x-text="s.facultyName || '-'"></td>
+                                    <td class="px-4 py-3 text-sm text-gray-600" data-label="Reg. No" x-text="s.registrationNumber || '-'"></td>
+                                    <td class="px-4 py-3 text-sm text-gray-600" data-label="College" x-text="s.collegeName"></td>
+                                    <td class="px-4 py-3 text-sm text-gray-600" data-label="Faculty" x-text="s.facultyName || '-'"></td>
                                 </tr>
                             </template>
                         </tbody>
@@ -254,7 +254,7 @@
                 </div>
 
                 <!-- Pagination -->
-                <div class="flex items-center justify-between mt-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
                     <div class="flex items-center gap-2 text-sm text-gray-600">
                         <span>Showing</span>
                         <span class="font-medium" x-text="((page - 1) * pageSize) + 1"></span>
@@ -263,7 +263,7 @@
                         <span>of</span>
                         <span class="font-medium" x-text="totalCount"></span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <select x-model="pageSize" x-on:change="page = 1; loadStudents()"
                                 class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-white">
                             <option value="25">25</option>

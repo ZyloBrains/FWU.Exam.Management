@@ -45,7 +45,7 @@
                                 <i class="fas fa-search"></i> Search
                             </button>
                         </div>
-                        <div id="studentResults" class="mt-3 hidden"></div>
+                        <div id="studentResults" class="mt-3 hidden overflow-x-auto"></div>
                         <input type="hidden" name="studentRegistrationId" id="selectedStudentId"
                                value="@(ViewBag.StudentRegistrationId?.ToString() ?? "")" />
                     </div>
@@ -238,15 +238,15 @@
                         return;
                     }
 
-                    var html = '<table class="w-full text-sm border rounded-md">';
+                    var html = '<table class="table-stack w-full text-sm border rounded-md">';
                     html += '<thead><tr class="bg-gray-50 border-b"><th class="px-3 py-2 text-left">Reg No</th><th class="px-3 py-2 text-left">Name</th><th class="px-3 py-2 text-left">Email</th><th class="px-3 py-2 text-left">Program</th><th class="px-3 py-2">Action</th></tr></thead><tbody>';
                     $.each(data, function (i, s) {
                         html += '<tr class="border-b hover:bg-gray-50">';
-                        html += '<td class="px-3 py-2">' + esc(s.registrationNumber || '-') + '</td>';
-                        html += '<td class="px-3 py-2">' + esc(s.fullName || '-') + '</td>';
-                        html += '<td class="px-3 py-2">' + esc(s.email || '-') + '</td>';
-                        html += '<td class="px-3 py-2">' + esc(s.programName || '-') + '</td>';
-                        html += '<td class="px-3 py-2 text-center"><button type="button" class="select-student px-3 py-1 bg-teal-600 text-white rounded text-xs hover:bg-teal-700" data-json="' + encodeURIComponent(JSON.stringify(s)) + '">Select</button></td>';
+                        html += '<td data-label="Reg No" class="px-3 py-2">' + esc(s.registrationNumber || '-') + '</td>';
+                        html += '<td data-label="Name" class="px-3 py-2">' + esc(s.fullName || '-') + '</td>';
+                        html += '<td data-label="Email" class="px-3 py-2 break-all">' + esc(s.email || '-') + '</td>';
+                        html += '<td data-label="Program" class="px-3 py-2">' + esc(s.programName || '-') + '</td>';
+                        html += '<td data-label="" class="px-3 py-2 text-center"><button type="button" class="select-student px-3 py-1 bg-teal-600 text-white rounded text-xs hover:bg-teal-700" data-json="' + encodeURIComponent(JSON.stringify(s)) + '">Select</button></td>';
                         html += '</tr>';
                     });
                     html += '</tbody></table>';
