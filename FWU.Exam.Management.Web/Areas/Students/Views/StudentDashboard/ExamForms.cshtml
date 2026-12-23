@@ -123,6 +123,14 @@
                                             Apply Again
                                         </a>
                                     }
+                                    else if (form.IsPaymentUnderVerification)
+                                    {
+                                        <a asp-action="PaymentHistory"
+                                           class="inline-flex flex-col gap-0.5 px-4 py-2.5 bg-amber-50 text-amber-800 rounded-lg text-sm font-semibold border border-amber-200 hover:bg-amber-100 transition-colors">
+                                            <span><i class="fas fa-clock text-xs mr-1"></i>Payment under verification</span>
+                                            <span class="text-xs font-medium">Do not pay again. View payment history.</span>
+                                        </a>
+                                    }
                                     else if (!form.HasPaid)
                                     {
                                         <a asp-action="PayExamFee" asp-route-examScheduleId="@form.ExamScheduleId"

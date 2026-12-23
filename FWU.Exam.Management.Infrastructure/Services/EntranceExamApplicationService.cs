@@ -444,7 +444,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 
     public async Task<bool> IsExamScheduleOpenAsync(int programId, int collegeId, int academicYearId)
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)
@@ -749,7 +749,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 
     public async Task<List<AvailableScheduleDto>> GetAvailableExamSchedulesAsync()
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)

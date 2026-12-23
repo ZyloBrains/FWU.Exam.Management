@@ -352,11 +352,11 @@ public class StudentDashboardController(
             var rejectionReason = rejectedOnly
                 ? await dashboardService.GetLatestRejectionReasonAsync(schedule.Id, user.Id)
                 : null;
-            // Gateway confirmed the payment during the callback but the payment log
-            // has not been confirmed yet (status 3 "pending verification", or a
-            // NULL pending log the callback could not reconcile). Instead of showing
-            // "Pay Now" again and risking a double charge, surface a verification
-            // state so the student knows their payment is being checked.
+            // The student came back from the gateway but the payment could not be
+            // confirmed yet (status 3). Show that it is being checked instead of
+            // "Pay Now", which would risk a double charge. A log with no status is
+            // only a payment that was started, often abandoned: that student must
+            // still be able to pay.
             var isPaymentUnderVerification = !hasPaid
                 && await dashboardService.HasPaymentUnderVerificationAsync(schedule.Id, registration.Id);
 
@@ -669,7 +669,7 @@ public class StudentDashboardController(
 
         if (schedule.ExtendedDate.HasValue && schedule.EndDate.HasValue)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
             var effectiveEnd = DateOnly.FromDateTime(schedule.ExtendedDate.Value);
             if (today > schedule.EndDate.Value && today <= effectiveEnd)
             {
@@ -2640,7 +2640,7 @@ public class StudentDashboardController(
         var effectiveDate = schedule.ExtendedDate?.Date
             ?? schedule.EndDate?.ToDateTime(TimeOnly.MinValue).Date;
 
-        return effectiveDate.HasValue && DateTime.Now.Date > effectiveDate.Value;
+        return effectiveDate.HasValue && FWU.Exam.Management.Domain.Helpers.NepalClock.Today.ToDateTime(TimeOnly.MinValue) > effectiveDate.Value;
     }
 
     // The pay page checks the deadline when it loads, but a page left open past the
