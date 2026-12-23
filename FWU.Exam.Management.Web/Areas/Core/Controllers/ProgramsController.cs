@@ -42,7 +42,7 @@ public class ProgramsController(IProgramService programService, ISemesterService
         var items = await programService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Program Code,Program Name,Short Name,Level,Board,Program Period Type,Duration,Grand Total Marks,Has Multiple Intakes,Number of Seats,Scholarship Seats,Roll Number Prefix,Remarks,Status");
+        sb.AppendLine("Program Code,Program Name,Short Name,Level,Board,Duration,Grand Total Marks,Has Multiple Intakes,Number of Seats,Scholarship Seats,Roll Number Prefix,Remarks,Status");
 
         foreach (var p in items)
         {
@@ -88,7 +88,7 @@ public class ProgramsController(IProgramService programService, ISemesterService
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Programs");
 
-        var headers = new[] { "Program Code", "Program Name", "Short Name", "Level", "Board", "Program Period Type", "Duration", "Grand Total Marks", "Has Multiple Intakes", "Number of Seats", "Scholarship Seats", "Roll Number Prefix", "Remarks", "Status" };
+        var headers = new[] { "Program Code", "Program Name", "Short Name", "Level", "Board", "Duration", "Grand Total Marks", "Has Multiple Intakes", "Number of Seats", "Scholarship Seats", "Roll Number Prefix", "Remarks", "Status" };
         for (int i = 0; i < headers.Length; i++)
         {
             var cell = worksheet.Cell(1, i + 1);
@@ -105,15 +105,14 @@ public class ProgramsController(IProgramService programService, ISemesterService
             worksheet.Cell(row, 3).Value = p.ShortName;
             worksheet.Cell(row, 4).Value = p.Level?.LevelName;
             worksheet.Cell(row, 5).Value = p.Board?.BoardName;
-            worksheet.Cell(row, 7).Value = "";
-            worksheet.Cell(row, 8).Value = p.Duration;
-            worksheet.Cell(row, 9).Value = p.GrandTotalMarks;
-            worksheet.Cell(row, 10).Value = p.HasMultipleIntakes ? "Yes" : "No";
-            worksheet.Cell(row, 11).Value = p.NumberOfSeats;
-            worksheet.Cell(row, 12).Value = p.ScholarshipSeats;
-            worksheet.Cell(row, 13).Value = p.RollNumberPrefix;
-            worksheet.Cell(row, 14).Value = p.Remarks;
-            worksheet.Cell(row, 15).Value = p.IsActive ? "Active" : "Inactive";
+            worksheet.Cell(row, 6).Value = p.Duration;
+            worksheet.Cell(row, 7).Value = p.GrandTotalMarks;
+            worksheet.Cell(row, 8).Value = p.HasMultipleIntakes ? "Yes" : "No";
+            worksheet.Cell(row, 9).Value = p.NumberOfSeats;
+            worksheet.Cell(row, 10).Value = p.ScholarshipSeats;
+            worksheet.Cell(row, 11).Value = p.RollNumberPrefix;
+            worksheet.Cell(row, 12).Value = p.Remarks;
+            worksheet.Cell(row, 13).Value = p.IsActive ? "Active" : "Inactive";
             row++;
         }
 

@@ -240,8 +240,17 @@ public class CollegesController(ICollegeService collegeService, IUserContext use
                 }
                 throw;
             }
-            TempData["SuccessMessage"] = "College updated successfully.";
-            return RedirectToAction(nameof(Index));
+            catch (InvalidOperationException ex)
+            {
+                // e.g. a faculty with no tenant: show it on the form, as Create does.
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+
+            if (ModelState.IsValid)
+            {
+                TempData["SuccessMessage"] = "College updated successfully.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         var collegeTypes = await collegeService.GetCollegeTypesAsync();

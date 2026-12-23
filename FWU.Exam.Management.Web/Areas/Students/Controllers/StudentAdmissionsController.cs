@@ -203,6 +203,9 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
 
         if (ModelState.IsValid)
         {
+            // The New Admission form has no Active box, and an inactive admission is left
+            // out of bulk enrolment. A new admission starts active, as a converted one does.
+            admission.IsActive = true;
             var admissionId = await admissionService.CreateAdmissionAsync(admission);
             if (admissionId == null)
             {
@@ -329,7 +332,8 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
 
     public async Task<IActionResult> ExportToCsv(int page = 1, int pageSize = 10, string? search = null, string sort = "AdmissionDate", string sortDir = "desc", int? collegeId = null, int? programId = null, DateTime? fromDate = null, DateTime? toDate = null, string? status = null)
     {
-        var items = await admissionService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var items = await admissionService.GetFilteredItemsAsync(1, int.MaxValue, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
 
         var sb = new StringBuilder();
         sb.AppendLine("S.N.,Student Name,College Roll No.,College,Program,Admission Date,Status,Active");
@@ -355,11 +359,12 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
 
     public async Task<IActionResult> ExportToPdf(int page = 1, int pageSize = 10, string? search = null, string sort = "AdmissionDate", string sortDir = "desc", int? collegeId = null, int? programId = null, DateTime? fromDate = null, DateTime? toDate = null, string? status = null)
     {
-        var items = await admissionService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var items = await admissionService.GetFilteredItemsAsync(1, int.MaxValue, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
 
-        ViewBag.CurrentPage = page;
-        ViewBag.PageSize = pageSize;
-        ViewBag.TotalCount = (await admissionService.GetAdmissionsAsync(page, pageSize, search, sort, sortDir, collegeId, programId, fromDate, toDate, status)).TotalCount;
+        ViewBag.CurrentPage = 1;
+        ViewBag.PageSize = items.Count;
+        ViewBag.TotalCount = items.Count;
         ViewBag.Search = search;
         ViewBag.Sort = sort;
         ViewBag.SortDir = sortDir;
@@ -370,7 +375,8 @@ public class StudentAdmissionsController(IStudentAdmissionService admissionServi
     [HttpGet]
     public async Task<IActionResult> ExportToExcel(int page = 1, int pageSize = 10, string? search = null, string sort = "AdmissionDate", string sortDir = "desc", int? collegeId = null, int? programId = null, DateTime? fromDate = null, DateTime? toDate = null, string? status = null)
     {
-        var items = await admissionService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var items = await admissionService.GetFilteredItemsAsync(1, int.MaxValue, search, sort, sortDir, collegeId, programId, fromDate, toDate, status);
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("StudentAdmissions");

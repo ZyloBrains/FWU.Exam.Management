@@ -6,10 +6,11 @@ using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
-public class ESewaService(AppDbContext context, HttpClient httpClient, IConfiguration configuration) : IESewaService
+public class ESewaService(AppDbContext context, HttpClient httpClient, IConfiguration configuration, IHostEnvironment environment) : IESewaService
 {
     public string GenerateTransactionUuid()
     {
@@ -81,7 +82,9 @@ public class ESewaService(AppDbContext context, HttpClient httpClient, IConfigur
     {
         var config = await GetConfigAsync();
 
-        var skipVerification = string.Equals(configuration["ESewaConfig:SkipVerification"], "true", StringComparison.OrdinalIgnoreCase);
+        // Development only: with this on, every eSewa payment is accepted unchecked.
+        var skipVerification = environment.IsDevelopment()
+            && string.Equals(configuration["ESewaConfig:SkipVerification"], "true", StringComparison.OrdinalIgnoreCase);
         if (skipVerification)
         {
             return new ESewaVerifyResponse

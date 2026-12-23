@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Permissions;
@@ -11,7 +10,6 @@ namespace FWU.Exam.Management.Infrastructure.Services.Permissions;
 public class PermissionService(AppDbContext context, IMemoryCache cache, IAuditLogWriter auditLogWriter) : IPermissionService
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
-    private static readonly ConcurrentDictionary<string, object> _locks = new();
 
     private static string UserCacheKey(string userId) => $"user_permissions_{userId}";
 
@@ -27,28 +25,17 @@ public class PermissionService(AppDbContext context, IMemoryCache cache, IAuditL
         if (cache.TryGetValue(cacheKey, out List<string>? cached) && cached != null)
             return cached;
 
-        var lockObj = _locks.GetOrAdd(cacheKey, _ => new object());
-        lock (lockObj)
-        {
-            if (cache.TryGetValue(cacheKey, out cached) && cached != null)
-                return cached;
+        // No lock: two requests arriving together may both run this small query, which
+        // costs far less than holding a server thread while the database answers.
+        var permissionNames = await context.Set<Domain.Entities.Permissions.RolePermission>()
+            .Where(rp => context.UserRoles.Any(ur => ur.UserId == userId && ur.RoleId == rp.RoleId))
+            .Where(rp => rp.Permission.IsActive)
+            .Select(rp => rp.Permission.Name)
+            .Distinct()
+            .ToListAsync();
 
-            var roleIds = context.UserRoles
-                .Where(ur => ur.UserId == userId)
-                .Select(ur => ur.RoleId)
-                .ToList();
-
-            var permissionNames = context.Set<Domain.Entities.Permissions.RolePermission>()
-                .Where(rp => roleIds.Contains(rp.RoleId))
-                .Include(rp => rp.Permission)
-                .Where(rp => rp.Permission.IsActive)
-                .Select(rp => rp.Permission.Name)
-                .Distinct()
-                .ToList();
-
-            cache.Set(cacheKey, permissionNames, CacheDuration);
-            return permissionNames;
-        }
+        cache.Set(cacheKey, permissionNames, CacheDuration);
+        return permissionNames;
     }
 
     public async Task<List<string>> GetUserPermissionsAsync(string userId, string group)

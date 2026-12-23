@@ -114,7 +114,7 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
                 var permanentAddress = new Address
                 {
                     LocalLevelId = int.Parse(permanentLocalLevelId),
-                    WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber),
+                    WardNumber = ParseWardNumber(permanentWardNumber),
                     ToleStreet = permanentToleStreet,
                     HouseNumber = permanentHouseNumber,
                     AddressType = AddressType.Permanent,
@@ -150,6 +150,10 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
         }
     }
 
+    // The ward box is free text; anything that is not a whole number is stored as no ward.
+    private static int? ParseWardNumber(string? wardNumber) =>
+        int.TryParse(wardNumber, out var ward) ? ward : null;
+
     public async Task UpdateStudentRegistrationAsync(StudentRegistration studentRegistration, string? permanentLocalLevelId, string? permanentWardNumber, string? permanentToleStreet, string? permanentHouseNumber)
     {
         using var transaction = await context.Database.BeginTransactionAsync();
@@ -165,6 +169,17 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
             studentRegistration.TenantId = existingRegistration.TenantId;
             studentRegistration.StudentAdmissionId = existingRegistration.StudentAdmissionId;
 
+            // The edit form does not carry these, so they are taken from the stored row.
+            // Otherwise each save would unlink the address and blank the rest.
+            studentRegistration.PermanentAddressId = existingRegistration.PermanentAddressId;
+            studentRegistration.CurrentAddressId = existingRegistration.CurrentAddressId;
+            studentRegistration.NepaliName = existingRegistration.NepaliName;
+            studentRegistration.Phone = existingRegistration.Phone;
+            studentRegistration.BloodGroup = existingRegistration.BloodGroup;
+            studentRegistration.EntranceRollNumber = existingRegistration.EntranceRollNumber;
+            studentRegistration.VerifiedBy ??= existingRegistration.VerifiedBy;
+            studentRegistration.VerifiedDate ??= existingRegistration.VerifiedDate;
+
             if (!string.IsNullOrEmpty(permanentLocalLevelId))
             {
                 var address = await context.Addresses.FindAsync(studentRegistration.PermanentAddressId);
@@ -173,7 +188,7 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
                     address = new Address
                     {
                         LocalLevelId = int.Parse(permanentLocalLevelId),
-                        WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber),
+                        WardNumber = ParseWardNumber(permanentWardNumber),
                         ToleStreet = permanentToleStreet,
                         HouseNumber = permanentHouseNumber,
                         AddressType = AddressType.Permanent,
@@ -186,7 +201,7 @@ public class StudentRegistrationService(AppDbContext context, UserManager<AppUse
                 else
                 {
                     address.LocalLevelId = int.Parse(permanentLocalLevelId);
-                    address.WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber);
+                    address.WardNumber = ParseWardNumber(permanentWardNumber);
                     address.ToleStreet = permanentToleStreet;
                     address.HouseNumber = permanentHouseNumber;
                     context.Addresses.Update(address);

@@ -587,7 +587,7 @@ public class CollegeAdminMarksService(
 
         var resultsByRegistration = existingResults
             .GroupBy(esr => esr.ExamRegistrationId)
-            .ToDictionary(g => g.Key, g => g.First());
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var resultsByOfferingKey = existingResults
             .GroupBy(esr => (esr.ExamRegistrationId, esr.SubjectOfferingId))
@@ -599,9 +599,18 @@ public class CollegeAdminMarksService(
             {
                 if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationTenantId)) continue;
 
-                ExamSubjectResult? entity = isReExam
-                    ? resultsByRegistration.GetValueOrDefault(student.ExamRegistrationId)
-                    : resultsByOfferingKey.GetValueOrDefault((student.ExamRegistrationId, dto.SubjectOfferingId));
+                // A re-exam form holds one row per subject the student re-sits, so the
+                // row for this subject is looked up first. Only a row pinned to an
+                // older-curriculum offering of the same subject may stand in for it;
+                // another subject's row is never overwritten.
+                var entity = resultsByOfferingKey.GetValueOrDefault((student.ExamRegistrationId, dto.SubjectOfferingId));
+                if (entity == null && isReExam)
+                {
+                    var formRows = resultsByRegistration.GetValueOrDefault(student.ExamRegistrationId);
+                    entity = formRows?.FirstOrDefault(esr =>
+                        esr.SubjectOffering?.SubjectCatalogId == subjectOffering.SubjectCatalogId);
+                    if (entity == null && formRows is { Count: > 0 }) continue;
+                }
 
                 var gradingOffering = subjectOffering;
                 if (entity == null)
@@ -617,10 +626,7 @@ public class CollegeAdminMarksService(
                         IsSubmitted = false
                     };
                     context.ExamSubjectResults.Add(entity);
-                    if (isReExam)
-                        resultsByRegistration[student.ExamRegistrationId] = entity;
-                    else
-                        resultsByOfferingKey[(student.ExamRegistrationId, dto.SubjectOfferingId)] = entity;
+                    resultsByOfferingKey[(student.ExamRegistrationId, dto.SubjectOfferingId)] = entity;
                 }
                 else if (isReExam && entity.SubjectOfferingId != dto.SubjectOfferingId)
                 {

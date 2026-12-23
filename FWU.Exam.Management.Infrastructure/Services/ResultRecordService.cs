@@ -9,9 +9,9 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 
 public class ResultRecordService(AppDbContext context, IUserContext userContext) : IResultRecordService
 {
-    public async Task<(List<ResultRecord> Items, int TotalCount)> GetResultRecordsAsync(int page, int pageSize, string? search, string sort, string sortDir)
+    public async Task<(List<ResultRecord> Items, int TotalCount)> GetResultRecordsAsync(int page, int pageSize, string? search, string sort, string sortDir, int? collegeId = null, int? facultyId = null)
     {
-        var query = BuildQuery(search, sort, sortDir).ApplyScope(userContext);
+        var query = BuildQuery(search, sort, sortDir, collegeId, facultyId).ApplyScope(userContext);
 
         var totalCount = await query.CountAsync();
         var items = await query
@@ -51,9 +51,9 @@ public class ResultRecordService(AppDbContext context, IUserContext userContext)
         return (items, totalCount);
     }
 
-    public async Task<List<ResultRecord>> GetFilteredItemsAsync(string? search)
+    public async Task<List<ResultRecord>> GetFilteredItemsAsync(string? search, int? collegeId = null, int? facultyId = null)
     {
-        var query = BuildQuery(search, "Id", "asc").ApplyScope(userContext);
+        var query = BuildQuery(search, "Id", "asc", collegeId, facultyId).ApplyScope(userContext);
         return await query
             .Select(r => new ResultRecord
             {
@@ -83,6 +83,7 @@ public class ResultRecordService(AppDbContext context, IUserContext userContext)
     {
         return await context.ResultRecords
             .AsNoTracking()
+            .ApplyScope(userContext)
             .Include(r => r.AcademicYear)
             .Include(r => r.Program)
             .Include(r => r.ExamType)
@@ -90,9 +91,16 @@ public class ResultRecordService(AppDbContext context, IUserContext userContext)
             .FirstOrDefaultAsync(r => r.Id == id);
     }
 
-    private IQueryable<ResultRecord> BuildQuery(string? search, string sort, string sortDir)
+    private IQueryable<ResultRecord> BuildQuery(string? search, string sort, string sortDir, int? collegeId = null, int? facultyId = null)
     {
         var query = context.ResultRecords.AsNoTracking();
+
+        // The college and faculty pickers on the list, also sent with the exports.
+        if (collegeId.HasValue)
+            query = query.Where(r => r.CollegeId == collegeId.Value);
+
+        if (facultyId.HasValue)
+            query = query.Where(r => r.Program != null && r.Program.FacultyId == facultyId.Value);
 
         if (!string.IsNullOrEmpty(search))
         {

@@ -187,10 +187,12 @@ public class ProfileController(
             var userId = await userManager.GetUserIdAsync(user);
             var code = await userManager.GenerateEmailConfirmationTokenAsync(user);
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            var callbackUrl = Url.Action(
-                "ConfirmEmail",
-                "Account",
-                new { area = "Identity", userId = userId, code = code },
+            // ConfirmEmail is a Razor Page, not an MVC action: Url.Action finds nothing
+            // for it and the email went out with an empty link.
+            var callbackUrl = Url.Page(
+                "/Account/ConfirmEmail",
+                pageHandler: null,
+                values: new { area = "Identity", userId = userId, code = code },
                 protocol: Request.Scheme);
 
             var context = new Dictionary<string, string>

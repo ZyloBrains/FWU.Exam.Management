@@ -153,8 +153,7 @@
                         <span>Select filters and press Search to apply</span>
                     </div>
                     <div class="flex items-center gap-2">
-                        <a asp-action="Index" asp-route-pageSize="@pageSize" asp-route-search="@currentSearch" asp-route-admissionId="@admissionId"
-                           asp-route-collegeId="@currentCollegeId" asp-route-programId="@currentProgramId" asp-route-semesterId="@currentSemesterId" asp-route-academicYearId="@currentAcademicYearId"
+                        <a asp-action="Index" asp-route-pageSize="@pageSize"
                            class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
                             <i class="fas fa-times text-xs"></i> Clear All
                         </a>
@@ -327,6 +326,19 @@
 @section Scripts {
     @Html.AntiForgeryToken()
     <script>
+        function deleteRecord(id) {
+            if (!confirm('Are you sure you want to delete this record?')) return;
+            $.ajax({
+                url: '@Url.Action("DeleteAjax", "SemesterEnrollments")',
+                type: 'POST',
+                data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
+                success: function (response) {
+                    if (response.success) { appToast.afterReload(response.message, 'success'); location.reload(); }
+                    else { appToast.error(response.message); }
+                },
+                error: function () { appToast.error('An error occurred while deleting.'); }
+            });
+        }
         $(function () {
             function resetOptions($select) {
                 $select.find('option:not(:first)').remove();

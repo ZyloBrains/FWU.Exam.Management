@@ -1,0 +1,121 @@
+@model IEnumerable<FWU.Exam.Management.Application.DTOs.SemesterEnrollmentListItemDto>
+
+@{
+    Layout = null;
+    var totalCount = ViewBag.TotalCount ?? Model.Count();
+    var search = ViewBag.Search as string;
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Semester Enrollments Report</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 12px;
+            margin: 20px;
+        }
+        h1 {
+            color: #0891b2;
+            border-bottom: 2px solid #0891b2;
+            padding-bottom: 10px;
+        }
+        .report-info {
+            margin-bottom: 20px;
+            color: #666;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: left;
+        }
+        th {
+            background-color: #f3f4f6;
+            font-weight: bold;
+        }
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 10px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <h1>Semester Enrollments Report</h1>
+    <div class="report-info">
+        <p>Generated on: @DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")</p>
+        <p>Total Records: @totalCount</p>
+        @if (!string.IsNullOrEmpty(search))
+        {
+            <p>Search Filter: @search</p>
+        }
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>S.N.</th>
+                <th>Student Name</th>
+                <th>Roll Number</th>
+                <th>Program</th>
+                <th>College</th>
+                <th>Semester</th>
+                <th>Academic Year</th>
+                <th>Status</th>
+                <th>Type</th>
+                <th>Payment</th>
+                <th>Total Fee</th>
+                <th>Total Credits</th>
+                <th>Result</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                int sn = 1;
+            }
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@sn</td>
+                    <td>@(item.StudentName ?? "-")</td>
+                    <td>@(item.CollegeRollNumber ?? "-")</td>
+                    <td>@(item.ProgramName ?? "-")</td>
+                    <td>@(item.CollegeName ?? "-")</td>
+                    <td>@(item.SemesterName ?? "-")</td>
+                    <td>@(item.AcademicYearName ?? "-")</td>
+                    <td>@item.EnrollmentStatus</td>
+                    <td>@item.EnrollmentType</td>
+                    <td>@item.PaymentStatus</td>
+                    <td>@item.TotalFee</td>
+                    <td>@item.TotalCredits</td>
+                    <td>@item.ResultStatus</td>
+                </tr>
+                sn++;
+            }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <p style="text-align: center; color: #999;">No records found.</p>
+    }
+
+    <div class="footer">
+        <p>This is a system-generated report.</p>
+    </div>
+
+    <script>
+        window.onload = function () {
+            window.print();
+        };
+    </script>
+</body>
+</html>

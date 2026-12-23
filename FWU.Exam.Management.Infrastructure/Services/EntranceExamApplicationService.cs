@@ -21,6 +21,10 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 {
     private const string EntranceExamTypeCode = "4";
 
+    /// <summary>The ward box is free text; anything that is not a number is stored as no ward.</summary>
+    private static int? ParseWardNumber(string? wardNumber) =>
+        int.TryParse(wardNumber, out var ward) ? ward : null;
+
     public async Task<int> SubmitApplicationAsync(EntranceExamApplication application, string? permanentLocalLevelId, string? permanentWardNumber, string? permanentToleStreet, string? permanentHouseNumber)
     {
         if (!string.IsNullOrEmpty(permanentLocalLevelId))
@@ -28,7 +32,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             var permanentAddress = new Address
             {
                 LocalLevelId = int.Parse(permanentLocalLevelId),
-                WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber),
+                WardNumber = ParseWardNumber(permanentWardNumber),
                 ToleStreet = permanentToleStreet,
                 HouseNumber = permanentHouseNumber,
                 AddressType = AddressType.Permanent,
@@ -440,7 +444,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 
     public async Task<bool> IsExamScheduleOpenAsync(int programId, int collegeId, int academicYearId)
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)
@@ -578,7 +582,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             var permanentAddress = new Address
             {
                 LocalLevelId = int.Parse(permanentLocalLevelId),
-                WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber),
+                WardNumber = ParseWardNumber(permanentWardNumber),
                 ToleStreet = permanentToleStreet,
                 HouseNumber = permanentHouseNumber,
                 AddressType = AddressType.Permanent,
@@ -697,7 +701,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             var newAddress = new Address
             {
                 LocalLevelId = int.Parse(permanentLocalLevelId),
-                WardNumber = string.IsNullOrEmpty(permanentWardNumber) ? null : int.Parse(permanentWardNumber),
+                WardNumber = ParseWardNumber(permanentWardNumber),
                 ToleStreet = permanentToleStreet,
                 HouseNumber = permanentHouseNumber,
                 AddressType = AddressType.Permanent,
@@ -745,7 +749,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 
     public async Task<List<AvailableScheduleDto>> GetAvailableExamSchedulesAsync()
     {
-        var now = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
         var entranceTypeId = await context.ExamTypes
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)

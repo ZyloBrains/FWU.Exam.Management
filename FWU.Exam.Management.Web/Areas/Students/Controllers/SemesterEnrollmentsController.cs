@@ -210,6 +210,12 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
         var enrollment = await enrollmentService.GetEnrollmentByIdAsync(id.Value);
         if (enrollment == null) return NotFound();
 
+        await PopulateEditListsAsync(enrollment);
+        return View(enrollment);
+    }
+
+    private async Task PopulateEditListsAsync(SemesterEnrollment enrollment)
+    {
         var admission = await context.StudentAdmissions.AsNoTracking().FirstOrDefaultAsync(a => a.Id == enrollment.StudentAdmissionId);
         var semesterInstances = admission != null
             ? await enrollmentService.GetSemesterInstancesByProgramAsync(admission.ProgramsId, admission.AcademicYearId)
@@ -220,8 +226,6 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
         ViewBag.EnrollmentTypeList = new SelectList(Enum.GetValues<EnrollmentType>(), enrollment.EnrollmentType);
         ViewBag.PaymentStatusList = new SelectList(Enum.GetValues<PaymentStatus>(), enrollment.PaymentStatus);
         ViewBag.ResultStatusList = new SelectList(Enum.GetValues<ResultStatus>(), enrollment.ResultStatus);
-
-        return View(enrollment);
     }
 
     [HttpPost]
@@ -247,6 +251,14 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
             return RedirectToAction(nameof(Index));
         }
 
+        // Show the form again with its student, semester and lists, which the post does not carry.
+        var stored = await enrollmentService.GetEnrollmentByIdAsync(id);
+        if (stored == null) return NotFound();
+        enrollment.StudentAdmissionId = stored.StudentAdmissionId;
+        enrollment.SemesterInstanceId = stored.SemesterInstanceId;
+        enrollment.StudentAdmission = stored.StudentAdmission;
+        enrollment.SemesterInstance = stored.SemesterInstance;
+        await PopulateEditListsAsync(enrollment);
         return View(enrollment);
     }
 
@@ -293,7 +305,8 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
 
     public async Task<IActionResult> ExportToCsv(int page = 1, int pageSize = 10, string search = "", string sort = "EnrolledDate", string sortDir = "desc", int? admissionId = null, int? collegeId = null, int? programId = null, int? semesterId = null, int? academicYearId = null)
     {
-        var items = await enrollmentService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var items = await enrollmentService.GetFilteredItemsAsync(1, int.MaxValue, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
 
         var sb = new StringBuilder();
         sb.AppendLine("S.N.,Student Name,Roll Number,Program,College,Semester,Academic Year,Status,Type,Payment,Total Fee,Total Credits,Result");
@@ -308,10 +321,11 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
 
     public async Task<IActionResult> ExportToPdf(int page = 1, int pageSize = 10, string search = "", string sort = "EnrolledDate", string sortDir = "desc", int? admissionId = null, int? collegeId = null, int? programId = null, int? semesterId = null, int? academicYearId = null)
     {
-        var (items, totalCount) = await enrollmentService.GetEnrollmentsAsync(page, pageSize, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var (items, totalCount) = await enrollmentService.GetEnrollmentsAsync(1, int.MaxValue, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
 
-        ViewBag.CurrentPage = page;
-        ViewBag.PageSize = pageSize;
+        ViewBag.CurrentPage = 1;
+        ViewBag.PageSize = items.Count;
         ViewBag.TotalCount = totalCount;
         ViewBag.Search = search;
         ViewBag.Sort = sort;
@@ -323,7 +337,8 @@ public class SemesterEnrollmentsController(ISemesterEnrollmentService enrollment
     [HttpGet]
     public async Task<IActionResult> ExportToExcel(int page = 1, int pageSize = 10, string search = "", string sort = "EnrolledDate", string sortDir = "desc", int? admissionId = null, int? collegeId = null, int? programId = null, int? semesterId = null, int? academicYearId = null)
     {
-        var items = await enrollmentService.GetFilteredItemsAsync(page, pageSize, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
+        // The export menu says "(All)" and sends no paging, so it covers every matching row.
+        var items = await enrollmentService.GetFilteredItemsAsync(1, int.MaxValue, search, sort, sortDir, admissionId, collegeId, programId, semesterId, academicYearId);
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("SemesterEnrollments");

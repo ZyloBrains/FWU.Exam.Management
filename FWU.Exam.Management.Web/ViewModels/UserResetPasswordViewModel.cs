@@ -6,7 +6,9 @@ public class UserResetPasswordViewModel
 {
     public string UserId { get; set; } = string.Empty;
 
-    public string UserEmail { get; set; } = string.Empty;
+    // Display only, and empty for accounts without an email (most students). Nullable so
+    // that an empty value does not fail validation and silently block the reset.
+    public string? UserEmail { get; set; }
 
     public string? FullName { get; set; }
 

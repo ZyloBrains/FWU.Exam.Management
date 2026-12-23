@@ -392,6 +392,7 @@
                 '<td class="py-2 pr-4"><input name="Qualifications.ExamRollNumber" value="' + esc(data.roll || '') + '" class="w-24 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Roll No" /></td>' +
                 '<td class="py-2 pr-4">' +
                     '<input type="file" name="Qualifications.DocumentFile_' + idx + '" class="w-28 text-xs" accept=".pdf,.jpg,.jpeg,.png" />' +
+                    '<input type="hidden" name="Qualifications.ExistingDocumentPath" value="' + esc(data.doc || '') + '" />' +
                 '</td>' +
                 '<td class="py-2">' +
                     '<button type="button" onclick="this.closest(\'tr\').remove()" class="text-red-500 hover:text-red-700 text-xs">Remove</button>' +
@@ -420,6 +421,15 @@
                 qualsJson = System.Text.Json.JsonSerializer.Serialize(jsonItems);
             }
         }
+
+
+        // The server reads each row's document by the row's position on the form.
+        document.addEventListener('submit', function () {
+            document.querySelectorAll('#qualificationBody tr.qualification-row').forEach(function (row, i) {
+                var fileInput = row.querySelector('input[type="file"]');
+                if (fileInput) fileInput.name = 'Qualifications.DocumentFile_' + i;
+            });
+        }, true);
 
         var _districtSeq = 0, _localLevelSeq = 0, _collegeSeq = 0, _programSeq = 0;
 
@@ -632,9 +642,9 @@
                 window._addrPendingLocalLevelId = existingLocalLevelId;
                 $("#ProvinceId").val(existingProvinceId).trigger('change');
             }
-            var ward = '@(ViewBag.ExistingWardNumber?.ToString() ?? "")';
-            var tole = '@(ViewBag.ExistingToleStreet?.ToString() ?? "")';
-            var house = '@(ViewBag.ExistingHouseNumber?.ToString() ?? "")';
+            var ward = @Json.Serialize((string)(ViewBag.ExistingWardNumber?.ToString() ?? ""));
+            var tole = @Json.Serialize((string)(ViewBag.ExistingToleStreet?.ToString() ?? ""));
+            var house = @Json.Serialize((string)(ViewBag.ExistingHouseNumber?.ToString() ?? ""));
             if (ward) $('#WardNumber').val(ward);
             if (tole) $('#ToleStreet').val(tole);
             if (house) $('#HouseNumber').val(house);

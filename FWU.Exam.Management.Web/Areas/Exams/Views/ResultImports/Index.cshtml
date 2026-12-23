@@ -811,6 +811,10 @@
             function confirmCommit() {
                 if (!state.token) return;
 
+                // Close the dialog first, or it stays over the result and a second click
+                // re-posts a token that has already been used.
+                $('#confirmImportModal').addClass('hidden');
+
                 var form = new FormData();
                 form.append('token', state.token);
                 form.append('__RequestVerificationToken', antiforgeryToken());

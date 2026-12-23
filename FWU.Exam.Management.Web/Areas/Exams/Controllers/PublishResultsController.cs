@@ -25,6 +25,8 @@ public class PublishResultsController(
             .ApplyScope(userContext)
             .Include(s => s.SemesterInstance)
             .ThenInclude(s => s!.AcademicYear)
+            .Include(s => s.SemesterInstance)
+            .ThenInclude(s => s!.Semester)
             .Include(s => s.Program)
             .Include(s => s.ExamType)
             .FirstOrDefaultAsync(s => s.Id == examScheduleId);
@@ -107,8 +109,12 @@ public class PublishResultsController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> LoadPreview(int examScheduleId, int collegeId)
+    public async Task<IActionResult> LoadPreview(int examScheduleId, int? collegeId)
     {
+        // "-- Select College --" posts no college: show the page without one, not Access Denied.
+        if (collegeId is null or <= 0)
+            return RedirectToAction("Preview", new { examScheduleId });
+
         return RedirectToAction("Preview", new { examScheduleId, collegeId });
     }
 

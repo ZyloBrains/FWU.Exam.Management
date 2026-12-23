@@ -78,17 +78,25 @@
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <h3 class="text-sm font-semibold text-gray-800 mb-4">Actions</h3>
-        <div class="flex flex-col sm:flex-row gap-3">
-            <button onclick="reconcile(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
-                <i class="fas fa-check-circle"></i> Verify with Gateway & Complete
+        <div class="flex flex-col sm:flex-row gap-3"
+             data-payment-id="@Model.Id"
+             data-payment-student="@Model.StudentName"
+             data-payment-invoice="@Model.InvoiceNumber"
+             data-payment-transaction="@Model.TransactionId"
+             data-payment-amount="Rs. @Model.Amount.ToString("N0")"
+             data-payment-gateway="@Model.Gateway"
+             data-payment-exam="@Model.ExamName"
+             data-payment-time="@Model.ForwardedTime.ToString("MMM dd, yyyy HH:mm:ss")">
+            <button type="button" data-payment-action="verify" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
+                <i class="fas fa-check-circle" aria-hidden="true"></i> Verify with gateway
             </button>
             @if (canConfirmPayments)
             {
-                <button onclick="confirmPaid(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors" title="Manually confirm as paid (student confirmed by phone), without checking the gateway">
-                    <i class="fas fa-hand-holding-usd"></i> Confirm as Paid
+                <button type="button" data-payment-action="confirmPaid" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors" title="Manually confirm as paid (student confirmed by phone), without checking the gateway">
+                    <i class="fas fa-hand-holding-usd" aria-hidden="true"></i> Confirm paid
                 </button>
-                <button onclick="markFailed(@Model.Id)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors">
-                    <i class="fas fa-times-circle"></i> Mark as Failed
+                <button type="button" data-payment-action="markFailed" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors">
+                    <i class="fas fa-times-circle" aria-hidden="true"></i> Mark failed
                 </button>
             }
             <a asp-action="Index" asp-area="Payments" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-300 transition-colors">
@@ -100,54 +108,21 @@
 
 @section Scripts {
     @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_PaymentActionDialog")
     <script>
-        function reconcile(id) {
-            if (!confirm('Verify this payment with the gateway?\nThis will create a voucher and exam registration if successful.')) return;
-            $.ajax({
-                url: '@Url.Action("Reconcile", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while reconciling.'); }
-            });
-        }
-
-        function markFailed(id) {
-            var reason = prompt('Reason for marking as failed (optional):');
-            if (reason === null) return;
-            $.ajax({
-                url: '@Url.Action("MarkFailed", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, reason: reason, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while marking as failed.'); }
-            });
-        }
-
-        function confirmPaid(id) {
-            var msg = 'Manually confirm this payment as PAID?\n\n' +
-                      'Use this only when the student has confirmed by phone that the payment ' +
-                      'was completed on the gateway. This will create the exam registration and ' +
-                      'notify the student, without checking the gateway.';
-            if (!confirm(msg)) return;
-            var remark = prompt('Remark (e.g. phone receipt/transaction reference, optional):');
-            if (remark === null) return;
-            $.ajax({
-                url: '@Url.Action("ConfirmPaid", "PaymentReconciliation")',
-                type: 'POST',
-                data: { id: id, remark: remark, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() },
-                success: function (response) {
-                    if (response.success) { appToast.afterReload(response.message, 'success'); location.href = '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })'; }
-                    else { appToast.warning(response.message); }
-                },
-                error: function () { appToast.error('An error occurred while confirming the payment.'); }
-            });
-        }
+        // The three buttons above open the shared dialog for this payment. On success the
+        // user goes back to the list, where the server's message shows as a toast. After an
+        // action that was not done the dialog also leads back to the list: this page only
+        // exists for payments that are still pending, so reloading it could be a 404.
+        paymentAction.bind({
+            urls: {
+                verify: '@Url.Action("Reconcile", "PaymentReconciliation")',
+                confirmPaid: '@Url.Action("ConfirmPaid", "PaymentReconciliation")',
+                markFailed: '@Url.Action("MarkFailed", "PaymentReconciliation")'
+            },
+            successUrl: '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })',
+            refreshUrl: '@Url.Action("Index", "PaymentReconciliation", new { area = "Payments" })',
+            refreshLabel: 'Close and go to list'
+        });
     </script>
 }

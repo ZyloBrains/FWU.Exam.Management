@@ -96,6 +96,13 @@ public class RoleController(RoleManager<IdentityRole> roleManager, IAuditLogWrit
             return View(role);
         }
 
+        // The application checks the four built-in roles by name, so they keep their names.
+        if (IsBuiltInRole(role) && !string.Equals(role.Name, roleName.Trim(), StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(string.Empty, "A built-in role cannot be renamed.");
+            return View(role);
+        }
+
         role.Name = roleName.Trim();
         var result = await roleManager.UpdateAsync(role);
         if (result.Succeeded)
@@ -111,6 +118,30 @@ public class RoleController(RoleManager<IdentityRole> roleManager, IAuditLogWrit
             ModelState.AddModelError(string.Empty, error.Description);
 
         return View(role);
+    }
+
+    private static bool IsBuiltInRole(IdentityRole role) =>
+        Role.AllRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase);
+
+    // Returns null when the role was deleted, or the message to show when it was not.
+    private async Task<string?> DeleteRoleAsync(string id)
+    {
+        var role = await roleManager.FindByIdAsync(id);
+        if (role == null)
+            return "This role was not found.";
+
+        // Every sign-in and permission check depends on the four built-in roles.
+        if (IsBuiltInRole(role))
+            return "A built-in role cannot be deleted.";
+
+        var result = await roleManager.DeleteAsync(role);
+        if (!result.Succeeded)
+            return "The role could not be deleted: " + string.Join(" ", result.Errors.Select(e => e.Description));
+
+        await auditLogWriter.LogAsync(ActivityTypes.RoleDeleted,
+            $"Deleted role {role.Name}",
+            new { roleId = role.Id, roleName = role.Name });
+        return null;
     }
 
     // GET: Role/Delete/id
@@ -135,16 +166,11 @@ public class RoleController(RoleManager<IdentityRole> roleManager, IAuditLogWrit
     {
         try
         {
-            var role = await roleManager.FindByIdAsync(id);
-            if (role != null)
-            {
-                await roleManager.DeleteAsync(role);
-                await auditLogWriter.LogAsync(ActivityTypes.RoleDeleted,
-                    $"Deleted role {role.Name}",
-                    new { roleId = role.Id, roleName = role.Name });
-            }
-
-            TempData["SuccessMessage"] = "Role deleted successfully!";
+            var failure = await DeleteRoleAsync(id);
+            if (failure != null)
+                TempData["ErrorMessage"] = failure;
+            else
+                TempData["SuccessMessage"] = "Role deleted successfully!";
             return RedirectToAction(nameof(Index));
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
@@ -165,10 +191,10 @@ public class RoleController(RoleManager<IdentityRole> roleManager, IAuditLogWrit
     {
         try
         {
-            var role = await roleManager.FindByIdAsync(id);
-            if (role != null)
-                await roleManager.DeleteAsync(role);
-            return Json(new { success = true, message = "Role deleted successfully!" });
+            var failure = await DeleteRoleAsync(id);
+            return failure != null
+                ? Json(new { success = false, message = failure })
+                : Json(new { success = true, message = "Role deleted successfully!" });
         }
         catch (Exception ex)
         {

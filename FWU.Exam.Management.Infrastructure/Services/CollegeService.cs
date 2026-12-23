@@ -66,7 +66,7 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
             var address = new Address
             {
                 LocalLevelId = int.Parse(localLevelId),
-                WardNumber = string.IsNullOrEmpty(wardNumber) ? null : int.Parse(wardNumber),
+                WardNumber = ParseWardNumber(wardNumber),
                 ToleStreet = toleStreet,
                 HouseNumber = houseNumber,
                 AddressType = AddressType.Current,
@@ -81,9 +81,15 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
         await context.SaveChangesAsync();
 
         await SyncCollegeFacultiesAsync(college.Id, facultyIds);
+        // The faculty links are only added to the context above; without this they were never stored.
+        await context.SaveChangesAsync();
 
         return college.Id;
     }
+
+    /// <summary>The ward box is free text; anything that is not a number is stored as no ward.</summary>
+    private static int? ParseWardNumber(string? wardNumber) =>
+        int.TryParse(wardNumber, out var ward) ? ward : null;
 
     public async Task<int> UpdateCollegeAsync(College college, string? localLevelId, string? wardNumber, string? toleStreet, string? houseNumber, List<int>? facultyIds)
     {
@@ -120,7 +126,7 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
                 address = new Address
                 {
                     LocalLevelId = int.Parse(localLevelId),
-                    WardNumber = string.IsNullOrEmpty(wardNumber) ? null : int.Parse(wardNumber),
+                    WardNumber = ParseWardNumber(wardNumber),
                     ToleStreet = toleStreet,
                     HouseNumber = houseNumber,
                     AddressType = AddressType.Current,
@@ -133,7 +139,7 @@ public class CollegeService(AppDbContext context, IUserContext userContext) : IC
             else
             {
                 address.LocalLevelId = int.Parse(localLevelId);
-                address.WardNumber = string.IsNullOrEmpty(wardNumber) ? null : int.Parse(wardNumber);
+                address.WardNumber = ParseWardNumber(wardNumber);
                 address.ToleStreet = toleStreet;
                 address.HouseNumber = houseNumber;
             }

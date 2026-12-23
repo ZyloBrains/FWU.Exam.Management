@@ -332,10 +332,10 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             .Distinct()
             .ToList();
 
-        var semesterIds = activeEnrollments
-            .Select(e => e.SemesterInstance?.Semester?.Id)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
+        // An exam schedule names a semester instance (a semester in one academic year
+        // for one program), so schedules are matched on instance ids, not semester ids.
+        var semesterInstanceIds = activeEnrollments
+            .Select(e => e.SemesterInstanceId)
             .Distinct()
             .ToList();
 
@@ -345,7 +345,7 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             .Include(es => es.ExamType)
             .Where(es => es.IsActive
                       && programIds.Contains(es.ProgramId)
-                      && semesterIds.Contains(es.SemesterInstanceId)
+                      && semesterInstanceIds.Contains(es.SemesterInstanceId)
                       && es.ExamType != null
                       && es.ExamType.Name != "Entrance"
                       && es.ExamType.Name != "Supplementary"
@@ -426,7 +426,7 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             var semester = semesterInstance?.Semester;
             if (admission == null || semesterInstance == null || semester == null) continue;
 
-            var mainSchedule = mainScheduleMap.GetValueOrDefault((admission.ProgramsId, semester.Id));
+            var mainSchedule = mainScheduleMap.GetValueOrDefault((admission.ProgramsId, enrollment.SemesterInstanceId));
             if (mainSchedule == null) continue;
 
             var endedDate = mainSchedule.EndDate;
@@ -520,6 +520,12 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
         {
             if (userContext.IsCollegeAdmin && userContext.CollegeId.HasValue)
                 query = query.Where(se => se.StudentAdmission != null && se.StudentAdmission.CollegeId == userContext.CollegeId.Value);
+            // Same reach as opening a single enrolment (ScopedEnrollments): a faculty admin
+            // was listed other faculties' enrolments, and each of those links gave "not found".
+            else if (userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+                query = query.Where(se => se.StudentAdmission != null
+                    && se.StudentAdmission.Program != null
+                    && se.StudentAdmission.Program.FacultyId == userContext.FacultyId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(search))

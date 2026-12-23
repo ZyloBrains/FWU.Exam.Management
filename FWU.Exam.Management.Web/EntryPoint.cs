@@ -124,7 +124,9 @@ public partial class EntryPoint
         // account is disabled, deleted, demoted or has its password reset.
         builder.Services.AddSignInSessionChecks(builder.Configuration, isDevelopment);
 
-        builder.Services.AddControllersWithViews();
+        builder.Services.AddControllersWithViews(options =>
+            // A list opened with page 0 (the "Previous" link on page one) must not fail.
+            options.Filters.Add<PagingArgumentsFilter>());
 
         // The bulk subject-offerings form posts one field set per subject. Large
         // curricula can exceed the default 1,024 form-value limit, which makes
@@ -180,8 +182,9 @@ public partial class EntryPoint
                 await rejected.HttpContext.Response.WriteAsync(message, cancellationToken);
             };
 
-            options.AddPolicy("login", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy("login", context => !AccountActionRateLimitKey.Counts(context.Request.Method)
+                ? RateLimitPartition.GetNoLimiter("page-view")
+                : RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
                     _ => new FixedWindowRateLimiterOptions
                     {
@@ -204,8 +207,9 @@ public partial class EntryPoint
                         AutoReplenishment = true
                     }));
 
-            options.AddPolicy("account-recovery", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy("account-recovery", context => !AccountActionRateLimitKey.Counts(context.Request.Method)
+                ? RateLimitPartition.GetNoLimiter("page-view")
+                : RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
                     _ => new FixedWindowRateLimiterOptions
                     {
@@ -215,8 +219,9 @@ public partial class EntryPoint
                         AutoReplenishment = true
                     }));
 
-            options.AddPolicy("password-reset", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy("password-reset", context => !AccountActionRateLimitKey.Counts(context.Request.Method)
+                ? RateLimitPartition.GetNoLimiter("page-view")
+                : RateLimitPartition.GetFixedWindowLimiter(
                     AccountActionRateLimitKey.Build(context),
                     _ => new FixedWindowRateLimiterOptions
                     {
@@ -406,7 +411,16 @@ public partial class EntryPoint
         app.UseMiddleware<TenantResolutionMiddleware>();
 
         app.UseResponseCompression();
-        app.UseStaticFiles();
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            // Site images and libraries only. Uploaded documents get no public caching.
+            OnPrepareResponse = ctx =>
+            {
+                var path = ctx.Context.Request.Path;
+                if (path.StartsWithSegments("/images") || path.StartsWithSegments("/lib"))
+                    ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
+            }
+        });
 
         app.UseRouting();
 
@@ -417,8 +431,6 @@ public partial class EntryPoint
 
         // Rejects URL/cookie tenant switches after the user principal is known.
         app.UseMiddleware<TenantAuthorizationMiddleware>();
-
-        app.UseFacultyResolution();
 
         app.UseAuthorization();
         app.UseSession();

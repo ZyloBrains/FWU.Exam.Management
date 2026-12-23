@@ -271,6 +271,14 @@
     <script>
         var qualificationIndex = 0;
 
+        // The server reads each row's document by the row's position on the form.
+        document.addEventListener('submit', function () {
+            document.querySelectorAll('#qualificationBody tr.qualification-row').forEach(function (row, i) {
+                var fileInput = row.querySelector('input[type="file"]');
+                if (fileInput) fileInput.name = 'Qualifications.DocumentFile_' + i;
+            });
+        }, true);
+
         function getPreviousLevelOptions() {
             var html = '<option value="">Select Level</option>';
             @foreach (var item in ViewBag.PreviousLevelId)

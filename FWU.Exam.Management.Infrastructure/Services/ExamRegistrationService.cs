@@ -36,9 +36,9 @@ public class ExamRegistrationService(AppDbContext context, IUserContext userCont
         return (items, totalCount);
     }
 
-    public async Task<List<ExamRegistration>> GetFilteredItemsAsync(string? search, int? collegeId = null)
+    public async Task<List<ExamRegistration>> GetFilteredItemsAsync(string? search, int? collegeId = null, int? examScheduleId = null)
     {
-        var query = BuildQuery(search, "Id", "asc", null, collegeId);
+        var query = BuildQuery(search, "Id", "asc", examScheduleId, collegeId);
         query = query.ApplyScope(userContext);
         return await query
             .Include(e => e.ExamSchedule)

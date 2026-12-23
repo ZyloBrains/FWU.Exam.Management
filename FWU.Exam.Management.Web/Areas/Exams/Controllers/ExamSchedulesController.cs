@@ -70,6 +70,7 @@ public class ExamSchedulesController(
                           $"{(item.ExamScheduleName ?? string.Empty).EscapeCsv()}," +
                           $"{(item.ExamScheduleCode ?? string.Empty).EscapeCsv()}," +
                           $"{(item.SemesterInstance?.AcademicYear?.AcademicYearName ?? string.Empty).EscapeCsv()}," +
+                          $"{(item.Program?.ProgramName ?? string.Empty).EscapeCsv()}," +
                           $"{(item.ExamType?.Name ?? string.Empty).EscapeCsv()}," +
                           $"{(item.StartDateBs ?? string.Empty).EscapeCsv()}," +
                           $"{(item.EndDateBs ?? string.Empty).EscapeCsv()}," +

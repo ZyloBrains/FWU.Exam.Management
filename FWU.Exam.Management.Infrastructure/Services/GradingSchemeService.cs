@@ -123,8 +123,21 @@ public class GradingSchemeService(AppDbContext context, IUserContext userContext
         var existingAssignments = existing.ProgramAssignments?.ToList() ?? [];
         var incomingProgramIds = programIds.ToHashSet();
 
+        // A faculty admin's form lists only that faculty's programs. Assignments to
+        // programs the form could not show are not theirs to remove.
+        HashSet<int>? visibleProgramIds = null;
+        if (!userContext.IsSuperAdmin && userContext.IsFacultyAdmin && userContext.FacultyId.HasValue)
+        {
+            var facultyId = userContext.FacultyId.Value;
+            visibleProgramIds = await context.Programs
+                .Where(p => p.FacultyId == facultyId)
+                .Select(p => p.Id)
+                .ToHashSetAsync();
+        }
+
         var assignmentsToRemove = existingAssignments
-            .Where(a => !incomingProgramIds.Contains(a.ProgramId))
+            .Where(a => !incomingProgramIds.Contains(a.ProgramId)
+                     && (visibleProgramIds == null || visibleProgramIds.Contains(a.ProgramId)))
             .ToList();
         foreach (var a in assignmentsToRemove)
             context.GradingSchemePrograms.Remove(a);
@@ -134,7 +147,9 @@ public class GradingSchemeService(AppDbContext context, IUserContext userContext
             var existingAssignment = existingAssignments.FirstOrDefault(a => a.ProgramId == programId);
             if (existingAssignment != null)
             {
-                existingAssignment.AcademicYearId = programAcademicYears.TryGetValue(programId, out var ayId) ? ayId : null;
+                // The form sends no academic year; keep the stored one unless a year is given.
+                if (programAcademicYears.TryGetValue(programId, out var ayId) && ayId.HasValue)
+                    existingAssignment.AcademicYearId = ayId;
                 existingAssignment.IsActive = true;
             }
             else
