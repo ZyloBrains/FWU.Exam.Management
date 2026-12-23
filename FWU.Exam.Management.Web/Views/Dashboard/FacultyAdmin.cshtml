@@ -27,51 +27,51 @@
     </div>
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
-            <div class="p-5">
+            <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Colleges</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalColleges</p>
                     </div>
-                    <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center"><i class="fas fa-school text-amber-600 text-xl"></i></div>
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-amber-100 rounded-full flex items-center justify-center"><i class="fas fa-school text-amber-600 text-xl"></i></div>
                 </div>
                 <div class="mt-3"><span class="text-xs text-green-600 font-medium"><i class="fas fa-check mr-1"></i>@Model.ActiveColleges active</span></div>
             </div>
         </div>
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
-            <div class="p-5">
+            <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Programs</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalPrograms</p>
                     </div>
-                    <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center"><i class="fas fa-graduation-cap text-indigo-600 text-xl"></i></div>
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-indigo-100 rounded-full flex items-center justify-center"><i class="fas fa-graduation-cap text-indigo-600 text-xl"></i></div>
                 </div>
                 <div class="mt-3"><span class="text-xs text-green-600 font-medium"><i class="fas fa-check mr-1"></i>@Model.ActivePrograms active</span></div>
             </div>
         </div>
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
-            <div class="p-5">
+            <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Students</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalStudents</p>
                     </div>
-                    <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center"><i class="fas fa-user-graduate text-blue-600 text-xl"></i></div>
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-blue-100 rounded-full flex items-center justify-center"><i class="fas fa-user-graduate text-blue-600 text-xl"></i></div>
                 </div>
                 <div class="mt-3"><span class="text-xs text-green-600 font-medium"><i class="fas fa-check mr-1"></i>@Model.ActiveStudents active</span></div>
             </div>
         </div>
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
-            <div class="p-5">
+            <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Exam Schedules</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalExamSchedules</p>
                     </div>
-                    <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center"><i class="fas fa-calendar-alt text-orange-600 text-xl"></i></div>
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center"><i class="fas fa-calendar-alt text-orange-600 text-xl"></i></div>
                 </div>
                 <div class="mt-3"><span class="text-xs text-green-600 font-medium"><i class="fas fa-check mr-1"></i>@Model.ActiveExamSchedules active</span></div>
             </div>
@@ -79,7 +79,7 @@
     </div>
 
     <!-- Second Row Stats -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
             <div class="flex items-center justify-between">
                 <div><p class="text-xs sm:text-sm text-gray-500">Subjects</p><p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalSubjects</p></div>
@@ -117,31 +117,31 @@
             <div class="p-6">
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <a asp-area="Colleges" asp-controller="Colleges" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-amber-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-amber-100 group-hover:bg-amber-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-school text-xl text-amber-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-amber-100 group-hover:bg-amber-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-school text-xl text-amber-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-amber-700 text-center">Colleges</span>
                     </a>
                     <a asp-area="Core" asp-controller="Programs" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-indigo-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-indigo-100 group-hover:bg-indigo-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-graduation-cap text-xl text-indigo-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-indigo-100 group-hover:bg-indigo-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-graduation-cap text-xl text-indigo-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-indigo-700 text-center">Programs</span>
                     </a>
                     <a asp-area="Students" asp-controller="StudentRegistrations" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-blue-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-blue-100 group-hover:bg-blue-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-user-graduate text-xl text-blue-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-blue-100 group-hover:bg-blue-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-user-graduate text-xl text-blue-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-blue-700 text-center">Students</span>
                     </a>
                     <a asp-area="Exams" asp-controller="ExamRegistrations" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-cyan-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-cyan-100 group-hover:bg-cyan-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-clipboard-list text-xl text-cyan-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-cyan-100 group-hover:bg-cyan-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-clipboard-list text-xl text-cyan-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-cyan-700 text-center">Exam Registrations</span>
                     </a>
                     <a asp-area="Exams" asp-controller="ExamSchedules" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-orange-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-orange-100 group-hover:bg-orange-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-calendar-alt text-xl text-orange-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-orange-100 group-hover:bg-orange-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-calendar-alt text-xl text-orange-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-orange-700 text-center">Exam Schedules</span>
                     </a>
                     <a asp-area="Subjects" asp-controller="SubjectCatalogs" asp-action="Index" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-teal-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-teal-100 group-hover:bg-teal-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-book text-xl text-teal-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-teal-100 group-hover:bg-teal-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-book text-xl text-teal-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-teal-700 text-center">Subjects</span>
                     </a>
                     <a asp-area="" asp-controller="User" asp-action="Create" class="group flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg hover:bg-green-50 hover:shadow-md transition-all duration-200">
-                        <div class="w-12 h-12 bg-green-100 group-hover:bg-green-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-user-plus text-xl text-green-600"></i></div>
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-green-100 group-hover:bg-green-200 rounded-full flex items-center justify-center mb-3 transition-colors"><i class="fas fa-user-plus text-xl text-green-600"></i></div>
                         <span class="text-xs font-medium text-gray-700 group-hover:text-green-700 text-center">New User</span>
                     </a>
                 </div>

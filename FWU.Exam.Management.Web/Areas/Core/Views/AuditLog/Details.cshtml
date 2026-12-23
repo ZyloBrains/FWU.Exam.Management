@@ -134,7 +134,7 @@
             {
                 <div>
                     <label class="block text-xs sm:text-sm font-medium text-gray-500 mb-1">Payload</label>
-                    <pre class="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs text-gray-800 overflow-x-auto"><code>@activityDetails</code></pre>
+                    <pre class="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs text-gray-800 whitespace-pre-wrap break-all max-h-96 overflow-y-auto"><code>@activityDetails</code></pre>
                 </div>
             }
             else
@@ -153,7 +153,7 @@
                 </h3>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
+                <table class="table-stack w-full text-sm text-left">
                     <thead class="bg-gray-50 border-b border-gray-200">
                         <tr>
                             <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Field</th>
@@ -174,11 +174,11 @@
                                 if (newValue != null) { newValue = FWU.Exam.Management.Domain.Validation.AuditRedaction.Mask; }
                             }
                             <tr class="hover:bg-gray-50 transition-colors">
-                                <td class="px-6 py-3 font-medium text-gray-800">@field</td>
-                                <td class="px-6 py-3">
+                                <td data-label="Field" class="px-6 py-3 font-medium text-gray-800">@field</td>
+                                <td data-label="Old Value" class="px-6 py-3">
                                     @if (oldValue != null)
                                     {
-                                        <span class="inline-flex items-center px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-mono">
+                                        <span class="inline-flex items-center px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-mono break-all">
                                             @oldValue
                                         </span>
                                     }
@@ -187,10 +187,10 @@
                                         <span class="text-gray-400 text-xs italic">null</span>
                                     }
                                 </td>
-                                <td class="px-6 py-3">
+                                <td data-label="New Value" class="px-6 py-3">
                                     @if (newValue != null)
                                     {
-                                        <span class="inline-flex items-center px-2 py-1 rounded bg-green-50 text-green-700 text-xs font-mono">
+                                        <span class="inline-flex items-center px-2 py-1 rounded bg-green-50 text-green-700 text-xs font-mono break-all">
                                             @newValue
                                         </span>
                                     }

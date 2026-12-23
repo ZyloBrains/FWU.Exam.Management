@@ -36,7 +36,7 @@
                     the PDF prints as a ledger.
                 </p>
             </div>
-            <span class="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Excel &amp; PDF</span>
+            <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Excel &amp; PDF</span>
         </div>
 
         @{
@@ -107,7 +107,7 @@
                     Download the template, fill in the marks and result columns, then upload it for validation.
                 </p>
             </div>
-            <span class="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Upload &amp; validate</span>
+            <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Upload &amp; validate</span>
         </div>
 
         <div class="flex flex-wrap gap-2 mb-5">
@@ -131,7 +131,7 @@
             <span class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100 transition-colors">
                 <i class="fas fa-folder-open text-xs"></i> Choose File
             </span>
-            <span id="selectedFileName" class="block text-xs text-gray-600 mt-3 hidden"></span>
+            <span id="selectedFileName" class="block text-xs text-gray-600 mt-3 break-all hidden"></span>
         </label>
 
         @if (Model.CanCreateExamForms)
@@ -211,8 +211,8 @@
                 <p id="validationContext" class="text-xs text-gray-500 mt-0.5"></p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <button type="button" id="btnDownloadErrors"
-                        class="hidden inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
+                <button type="button" id="btnDownloadErrors" hidden
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
                     <i class="fas fa-file-download text-xs"></i> Download Error Report
                 </button>
                 <button type="button" id="btnCommit" disabled
@@ -275,7 +275,7 @@
         <div class="px-5 py-4 border-b border-gray-100">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Validation report</p>
-                <p class="text-[11px] text-gray-400">Column, row and data checks</p>
+                <p class="text-xs text-gray-400">Column, row and data checks</p>
             </div>
             <div id="stageReport" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
         </div>
@@ -283,10 +283,10 @@
         <div id="rowsReportBlock" class="hidden border-b border-gray-100">
             <div class="px-5 py-3 bg-gray-50 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
                 <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Row report</p>
-                <span id="rowsReportCount" class="text-[11px] text-gray-500"></span>
+                <span id="rowsReportCount" class="text-xs text-gray-500"></span>
             </div>
             <div class="overflow-x-auto max-h-96 overflow-y-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <table class="table-stack min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 sticky top-0">
                         <tr>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Excel Row</th>
@@ -307,7 +307,7 @@
                 <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Row errors</p>
             </div>
             <div class="overflow-x-auto max-h-80 overflow-y-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <table class="table-stack min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 sticky top-0">
                         <tr>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Stage</th>
@@ -393,7 +393,7 @@
                 $('#errorsBlock').addClass('hidden');
                 $('#rowsReportBlock').addClass('hidden');
                 $('#studentLinkBlock').addClass('hidden');
-                $('#btnDownloadErrors').addClass('hidden');
+                $('#btnDownloadErrors').prop('hidden', true);
                 $('#btnCommit').prop('disabled', true);
                 $('#stageReport').empty();
             }
@@ -474,9 +474,9 @@
             }
 
             function stageBadge(status) {
-                if (status === 'passed') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Passed</span>';
-                if (status === 'failed') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Failed</span>';
-                return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Skipped</span>';
+                if (status === 'passed') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Passed</span>';
+                if (status === 'failed') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Failed</span>';
+                return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Skipped</span>';
             }
 
             function stageCard(title, status, detail) {
@@ -537,10 +537,10 @@
             }
 
             function statusBadge(status) {
-                if (status === 'Valid') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Valid</span>';
-                if (status === 'Existing') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Existing</span>';
-                if (status === 'AlreadyImported') return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 whitespace-nowrap">Already imported</span>';
-                return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Invalid</span>';
+                if (status === 'Valid') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Valid</span>';
+                if (status === 'Existing') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Existing</span>';
+                if (status === 'AlreadyImported') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 whitespace-nowrap">Already imported</span>';
+                return '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700">Invalid</span>';
             }
 
             function renderRowReport(result, errors) {
@@ -580,12 +580,12 @@
                             : (formNote || '\u2014'));
 
                     var tr = $('<tr class="hover:bg-gray-50"></tr>');
-                    tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(row.excelRow) + '</td>');
-                    tr.append('<td class="px-4 py-2.5 font-medium text-gray-700">' + esc(row.registrationNo || '-') + '</td>');
-                    tr.append('<td class="px-4 py-2.5 text-gray-700">' + esc(row.fullName || '-') + '</td>');
-                    tr.append('<td class="px-4 py-2.5 text-gray-700">' + esc(row.subjectCode ? row.subjectCode + ' - ' + (row.subjectName || '') : (row.subjectName || '-')) + '</td>');
-                    tr.append('<td class="px-4 py-2.5">' + statusBadge(status) + '</td>');
-                    tr.append('<td class="px-4 py-2.5 text-gray-600">' + esc(issues) + '</td>');
+                    tr.append('<td data-label="Excel Row" class="px-4 py-2.5 text-gray-500">' + esc(row.excelRow) + '</td>');
+                    tr.append('<td data-label="Registration" class="px-4 py-2.5 font-medium text-gray-700">' + esc(row.registrationNo || '-') + '</td>');
+                    tr.append('<td data-label="Student" class="px-4 py-2.5 text-gray-700">' + esc(row.fullName || '-') + '</td>');
+                    tr.append('<td data-label="Subject" class="px-4 py-2.5 text-gray-700">' + esc(row.subjectCode ? row.subjectCode + ' - ' + (row.subjectName || '') : (row.subjectName || '-')) + '</td>');
+                    tr.append('<td data-label="Status" class="px-4 py-2.5">' + statusBadge(status) + '</td>');
+                    tr.append('<td data-label="Issues" class="px-4 py-2.5 text-gray-600">' + esc(issues) + '</td>');
                     body.append(tr);
                 });
 
@@ -660,19 +660,19 @@
                 var tbody = $('#errorsBody').empty();
                 if (errors.length) {
                     $('#errorsBlock').removeClass('hidden');
-                    $('#btnDownloadErrors').removeClass('hidden');
+                    $('#btnDownloadErrors').prop('hidden', false);
                     $.each(errors, function (i, e) {
                         var tr = $('<tr class="hover:bg-gray-50"></tr>');
-                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(e.stage || '-') + '</td>');
-                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + (e.row == null ? '-' : e.row) + '</td>');
-                        tr.append('<td class="px-4 py-2.5 font-medium text-gray-700">' + esc(e.column || '-') + '</td>');
-                        tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(e.value || '-') + '</td>');
-                        tr.append('<td class="px-4 py-2.5 text-red-700">' + esc(e.message || '') + '</td>');
+                        tr.append('<td data-label="Stage" class="px-4 py-2.5 text-gray-500">' + esc(e.stage || '-') + '</td>');
+                        tr.append('<td data-label="Excel Row" class="px-4 py-2.5 text-gray-500">' + (e.row == null ? '-' : e.row) + '</td>');
+                        tr.append('<td data-label="Column" class="px-4 py-2.5 font-medium text-gray-700">' + esc(e.column || '-') + '</td>');
+                        tr.append('<td data-label="Value" class="px-4 py-2.5 text-gray-500">' + esc(e.value || '-') + '</td>');
+                        tr.append('<td data-label="Reason" class="px-4 py-2.5 text-red-700">' + esc(e.message || '') + '</td>');
                         tbody.append(tr);
                     });
                 } else {
                     $('#errorsBlock').addClass('hidden');
-                    $('#btnDownloadErrors').addClass('hidden');
+                    $('#btnDownloadErrors').prop('hidden', true);
                 }
 
                 $('#btnCommit').prop('disabled', !result.success);

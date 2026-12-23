@@ -61,7 +61,7 @@
                     Venue Colleges <span class="text-red-500">*</span>
                 </label>
                 <p class="text-xs text-gray-500 mb-3">Select the colleges where exams will be conducted.</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-3 border border-gray-200 rounded-lg bg-gray-50">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-3 border border-gray-200 rounded-lg bg-gray-50">
                     @if (venueCollegeList.Count == 0)
                     {
                         <p class="text-sm text-gray-400 col-span-full">No exam-center colleges found.</p>
@@ -83,7 +83,7 @@
                     Serves Students From Colleges
                 </label>
                 <p class="text-xs text-gray-500 mb-3">Select which colleges' students will take exams at this center.</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-3 border border-gray-200 rounded-lg bg-gray-50">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-3 border border-gray-200 rounded-lg bg-gray-50">
                     @foreach (var college in sourceCollegeList)
                     {
                         <label class="flex items-center gap-2 p-2 rounded hover:bg-white cursor-pointer">

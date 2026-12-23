@@ -81,7 +81,7 @@
                 <input type="date" id="toDate" name="toDate" value="@toDate"
                        class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-blue-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
                     Search
                 </button>
@@ -186,7 +186,7 @@
                     <span>Exam: @item.ExamName</span> &middot; <span>Contact: @item.ContactNumber</span> &middot; <span>@item.ForwardedTime.ToString("MMM dd, HH:mm")</span>
                 </div>
                 <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
-                    <a asp-action="Details" asp-area="Payments" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
+                    <a asp-action="Details" asp-area="Payments" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                         View Details
                     </a>
                 </div>

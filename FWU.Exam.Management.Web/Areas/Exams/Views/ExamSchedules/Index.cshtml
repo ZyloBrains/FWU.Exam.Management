@@ -65,7 +65,7 @@
                            placeholder="Search by name, code, academic year, exam type, remarks..."
                            class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 *:flex-1 sm:*:flex-none *:justify-center">
                     <button type="button" x-on:click="showFilters = !showFilters"
                             :class="showFilters ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-gray-700 border-gray-200'"
                             class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border rounded-lg hover:bg-gray-50 transition-colors">
@@ -271,17 +271,17 @@
             {
                 serialMobile++;
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center">
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-10 h-10 shrink-0 bg-indigo-100 rounded-full flex items-center justify-center">
                                 <span class="text-xs font-bold text-indigo-700">@serialMobile</span>
                             </div>
-                            <div>
+                            <div class="min-w-0">
                                 <h3 class="font-semibold text-gray-800 text-sm">@item.ExamScheduleName</h3>
                                 <p class="text-xs text-gray-500">@item.ExamScheduleCode</p>
                             </div>
                         </div>
-                        <div>
+                        <div class="shrink-0">
                             @{
                                 var isExpiredMobile = item.IsActive && item.EndDate.HasValue && item.EndDate.Value < today
                                     && (!item.ExtendedDate.HasValue || DateOnly.FromDateTime(item.ExtendedDate.Value) < today);
@@ -324,27 +324,27 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 pt-3 mt-2 border-t border-gray-100">
-                        <a asp-action="Details" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
+                        <a asp-action="Details" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                             <i class="fas fa-eye mr-1"></i> Details
                         </a>
-                        <a asp-action="Edit" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <a asp-action="Edit" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             <i class="fas fa-edit mr-1"></i> Edit
                         </a>
                         @if (item.IsActive)
                         {
-                            <span class="flex-1 text-center py-2 text-xs font-medium text-gray-300 bg-gray-50 rounded-lg cursor-not-allowed" title="Deactivate the schedule before deleting">
+                            <span class="flex-1 text-center py-2.5 text-sm font-medium text-gray-300 bg-gray-50 rounded-lg cursor-not-allowed" title="Deactivate the schedule before deleting">
                                 <i class="fas fa-trash mr-1"></i> Delete
                             </span>
                         }
                         else if (mobileRegCount > 0)
                         {
-                            <span class="flex-1 text-center py-2 text-xs font-medium text-gray-300 bg-gray-50 rounded-lg cursor-not-allowed" title="Cannot delete — students are already registered for this schedule">
+                            <span class="flex-1 text-center py-2.5 text-sm font-medium text-gray-300 bg-gray-50 rounded-lg cursor-not-allowed" title="Cannot delete — students are already registered for this schedule">
                                 <i class="fas fa-trash mr-1"></i> Delete
                             </span>
                         }
                         else
                         {
-                            <a asp-action="Delete" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                            <a asp-action="Delete" asp-area="Exams" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                                 <i class="fas fa-trash mr-1"></i> Delete
                             </a>
                         }

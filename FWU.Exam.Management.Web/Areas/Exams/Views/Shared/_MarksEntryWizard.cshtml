@@ -159,7 +159,7 @@
                 <span class="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">Step 2 of 3</span>
             </div>
 
-            <div id="subjectCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto"></div>
+            <div id="subjectCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:max-h-64 sm:overflow-y-auto"></div>
 
             <div class="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
                 <button type="button" id="btnBack2"
@@ -193,7 +193,7 @@
                     <i class="fas fa-users text-gray-400 mr-1"></i><span id="wizardStudentCount">0 students</span>
                     <span id="marksSaveStatus" class="ml-3 font-semibold" role="status" aria-live="polite"></span>
                 </p>
-                <div class="flex flex-wrap gap-2">
+                <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                     <button type="button" id="btnBack3"
                             class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
                         <i class="fas fa-arrow-left text-xs"></i> Back
@@ -214,7 +214,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <table class="table-stack min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">S.N</th>
@@ -255,7 +255,7 @@
             </div>
             <div id="marksPreviewSummary" class="px-5 py-3 text-sm border-b border-gray-100 bg-gray-50"></div>
             <div class="overflow-y-auto px-5 py-4">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <table class="table-stack min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 rounded-t-lg">
                         <tr>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">S.N</th>
@@ -273,7 +273,7 @@
                 </table>
                 <p id="marksPreviewEmpty" class="hidden text-sm text-gray-500 py-6 text-center"><i class="fas fa-inbox text-gray-300 mr-1"></i> No marks entered yet.</p>
             </div>
-            <div class="flex items-center justify-end gap-2 px-5 py-4 border-t border-gray-100 bg-gray-50 rounded-b-xl">
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-4 border-t border-gray-100 bg-gray-50 rounded-b-xl">
                 <button type="button" id="btnPreviewDownloadExcel"
                         class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
                     <i class="fas fa-file-excel text-xs"></i> Excel
@@ -286,7 +286,7 @@
                     Close
                 </button>
                 <button type="button" id="btnPreviewSubmit"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 text-white text-sm font-semibold rounded-lg shadow transition-colors @accentPrimary">
+                        class="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-4 py-2 text-white text-sm font-semibold rounded-lg shadow transition-colors @accentPrimary">
                     <i class="fas fa-check-double text-xs"></i> Submit All @modeLabel Marks
                 </button>
             </div>
@@ -522,14 +522,14 @@
 
                 var badgeRow = $('<div class="flex flex-wrap gap-1.5 mt-3"></div>');
                 if (config.mode === 'internal') {
-                    badgeRow.append('<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-teal-100 text-teal-700">Internal Theory / ' + fmt(s.internalTheoryFullMarks) + '</span>');
+                    badgeRow.append('<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-teal-100 text-teal-700">Internal Theory / ' + fmt(s.internalTheoryFullMarks) + '</span>');
                 } else if (config.mode === 'practical') {
-                    badgeRow.append('<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Practical / ' + fmt(s.practicalFullMarks) + '</span>');
+                    badgeRow.append('<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Practical / ' + fmt(s.practicalFullMarks) + '</span>');
                 } else {
-                    badgeRow.append('<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Theory / ' + fmt(s.theoryFullMarks) + '</span>');
+                    badgeRow.append('<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Theory / ' + fmt(s.theoryFullMarks) + '</span>');
                 }
                 if (s.isStaleCohort) {
-                    badgeRow.append('<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Old Curriculum' + (s.curriculumVersionName ? ' · ' + esc(s.curriculumVersionName) : '') + '</span>');
+                    badgeRow.append('<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Old Curriculum' + (s.curriculumVersionName ? ' · ' + esc(s.curriculumVersionName) : '') + '</span>');
                 }
                 card.append(badgeRow);
 
@@ -544,15 +544,15 @@
                 var badges = $('#subjInfoBadges').empty();
                 var line = $('#subjectInfoLine').empty();
                 if (config.mode === 'internal') {
-                    badges.append('<span class="text-[10px] font-medium px-2 py-1 rounded-full bg-teal-100 text-teal-700">Internal Theory / ' + fmt(data.internalTheoryFullMarks) + '</span>');
+                    badges.append('<span class="text-xs font-medium px-2 py-1 rounded-full bg-teal-100 text-teal-700">Internal Theory / ' + fmt(data.internalTheoryFullMarks) + '</span>');
                     line.text('Enter internal marks for each student. Values must not exceed the full marks shown under each input.');
                 } else if (config.mode === 'practical') {
-                    badges.append('<span class="text-[10px] font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700">Practical / ' + fmt(data.practicalFullMarks) + '</span>');
-                    badges.append('<span class="text-[10px] font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700">Pass / ' + fmt(data.practicalPassMarks) + '</span>');
+                    badges.append('<span class="text-xs font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700">Practical / ' + fmt(data.practicalFullMarks) + '</span>');
+                    badges.append('<span class="text-xs font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700">Pass / ' + fmt(data.practicalPassMarks) + '</span>');
                     line.text('Enter practical marks for each student. Values must not exceed the full marks shown under each input.');
                 } else {
-                    badges.append('<span class="text-[10px] font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-700">Theory / ' + fmt(data.theoryFullMarks) + '</span>');
-                    badges.append('<span class="text-[10px] font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-700">Pass / ' + fmt(data.theoryPassMarks) + '</span>');
+                    badges.append('<span class="text-xs font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-700">Theory / ' + fmt(data.theoryFullMarks) + '</span>');
+                    badges.append('<span class="text-xs font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-700">Pass / ' + fmt(data.theoryPassMarks) + '</span>');
                     line.text('Enter theory marks for each student. Values must not exceed the full marks shown under each input.');
                 }
                 renderStep3Context();
@@ -568,7 +568,7 @@
                 html += ' <span class="text-gray-400">&rsaquo;</span> <span class="font-semibold text-gray-700">' + esc(subj.name) + '</span>';
                 if (subj.code) html += ' <span class="text-gray-400">(' + esc(subj.code) + ')</span>';
                 if (subj.isStaleCohort) {
-                    html += ' <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Old Curriculum' + (subj.curriculumVersionName ? ' · ' + esc(subj.curriculumVersionName) : '') + '</span>';
+                    html += ' <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Old Curriculum' + (subj.curriculumVersionName ? ' · ' + esc(subj.curriculumVersionName) : '') + '</span>';
                 }
             }
             $('#step3Context').html(html);
@@ -586,16 +586,17 @@
             });
         }
 
-        function buildField(label, value, max, col) {
+        function buildField(label, value, max, col, studentName) {
             var box = $('<div></div>');
-            box.append('<span class="block text-[10px] font-medium text-gray-400 mb-0.5">' + esc(label) + '</span>');
-            var input = $('<input type="number" step="0.5" min="0" class="w-24 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 ' + config.accent.input + ' marks-input">');
+            box.append('<span class="block text-xs font-medium text-gray-600 mb-0.5">' + esc(label) + '</span>');
+            var input = $('<input type="number" step="0.5" min="0" class="w-full max-w-[10rem] sm:w-24 px-2 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm bg-white focus:outline-none focus:ring-2 ' + config.accent.input + ' marks-input">');
             input.attr('data-max', max != null ? max : '');
             input.attr('data-col', col);
+            input.attr('aria-label', label + ' marks for ' + (studentName || 'student'));
             if (max != null) input.attr('max', max);
             if (value != null) input.val(value);
             box.append(input);
-            if (max != null) box.append('<span class="block text-[10px] text-gray-400 mt-0.5">/ ' + max + '</span>');
+            if (max != null) box.append('<span class="block text-xs text-gray-600 mt-0.5">/ ' + max + '</span>');
             return box;
         }
 
@@ -614,26 +615,26 @@
                 var tr = $('<tr class="hover:bg-gray-50"></tr>');
                 tr.data('examRegistrationId', s.examRegistrationId);
                 tr.data('examSubjectResultId', s.examSubjectResultId || null);
-                tr.append('<td class="px-4 py-2.5 text-gray-500">' + (i + 1) + '</td>');
-                tr.append('<td class="px-4 py-2.5 font-medium text-gray-800">' + esc(s.registrationNumber || '-') + '</td>');
-                tr.append('<td class="px-4 py-2.5 text-gray-700">' + esc(s.studentName || '-') + '</td>');
-                tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(s.academicYearName || '-') + '</td>');
+                tr.append('<td data-label="S.N" class="px-4 py-2.5 text-gray-500">' + (i + 1) + '</td>');
+                tr.append('<td data-label="Registration Number" class="px-4 py-2.5 font-medium text-gray-800">' + esc(s.registrationNumber || '-') + '</td>');
+                tr.append('<td data-label="Student Name" class="px-4 py-2.5 text-gray-700">' + esc(s.studentName || '-') + '</td>');
+                tr.append('<td data-label="Academic Year" class="px-4 py-2.5 text-gray-500">' + esc(s.academicYearName || '-') + '</td>');
                 if (config.showSymbol) {
-                    tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(s.symbolNumber || '-') + '</td>');
+                    tr.append('<td data-label="Symbol No." class="px-4 py-2.5 text-gray-500">' + esc(s.symbolNumber || '-') + '</td>');
                 }
 
-                var td = $('<td class="px-4 py-2.5"></td>');
+                var td = $('<td class="px-4 py-2.5"></td>').attr('data-label', $('#wizardMarksHeader').text());
                 var wrap = $('<div class="flex items-start gap-3"></div>');
                 if (config.mode === 'practical') {
-                    wrap.append(buildField('Practical', s.practical, practicalMax, 'practical'));
+                    wrap.append(buildField('Practical', s.practical, practicalMax, 'practical', s.studentName));
                 } else {
-                    wrap.append(buildField('Theory', config.mode === 'internal' ? s.theoryInternal : s.theory, theoryMax, 'theory'));
+                    wrap.append(buildField('Theory', config.mode === 'internal' ? s.theoryInternal : s.theory, theoryMax, 'theory', s.studentName));
                 }
                 td.append(wrap);
                 tr.append(td);
 
                 if (s.isSubmitted) {
-                    tr.append('<td class="px-4 py-2.5"><span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-green-100 text-green-700"><i class="fas fa-check-circle"></i> Submitted</span></td>');
+                    tr.append('<td data-label="Status" class="px-4 py-2.5"><span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-green-100 text-green-700"><i class="fas fa-check-circle"></i> Submitted</span></td>');
                 } else {
                     tr.append('<td class="px-4 py-2.5"></td>');
                 }
@@ -746,18 +747,19 @@
             $.each(rows, function (i, r) {
                 var info = r.info;
                 var tr = $('<tr class="' + (info.over ? 'bg-red-50' : 'hover:bg-gray-50') + '"></tr>');
-                tr.append('<td class="px-4 py-2.5 text-gray-500">' + (i + 1) + '</td>');
-                tr.append('<td class="px-4 py-2.5 font-medium text-gray-800">' + esc(r.name || '-') + '</td>');
-                tr.append('<td class="px-4 py-2.5 text-gray-600">' + esc(r.academicYear || '-') + '</td>');
-                tr.append('<td class="px-4 py-2.5 text-gray-600">' + esc(r.registration || '-') + '</td>');
+                var marksLabel = esc(marksHeaderLabel());
+                tr.append('<td data-label="S.N" class="px-4 py-2.5 text-gray-500">' + (i + 1) + '</td>');
+                tr.append('<td data-label="Student Name" class="px-4 py-2.5 font-medium text-gray-800">' + esc(r.name || '-') + '</td>');
+                tr.append('<td data-label="Academic Year" class="px-4 py-2.5 text-gray-600">' + esc(r.academicYear || '-') + '</td>');
+                tr.append('<td data-label="Registration Number" class="px-4 py-2.5 text-gray-600">' + esc(r.registration || '-') + '</td>');
                 if (config.showSymbol) {
-                    tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(r.symbol || '-') + '</td>');
+                    tr.append('<td data-label="Symbol No." class="px-4 py-2.5 text-gray-500">' + esc(r.symbol || '-') + '</td>');
                 }
 
                 if (info.value === '' || info.value == null) {
-                    tr.append('<td class="px-4 py-2.5 text-gray-400 italic">Not entered</td>');
+                    tr.append('<td data-label="' + marksLabel + '" class="px-4 py-2.5 text-gray-400 italic">Not entered</td>');
                 } else {
-                    tr.append('<td class="px-4 py-2.5 font-semibold ' + (info.over ? 'text-red-600' : 'text-gray-800') + '">' + esc(info.value) +
+                    tr.append('<td data-label="' + marksLabel + '" class="px-4 py-2.5 font-semibold ' + (info.over ? 'text-red-600' : 'text-gray-800') + '">' + esc(info.value) +
                         (info.max != null ? ' / ' + info.max : '') +
                         (info.over ? ' <i class="fas fa-exclamation-triangle text-red-500"></i>' : '') + '</td>');
                     any = true;
@@ -940,8 +942,10 @@
                 clearSelect(collegeSel, '-- Select College --');
             }
 
-            if (config.isSuperAdmin && collegeSel.data('select2')) {
-                collegeSel.select2('disable');
+            // Select2 4.x has no 'disable' method; the old call threw and skipped the
+            // select2 initialisation below for super admins.
+            if (config.isSuperAdmin) {
+                collegeSel.prop('disabled', true);
             }
 
             $('.select2').select2({ width: 'resolve' });

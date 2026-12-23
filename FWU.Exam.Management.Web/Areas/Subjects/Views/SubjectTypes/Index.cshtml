@@ -69,7 +69,7 @@
             <input type="hidden" name="sort" value="@currentSort" />
             <input type="hidden" name="sortDir" value="@currentSortDir" />
             <input type="hidden" name="pageSize" value="@pageSize" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-fuchsia-600 text-white text-sm font-medium rounded-lg hover:bg-fuchsia-700 transition-colors">
                     Search
                 </button>
@@ -87,19 +87,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="Name" asp-route-sortDir="@(currentSort == "Name" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "Name" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
+               class="px-3 py-2 rounded-full @(currentSort == "Name" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
             Type Name @(currentSort == "Name" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="Code" asp-route-sortDir="@(currentSort == "Code" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort == "Code" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
+               class="px-3 py-2 rounded-full @(currentSort == "Code" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
             Code @(currentSort == "Code" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isdefault" asp-route-sortDir="@(currentSort.ToLower() == "isdefault" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "isdefault" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "isdefault" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
             Default @(currentSort.ToLower() == "isdefault" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
         <a asp-action="Index" asp-area="Subjects" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort.ToLower() == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-               class="px-3 py-1.5 rounded-full @(currentSort.ToLower() == "isactive" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
+               class="px-3 py-2 rounded-full @(currentSort.ToLower() == "isactive" ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-600") hover:bg-fuchsia-50">
             Status @(currentSort.ToLower() == "isactive" ? (currentSortDir == "asc" ? "?" : "?") : "")
         </a>
     </div>
@@ -226,13 +226,13 @@
                 <div class="flex items-center gap-2 pt-4 border-t border-gray-100 mt-2">
                     @if (HasPerm("subjecttypes.edit"))
                     {
-                        <a asp-action="Edit" asp-area="Subjects" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <a asp-action="Edit" asp-area="Subjects" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             Edit
                         </a>
                     }
                     @if (HasPerm("subjecttypes.delete"))
                     {
-                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Delete
                         </a>
                     }

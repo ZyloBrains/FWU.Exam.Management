@@ -5,7 +5,7 @@
 }
 
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
                 <i class="fas fa-redo-alt text-indigo-600"></i>
@@ -15,7 +15,7 @@
                 <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Request #@Model.Id</p>
             </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             @if (Model.Status == FWU.Exam.Management.Domain.Enums.RetotalStatus.Pending && User.IsInRole(Role.FacultyAdmin))
             {
                 <form method="post" asp-action="MarkUnderReview" asp-area="Exams" asp-route-id="@Model.Id" style="display:inline">

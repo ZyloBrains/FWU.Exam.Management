@@ -66,7 +66,7 @@
             <input type="hidden" name="sort" value="@currentSort" />
             <input type="hidden" name="sortDir" value="@currentSortDir" />
             <input type="hidden" name="pageSize" value="@pageSize" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-purple-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-purple-700 transition-colors">
                     Search
                 </button>
@@ -84,19 +84,19 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-gray-500">Sort by:</span>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="apiurl" asp-route-sortDir="@(currentSort == "apiurl" && currentSortDir == "asc" ? "desc" : "asc")"
-           class="px-3 py-1.5 rounded-full @(currentSort == "apiurl" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+           class="px-3 py-2 rounded-full @(currentSort == "apiurl" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             API URL @(currentSort == "apiurl" ? (currentSortDir == "asc" ? "↑" : "↓") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="fromaddr" asp-route-sortDir="@(currentSort == "fromaddr" && currentSortDir == "asc" ? "desc" : "asc")"
-           class="px-3 py-1.5 rounded-full @(currentSort == "fromaddr" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+           class="px-3 py-2 rounded-full @(currentSort == "fromaddr" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             From Address @(currentSort == "fromaddr" ? (currentSortDir == "asc" ? "↑" : "↓") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="mode" asp-route-sortDir="@(currentSort == "mode" && currentSortDir == "asc" ? "desc" : "asc")"
-           class="px-3 py-1.5 rounded-full @(currentSort == "mode" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+           class="px-3 py-2 rounded-full @(currentSort == "mode" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Mode @(currentSort == "mode" ? (currentSortDir == "asc" ? "↑" : "↓") : "")
         </a>
         <a asp-action="Index" asp-route-search="@currentSearch" asp-route-pageSize="@pageSize" asp-route-sort="isactive" asp-route-sortDir="@(currentSort == "isactive" && currentSortDir == "asc" ? "desc" : "asc")"
-           class="px-3 py-1.5 rounded-full @(currentSort == "isactive" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
+           class="px-3 py-2 rounded-full @(currentSort == "isactive" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600") hover:bg-purple-50">
             Active @(currentSort == "isactive" ? (currentSortDir == "asc" ? "↑" : "↓") : "")
         </a>
     </div>
@@ -184,13 +184,13 @@
             serialMobile++;
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
                 <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
                             <i class="fas fa-envelope-open-text text-purple-600 text-sm"></i>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <p class="text-xs text-gray-400 mb-0.5">#@serialMobile</p>
-                            <h3 class="font-semibold text-gray-800 text-sm truncate max-w-[200px]">@item.ApiUrl</h3>
+                            <h3 class="font-semibold text-gray-800 text-sm break-all">@item.ApiUrl</h3>
                             <p class="text-xs text-gray-500">Mode: @item.Mode</p>
                         </div>
                     </div>
@@ -207,20 +207,20 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-sm border-t border-gray-100 pt-3">
                     <div class="text-gray-500">From Address</div>
-                    <div class="text-gray-800">@item.FromAddr</div>
+                    <div class="text-gray-800 break-all">@item.FromAddr</div>
                     <div class="text-gray-500">Override Unsub</div>
                     <div class="text-gray-800">@(item.OverrideUnsubscription ? "Yes" : "No")</div>
                 </div>
                 <div class="flex items-center gap-2 pt-4 border-t border-gray-100 mt-2">
                     @if (HasPerm("gumpnowemail.edit"))
                     {
-                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             Edit
                         </a>
                     }
                     @if (HasPerm("gumpnowemail.delete"))
                     {
-                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <a href="javascript:void(0)" onclick="event.stopPropagation(); deleteRecord('@item.Id')" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Delete
                         </a>
                     }

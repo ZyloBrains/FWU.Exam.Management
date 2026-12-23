@@ -89,7 +89,7 @@
             </div>
             <input type="hidden" name="sort" value="@currentSort" />
             <input type="hidden" name="sortDir" value="@currentSortDir" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-blue-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
                     Search
                 </button>
@@ -315,15 +315,15 @@
                     }
                 </div>
                 <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
-                    <a asp-action="Details" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">Details</a>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors">Edit</a>
+                    <a asp-action="Details" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">Details</a>
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors">Edit</a>
                     <form asp-action="ToggleStatus" asp-route-id="@item.Id" method="post" class="flex-1">
                         @Html.AntiForgeryToken()
-                        <button type="submit" class="w-full text-center py-2 text-xs font-medium @(item.IsActive ? "text-red-600 bg-red-50 hover:bg-red-100" : "text-green-600 bg-green-50 hover:bg-green-100") rounded-lg transition-colors">
+                        <button type="submit" class="w-full text-center py-2.5 text-sm font-medium @(item.IsActive ? "text-red-600 bg-red-50 hover:bg-red-100" : "text-green-600 bg-green-50 hover:bg-green-100") rounded-lg transition-colors">
                             @(item.IsActive ? "Deactivate" : "Activate")
                         </button>
                     </form>
-                    <a asp-action="AssignRoles" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">Roles</a>
+                    <a asp-action="AssignRoles" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-purple-600 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">Roles</a>
                     
                 </div>
             </div>

@@ -164,6 +164,7 @@
         }
         else
         {
+            <div class="overflow-x-auto">
             <table class="ms-table">
                 <thead>
                     <tr>
@@ -219,6 +220,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
 
             @if (differing.Count > 0)
             {
@@ -331,6 +333,13 @@
 
     .ms-footer { margin-top: 8px; font-size: 10px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 4px; }
     .ms-footnote { font-style: italic; margin-top: 2px; }
+
+    @@media screen and (max-width: 639px) {
+        .ms-page { padding: 8mm 12px; }
+        .ms-table { min-width: 640px; }
+        .ms-info { grid-template-columns: 1fr; }
+        .ms-univ { font-size: 15px; }
+    }
 
     @@media print {
         @@page { size: A4 portrait; margin: 8mm; }

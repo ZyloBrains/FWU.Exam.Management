@@ -51,9 +51,9 @@
         msIdx++;
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-indigo-50 to-white hover:from-indigo-100 transition-colors">
+            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-indigo-50 to-white hover:from-indigo-100 transition-colors">
                 <button @@click="expandedMarksheet = expandedMarksheet === '@msId' ? null : '@msId'"
-                        class="flex items-center gap-3 min-w-0 text-left flex-1">
+                        class="flex items-center gap-3 min-w-0 text-left flex-1 basis-full sm:basis-0">
                     <div class="w-9 h-9 bg-indigo-100 rounded-lg flex items-center justify-center shrink-0">
                         <i class="fas fa-graduation-cap text-indigo-600 text-sm"></i>
                     </div>
@@ -97,7 +97,7 @@
                         </div>
                     </div>
                 </button>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-2 shrink-0 ml-auto">
                     @if (marksheet.IsPublished)
                     {
                         <button @@click="printScheduleId=@marksheet.ExamScheduleId; setTimeout(()=>window.print(),100);"
@@ -106,6 +106,8 @@
                         </button>
                     }
                     <button @@click="expandedMarksheet = expandedMarksheet === '@msId' ? null : '@msId'"
+                            aria-label="Toggle subject details"
+                            :aria-expanded="expandedMarksheet === '@msId'"
                             class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
                         <i class="fas fa-chevron-down text-xs transition-transform"
                            :class="{ 'rotate-180': expandedMarksheet === '@msId' }"></i>
@@ -232,26 +234,35 @@
                             var statusClass = subject.Status == "Pass" ? "bg-emerald-100 text-emerald-700" :
                                                subject.Status == "Fail" ? "bg-red-100 text-red-700" :
                                                "bg-amber-100 text-amber-700";
+                            var mobileTheory = subject.TheoryGradePoint.HasValue
+                                ? subject.TheoryGradePoint.Value.ToString("0.##") + (string.IsNullOrEmpty(subject.TheoryGrade) ? "" : $" ({subject.TheoryGrade})")
+                                : "-";
+                            var mobilePractical = subject.PracticalGradePoint.HasValue
+                                ? subject.PracticalGradePoint.Value.ToString("0.##") + (string.IsNullOrEmpty(subject.PracticalGrade) ? "" : $" ({subject.PracticalGrade})")
+                                : "-";
                             <div class="px-4 py-3 @borderClass">
                                 <div class="flex items-center justify-between mb-1">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="flex-shrink-0 w-6 h-6 rounded bg-gray-100 flex items-center justify-center text-[10px] font-bold text-gray-400">@mobileIdx</span>
-                                        <p class="text-sm font-semibold text-gray-900 truncate">@subject.SubjectName</p>
+                                        <p class="text-sm font-semibold text-gray-900 break-words min-w-0">@subject.SubjectName</p>
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0 ml-2">
                                         @if (subject.Status != "Pending")
                                         {
                                             <span class="text-xs font-bold @gradeColor">@subject.Grade</span>
                                         }
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold @statusClass">@subject.Status</span>
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold @statusClass">@subject.Status</span>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-3 ml-8 text-xs text-gray-500">
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 ml-8 text-xs text-gray-500">
+                                    <span class="font-mono text-gray-400">@subject.SubjectCode</span>
+                                    <span><span class="text-gray-400">TH</span> <span class="text-gray-700">@mobileTheory</span></span>
+                                    <span><span class="text-gray-400">PR</span> <span class="text-gray-700">@mobilePractical</span></span>
                                     @if (subject.Status == "Fail" && subject.ExamSubjectResultId > 0)
                                     {
                                         <a asp-action="RequestRetotal" asp-area="Students" asp-route-examSubjectResultId="@subject.ExamSubjectResultId"
-                                           class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 rounded border border-amber-200/50">
-                                            <i class="fas fa-redo-alt text-[8px]"></i> Retotal
+                                           class="ml-auto inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-amber-700 bg-amber-50 rounded border border-amber-200/50">
+                                            <i class="fas fa-redo-alt text-[10px]"></i> Retotal
                                         </a>
                                     }
                                 </div>

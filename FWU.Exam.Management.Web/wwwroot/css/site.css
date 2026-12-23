@@ -411,5 +411,15 @@ body {
   .excel-name-box { width: 34px; }
 }
 
+/* Phones: iOS Safari zooms the page when a focused field's font-size is
+   below 16px, so keep every text field, select and textarea at 16px. */
+@media (max-width: 767.98px) {
+  input:not([type=checkbox]):not([type=radio]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* Select2 width fix - match parent width without overflow */
 .select2-container { max-width: 100%; box-sizing: border-box; }
