@@ -533,12 +533,25 @@ public partial class ExamResultImportService(
             }
 
             ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
+            if (registration != null)
+                CheckResultLock(rowErrors, row, registration);
 
             foreach (var error in rowErrors)
                 result.Errors.Add(error);
         }
 
         FillStudentLinkSummary(result, link);
+    }
+
+    /// <summary>
+    /// A confirmed result (FWUEMIS IsResultConfirm) is locked: a row that would write a
+    /// result for it is an error. A row that is already imported writes nothing and is
+    /// let through, so a repeated workbook still links its students.
+    /// </summary>
+    private static void CheckResultLock(List<ResultImportRowErrorDto> rowErrors, ResultImportRowDto row, ExamRegistration registration)
+    {
+        if (registration.IsResultConfirmed && !row.AlreadyImported)
+            AddRowError(rowErrors, row.ExcelRow, null, ResultConfirmationRules.LockedMessage);
     }
 
     /// <summary>
@@ -862,6 +875,7 @@ public partial class ExamResultImportService(
             }
 
             ValidateRowContent(rowErrors, row, schedule, offering, scheme, storedResult);
+            CheckResultLock(rowErrors, row, registration);
 
             result.Errors.AddRange(rowErrors);
         }
@@ -1821,6 +1835,9 @@ public partial class ExamResultImportService(
                         updated++;
                         wasUpdate = true;
                     }
+
+                    if (registrations.TryGetValue(row.ExamRegistrationId, out var lockedForm) && lockedForm.IsResultConfirmed)
+                        throw new InvalidOperationException(ResultConfirmationRules.LockedMessage);
 
                     entity.ObtainedMarksTheory = row.TheoryMarks;
                     entity.ObtainedMarksPractical = row.PracticalMarks;

@@ -58,6 +58,22 @@ public class ExamRegistration : ITenantScoped
     [Display(Name = "SGPA")]
     public string? Sgpa { get; set; }
 
+    /// <summary>
+    /// FWUEMIS <c>IsResultConfirm</c>: the result of this form is final. While it is set,
+    /// marks entry, the result import, the raw result editor and publishing refuse to
+    /// change the form's marks or result; only Unlock (results.unconfirm) clears it.
+    /// Publishing sets it.
+    /// </summary>
+    [Display(Name = "Result Confirmed")]
+    public bool IsResultConfirmed { get; set; }
+
+    [Display(Name = "Result Confirmed Date")]
+    public DateTime? ResultConfirmedDate { get; set; }
+
+    [MaxLength(100)]
+    [Display(Name = "Result Confirmed By")]
+    public string? ResultConfirmedByUsername { get; set; }
+
     [MaxLength(255)]
     [Display(Name = "Remarks")]
     public string? Remarks { get; set; }

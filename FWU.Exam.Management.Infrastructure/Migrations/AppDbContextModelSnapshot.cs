@@ -1202,6 +1202,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<bool?>("IsAppliedByStudent")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsResultConfirmed")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSupplementary")
                         .HasColumnType("bit");
 
@@ -1214,6 +1217,13 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<string>("Remarks")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("ResultConfirmedByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("ResultConfirmedDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("RollNumberIndex")
                         .HasColumnType("int");

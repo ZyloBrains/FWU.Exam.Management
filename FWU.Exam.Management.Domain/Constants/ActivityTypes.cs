@@ -55,6 +55,8 @@ public static class ActivityTypes
     public const string ResultImportCompleted = "result.import_completed";
     public const string ResultImportFailed = "result.import_failed";
     public const string ResultExported = "result.exported";
+    public const string ResultConfirmed = "result.confirmed";
+    public const string ResultUnconfirmed = "result.unconfirmed";
     public const string RetotalRequested = "retotal.requested";
     public const string RetotalUnderReview = "retotal.under_review";
     public const string RetotalApproved = "retotal.approved";

@@ -8,3 +8,4 @@ Each change has one document here: what FWUEMIS did, what changed, why it was do
 | --- | --- | --- |
 | 1 | P1 | [Mark status tokens: Abs, Exp, NQ and WH](P1-mark-status-tokens.md) |
 | 2 | P2 | [Every component must pass: theory, practical and internal marks](P2-component-pass-rule.md) |
+| 3 | P3 | [The result confirmation lock](P3-result-confirmation-lock.md) |
