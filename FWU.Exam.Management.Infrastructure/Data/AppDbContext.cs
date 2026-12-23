@@ -110,6 +110,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<DivisionRule> DivisionRules { get; set; } = null!;
     public DbSet<IssuedDocument> IssuedDocuments { get; set; } = null!;
     public DbSet<TenantSetting> TenantSettings { get; set; } = null!;
+    public DbSet<ProgramGroup> ProgramGroups { get; set; } = null!;
     public DbSet<GradeGroup> GradeGroups { get; set; } = null!;
     public DbSet<GradePoint> GradePoints { get; set; } = null!;
     public DbSet<EntranceExamApplication> EntranceExamApplications { get; set; } = null!;
@@ -317,6 +318,35 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .WithMany()
             .HasForeignKey(sa => sa.AcademicYearId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // FWUEMIS batch and program group of the admission (Phase 1 of the import).
+        builder.Entity<StudentAdmission>()
+            .HasOne(sa => sa.Batch)
+            .WithMany(b => b.StudentAdmissions)
+            .HasForeignKey(sa => sa.BatchId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<StudentAdmission>()
+            .HasOne(sa => sa.ProgramGroup)
+            .WithMany()
+            .HasForeignKey(sa => sa.ProgramGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<StudentAdmission>()
+            .Property(sa => sa.Cgpa)
+            .HasPrecision(4, 2);
+
+        builder.Entity<StudentAdmission>()
+            .HasIndex(sa => sa.LegacyStudentAdmissionId);
+
+        builder.Entity<ProgramGroup>(entity =>
+        {
+            entity.HasOne(g => g.Program)
+                .WithMany()
+                .HasForeignKey(g => g.ProgramId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(g => new { g.ProgramId, g.Name });
+        });
 
         // Student dashboard endpoints repeatedly resolve the signed-in student's
         // admission with AppUserId and prefer the active/newest row. Index the

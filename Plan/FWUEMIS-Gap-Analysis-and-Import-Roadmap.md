@@ -135,14 +135,14 @@ Online exam forms and payments (eSewa, Khalti, ConnectIPS), entrance application
 
 Each step names the source, the target, the matching key, the volume and the check that proves it worked. Every step writes to a map table in a `legacy` schema inside `FUExamsDb` so it can be re-run for the final delta without creating duplicates.
 
-### Phase 0: freeze, baseline, tooling (1 week)
+### Phase 0: freeze, baseline, tooling (1 week) · tooling done 24 Dec 2026, see `docs/fwuemis-import/Phase0-3-student-master.md`; freeze date still open
 
 1. Agree a **freeze date** for FWUEMIS with the Exam Controller Office. Take a fresh backup of the production FWUEMIS on that date; the LocalDB copy is as of late October 2026.
 2. Create schema `legacy` in FUExamsDb with map tables: `legacy.StudentRegistrationMap`, `legacy.StudentAdmissionMap`, `legacy.ExamScheduleMap`, `legacy.ExamRegistrationMap`, `legacy.SubjectDetailMap` (SubjectDetailID → SubjectOfferingId per curriculum version), `legacy.MarksMap`, `legacy.PrintedDocumentMap`. Each row: legacy ID, new ID, matched-by, run ID.
 3. Write the **reconciliation report** as a SQL script (counts per table, fill rates per column, orphan checks, sample of 25 students across programs) and run it before and after every phase. Keep the output in `Plan/import-runs/`.
 4. Work on a restored copy of production. Nothing in Phases 1 to 6 runs on production until the whole sequence has passed locally twice.
 
-### Phase 1: schema additions (1 to 2 weeks, EF migrations plus `Migrations/Prod_*.sql`)
+### Phase 1: schema additions (1 to 2 weeks, EF migrations plus `Migrations/Prod_*.sql`) · items 1 to 5 done through P1 to P7 and the student-master migration of 24 Dec 2026; item 6 taken provisionally (second admissions as extra rows)
 
 1. `ExamSubjectResult`: `MarkStatus` (or `IsAbsent`, `IsExpelled`, `IsNotQualified`, `IsWithheld`), `GradePoint`, `InternalGrade`, `InternalMarksConfirm`, `IsElective`, `IsExtraElective`, `LegacyRemark` (INC, `*`, `**`), `Threshold`, `InternalMarksDeviated`, `LedgerRowIndex`.
 2. `ExamRegistration`: `ResultStatus`, `IsResultConfirmed`, `ResultConfirmedDate`, `IsBack`, `IsWithheld`, `LegacyYear`, `LegacyPart`. Normalise the symbol number into `SymbolNumber` for every row.
@@ -166,7 +166,7 @@ Each step names the source, the target, the matching key, the volume and the che
 
 Check: counts equal, every legacy ID present in the map.
 
-### Phase 3: complete the student master (1 week)
+### Phase 3: complete the student master (1 week) · run on the local copy 24 Dec 2026, see `docs/fwuemis-import/Phase0-3-student-master.md`
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |

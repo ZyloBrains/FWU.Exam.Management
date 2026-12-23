@@ -308,6 +308,42 @@
 
     </div>
 
+    <!-- Legacy record (FWUEMIS: old registration number, migration certificate, remarks) -->
+    @{
+        var hasLegacyRecord = Model != null && (Model.HasSubmittedMigration
+            || !string.IsNullOrWhiteSpace(Model.MigrationIssuedDateBs)
+            || !string.IsNullOrWhiteSpace(Model.OldRegistrationNumber)
+            || !string.IsNullOrWhiteSpace(Model.Remarks));
+    }
+    @if (hasLegacyRecord)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h3 class="text-lg font-medium text-gray-900 flex items-center">
+                    <svg class="h-5 w-5 text-gray-400 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    Legacy Record
+                </h3>
+            </div>
+            <div class="px-6 py-5">
+                <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-6">
+                    @if (!string.IsNullOrWhiteSpace(Model!.OldRegistrationNumber))
+                    {
+                        <div><dt class="text-xs sm:text-sm font-medium text-gray-500">Old Registration Number</dt><dd class="mt-1 text-xs sm:text-sm text-gray-900">@Model.OldRegistrationNumber</dd></div>
+                    }
+                    <div><dt class="text-xs sm:text-sm font-medium text-gray-500">Migration Certificate Submitted</dt><dd class="mt-1 text-xs sm:text-sm text-gray-900">@(Model.HasSubmittedMigration ? "Yes" : "No")</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.MigrationIssuedDateBs))
+                    {
+                        <div><dt class="text-xs sm:text-sm font-medium text-gray-500">Migration Issued (BS)</dt><dd class="mt-1 text-xs sm:text-sm text-gray-900">@Model.MigrationIssuedDateBs</dd></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Remarks))
+                    {
+                        <div class="sm:col-span-2"><dt class="text-xs sm:text-sm font-medium text-gray-500">Remarks</dt><dd class="mt-1 text-xs sm:text-sm text-gray-900">@Model.Remarks</dd></div>
+                    }
+                </dl>
+            </div>
+        </div>
+    }
+
     <!-- Parents / Guardian Section -->
     @{
         var guardian = ViewBag.Guardian as StudentGuardian;
