@@ -2,86 +2,196 @@
 
 @{
     ViewData["Title"] = "Send Test GumpNow Email";
+    var initialMode = Model.SendMode == "template" ? "template" : "html";
 }
 
-<div class="space-y-6">
-    <div class="flex items-center gap-3">
-        <a asp-area="" asp-controller="Home" asp-action="Index" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition">
+<div class="space-y-6"
+     x-data="testGumpNowEmail('@initialMode')"
+     x-init="$nextTick(() => fitPreview()); window.addEventListener('resize', () => fitPreview())">
+
+    <!-- Header -->
+    <div class="flex items-start gap-3">
+        <a asp-area="Core" asp-controller="GumpNowEmailConfigurations" asp-action="Index"
+           class="w-10 h-10 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition"
+           aria-label="Back to GumpNow email settings" title="Back to GumpNow email settings">
             <i class="fas fa-arrow-left text-gray-600"></i>
         </a>
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                <i class="fas fa-envelope-open-text text-purple-600"></i>
-            </div>
-            @await Html.PartialAsync("_AlertMessages")
+        <div class="w-10 h-10 shrink-0 bg-purple-100 rounded-lg flex items-center justify-center">
+            <i class="fas fa-envelope-open-text text-purple-600"></i>
+        </div>
+        <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Send Test GumpNow Email</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Send one message through the active GumpNow email configuration to check that it works. The result is written to the audit log.</p>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow-lg border border-gray-300 p-8">
-        <form asp-action="Index" method="post" class="space-y-6">
-            <div asp-validation-summary="ModelOnly" class="text-sm text-red-600 bg-red-50 rounded-lg p-2"></div>
+    <form asp-action="Index" method="post" class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        <!-- Left: the message -->
+        <div class="lg:col-span-3 space-y-6">
+            <div asp-validation-summary="ModelOnly" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 [&:empty]:hidden"></div>
 
-            <div class="grid grid-cols-1 gap-5">
-                <div>
-                    <label asp-for="ToEmail" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
-                    <input asp-for="ToEmail" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500" placeholder="recipient@example.com" />
-                    <span asp-validation-for="ToEmail" class="text-xs text-red-500 mt-1 block"></span>
+            <!-- Recipient -->
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200">
+                <div class="px-5 py-3 border-b border-gray-100 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold flex items-center justify-center">1</span>
+                    <h2 class="text-sm font-semibold text-gray-800">Recipient</h2>
                 </div>
-                <div>
-                    <label asp-for="Subject" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
-                    <input asp-for="Subject" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500" />
-                    <span asp-validation-for="Subject" class="text-xs text-red-500 mt-1 block"></span>
-                </div>
-
-                <!-- Send Mode Toggle -->
-                <div>
-                    <label class="text-xs sm:text-sm font-medium text-gray-700 block mb-2">Send Mode</label>
-                    <div class="flex gap-4">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" asp-for="SendMode" value="html" class="w-4 h-4 text-purple-600 focus:ring-purple-500" onchange="toggleMode()" />
-                            <span class="text-sm text-gray-700">HTML Body (No Template Needed)</span>
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" asp-for="SendMode" value="template" class="w-4 h-4 text-purple-600 focus:ring-purple-500" onchange="toggleMode()" />
-                            <span class="text-sm text-gray-700">GumpNow Template</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- HTML Body Section -->
-                <div id="htmlSection">
-                    <label asp-for="HtmlBody" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
-                    <textarea asp-for="HtmlBody" rows="18" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 font-mono text-xs"></textarea>
-                    <p class="text-xs text-gray-400 mt-1">Pre-filled with a professional test email template</p>
-                </div>
-
-                <!-- Template Section -->
-                <div id="templateSection" style="display:none;">
+                <div class="p-5 grid grid-cols-1 gap-4">
                     <div>
-                        <label asp-for="TemplateId" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
-                        <input asp-for="TemplateId" type="text" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500" placeholder="welcome_email" />
-                        <span asp-validation-for="TemplateId" class="text-xs text-red-500 mt-1 block"></span>
+                        <label asp-for="ToEmail" class="text-sm font-medium text-gray-700 block mb-1"></label>
+                        <div class="relative">
+                            <i class="fas fa-at absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input asp-for="ToEmail" type="email" autocomplete="email" inputmode="email" x-model="toEmail"
+                                   class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                   placeholder="recipient@example.com" />
+                        </div>
+                        <span asp-validation-for="ToEmail" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
-                    <div class="mt-4">
-                        <label asp-for="ContextVariables" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
-                        <textarea asp-for="ContextVariables" rows="6" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 font-mono" placeholder="name=John Doe&#10;college=XYZ College&#10;program=BSc CS"></textarea>
-                        <span asp-validation-for="ContextVariables" class="text-xs text-red-500 mt-1 block"></span>
-                        <p class="text-xs text-gray-400 mt-1">Enter key=value pairs, one per line</p>
+                    <div>
+                        <label asp-for="Subject" class="text-sm font-medium text-gray-700 block mb-1"></label>
+                        <input asp-for="Subject" x-model="subject"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500" />
+                        <span asp-validation-for="Subject" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="flex items-center gap-4 pt-4 border-t border-gray-200">
-                <button type="submit" class="px-6 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition shadow-md">
-                    <i class="fas fa-paper-plane mr-1"></i> Send
-                </button>
-                <a asp-area="" asp-controller="Home" asp-action="Index" class="px-6 py-2 text-sm font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition shadow-md">
+            <!-- Content -->
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200">
+                <div class="px-5 py-3 border-b border-gray-100 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold flex items-center justify-center">2</span>
+                    <h2 class="text-sm font-semibold text-gray-800">Content</h2>
+                </div>
+                <div class="p-5 space-y-5">
+                    <!-- Send mode -->
+                    <fieldset>
+                        <legend class="text-sm font-medium text-gray-700 mb-2">Send mode</legend>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="relative flex gap-3 p-3 rounded-lg border cursor-pointer transition"
+                                   :class="mode === 'html' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-gray-200 hover:border-gray-300'">
+                                <input type="radio" asp-for="SendMode" value="html" x-model="mode" class="mt-1 w-4 h-4 text-purple-600 focus:ring-purple-500 shrink-0" />
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-gray-800"><i class="fas fa-code text-purple-500 mr-1"></i> HTML body</span>
+                                    <span class="block text-xs text-gray-500 mt-0.5">Send the HTML written below. No template needed in GumpNow.</span>
+                                </span>
+                            </label>
+                            <label class="relative flex gap-3 p-3 rounded-lg border cursor-pointer transition"
+                                   :class="mode === 'template' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-gray-200 hover:border-gray-300'">
+                                <input type="radio" asp-for="SendMode" value="template" x-model="mode" class="mt-1 w-4 h-4 text-purple-600 focus:ring-purple-500 shrink-0" />
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-gray-800"><i class="fas fa-file-alt text-purple-500 mr-1"></i> GumpNow template</span>
+                                    <span class="block text-xs text-gray-500 mt-0.5">Use a template saved in GumpNow and pass it variables.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <!-- HTML mode -->
+                    <div x-show="mode === 'html'" x-cloak>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <label asp-for="HtmlBody" class="text-sm font-medium text-gray-700"></label>
+                            <div class="flex items-center gap-3 text-xs">
+                                <span class="text-gray-400" x-text="html.length.toLocaleString() + ' characters'"></span>
+                                <button type="button" x-on:click="resetHtml()"
+                                        class="inline-flex items-center gap-1 text-purple-600 hover:text-purple-800 font-medium">
+                                    <i class="fas fa-rotate-left"></i> Reset to sample
+                                </button>
+                            </div>
+                        </div>
+                        <textarea asp-for="HtmlBody" x-model.debounce.300ms="html" rows="14" spellcheck="false"
+                                  class="w-full border border-gray-300 rounded-lg px-3 py-2 font-mono text-xs leading-5 text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"></textarea>
+                        <p class="text-xs text-gray-400 mt-1">Starts with a sample message. The preview on the right updates as you type.</p>
+                    </div>
+
+                    <!-- Template mode -->
+                    <div x-show="mode === 'template'" x-cloak class="space-y-4">
+                        <div>
+                            <label asp-for="TemplateId" class="text-sm font-medium text-gray-700 block mb-1"></label>
+                            <input asp-for="TemplateId" x-model="templateId" autocomplete="off"
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                   placeholder="welcome_email" />
+                            <span asp-validation-for="TemplateId" class="text-xs text-red-500 mt-1 block"></span>
+                            <p class="text-xs text-gray-400 mt-1">The template code exactly as it is named in GumpNow.</p>
+                        </div>
+                        <div>
+                            <label asp-for="ContextVariables" class="text-sm font-medium text-gray-700 block mb-1">Variables</label>
+                            <textarea asp-for="ContextVariables" x-model.debounce.300ms="vars" rows="6" spellcheck="false"
+                                      class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                      placeholder="name=John Doe&#10;college=XYZ College&#10;program=BSc CS"></textarea>
+                            <span asp-validation-for="ContextVariables" class="text-xs text-red-500 mt-1 block"></span>
+                            <p class="text-xs text-gray-400 mt-1">One <code class="font-mono">key=value</code> pair per line. Lines without <code class="font-mono">=</code> are ignored.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Actions -->
+            <div class="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+                <a asp-area="Core" asp-controller="GumpNowEmailConfigurations" asp-action="Index"
+                   class="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition">
                     Cancel
                 </a>
+                <button type="submit"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition shadow-sm">
+                    <i class="fas fa-paper-plane"></i>
+                    <span x-text="mode === 'html' ? 'Send HTML email' : 'Send template email'">Send</span>
+                </button>
             </div>
-        </form>
-    </div>
+        </div>
+
+        <!-- Right: preview -->
+        <aside class="lg:col-span-2 lg:sticky lg:top-4 space-y-4">
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold text-gray-800"><i class="fas fa-eye text-gray-400 mr-1"></i> Preview</h2>
+                    <span class="text-xs text-gray-400" x-text="mode === 'html' ? 'as the recipient will see it' : 'what GumpNow will receive'"></span>
+                </div>
+
+                <!-- Envelope summary -->
+                <dl class="px-5 py-3 text-xs border-b border-gray-100 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt class="text-gray-400">To</dt>
+                    <dd class="text-gray-700 break-all" x-text="toEmail || '—'"></dd>
+                    <dt class="text-gray-400">Subject</dt>
+                    <dd class="text-gray-800 font-medium break-words" x-text="subject || '—'"></dd>
+                </dl>
+
+                <!-- HTML preview -->
+                <!-- The sample email is 600px wide, so the frame is scaled down to fit the column. -->
+                <div x-show="mode === 'html'" x-cloak class="bg-gray-100 h-[28rem] lg:h-[34rem] overflow-hidden" x-ref="previewBox">
+                    <iframe title="Email preview" sandbox="" :srcdoc="html" class="bg-white border-0 block"
+                            :style="'width:' + previewWidth + 'px;height:' + Math.round(previewHeight / previewScale) + 'px;transform:scale(' + previewScale + ');transform-origin:0 0'"></iframe>
+                </div>
+
+                <!-- Template preview -->
+                <div x-show="mode === 'template'" x-cloak class="p-5 space-y-4">
+                    <div>
+                        <p class="text-xs text-gray-400 mb-1">Template</p>
+                        <p class="font-mono text-sm text-gray-800 break-all" x-text="templateId || '(not set)'"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-400 mb-2">Variables <span x-text="'(' + parsedVars.length + ')'"></span></p>
+                        <template x-if="parsedVars.length === 0">
+                            <p class="text-sm text-gray-400 italic">None yet. Add key=value lines on the left.</p>
+                        </template>
+                        <ul class="divide-y divide-gray-100 border border-gray-100 rounded-lg" x-show="parsedVars.length > 0">
+                            <template x-for="v in parsedVars" :key="v.key">
+                                <li class="flex gap-3 px-3 py-2 text-sm">
+                                    <span class="font-mono text-purple-700 shrink-0" x-text="v.key"></span>
+                                    <span class="text-gray-700 break-words min-w-0" x-text="v.value"></span>
+                                </li>
+                            </template>
+                        </ul>
+                        <p class="text-xs text-amber-600 mt-2" x-show="ignoredLines > 0" x-text="ignoredLines + ' line(s) have no = and will be ignored.'"></p>
+                    </div>
+                </div>
+            </section>
+
+            <div class="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-xs text-blue-800 flex gap-2">
+                <i class="fas fa-circle-info mt-0.5"></i>
+                <p>The message goes out through the configuration marked active on the <a asp-area="Core" asp-controller="GumpNowEmailConfigurations" asp-action="Index" class="underline font-medium">GumpNow Email Configurations</a> page. Success or failure is shown here as a notice after sending.</p>
+            </div>
+        </aside>
+    </form>
 </div>
 
 @section Scripts {
@@ -89,10 +199,42 @@
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
     <script>
-        function toggleMode() {
-            var mode = document.querySelector('input[name="SendMode"]:checked').value;
-            document.getElementById('htmlSection').style.display = mode === 'html' ? 'block' : 'none';
-            document.getElementById('templateSection').style.display = mode === 'template' ? 'block' : 'none';
+        // The server renders the field values; read them before Alpine binds, so x-model
+        // starts from what the server sent (including a re-rendered form after validation).
+        function testGumpNowEmail(initialMode) {
+            const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+            const defaultHtml = val('HtmlBody');
+            return {
+                mode: initialMode,
+                html: defaultHtml,
+                defaultHtml: defaultHtml,
+                subject: val('Subject'),
+                toEmail: val('ToEmail'),
+                templateId: val('TemplateId'),
+                vars: val('ContextVariables'),
+                previewWidth: 640,
+                previewHeight: 448,
+                previewScale: 1,
+                resetHtml() {
+                    this.html = this.defaultHtml;
+                },
+                fitPreview() {
+                    const box = this.$refs.previewBox;
+                    if (!box) return;
+                    const w = box.clientWidth || 640;
+                    this.previewHeight = box.clientHeight || 448;
+                    this.previewScale = Math.min(1, w / this.previewWidth);
+                },
+                get parsedVars() {
+                    return this.vars.split('\n')
+                        .map(l => l.trim())
+                        .filter(l => l.includes('=') && l.indexOf('=') > 0)
+                        .map(l => { const i = l.indexOf('='); return { key: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; });
+                },
+                get ignoredLines() {
+                    return this.vars.split('\n').map(l => l.trim()).filter(l => l && (!l.includes('=') || l.indexOf('=') === 0)).length;
+                }
+            };
         }
     </script>
 }
