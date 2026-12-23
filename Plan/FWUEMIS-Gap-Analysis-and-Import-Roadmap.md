@@ -221,7 +221,7 @@ Check: issue numbers unique per document type; every convocation graduate has a 
 In priority order, because the office cannot stop issuing documents:
 
 1. Certificate issue register with issue numbers, reprint and return (Transcript, Provisional, Migration, Original), printing in English and Nepali, division from `DivisionRule`.
-2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see `docs/fwuemis-parity/P1-mark-status-tokens.md`); component-wise pass including internal marks (**done 24 Dec 2026**, `docs/fwuemis-parity/P2-component-pass-rule.md`); DNS result (**needs the office's definition first**, see the DNS section of that document); result confirmation lock.
+2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see `docs/fwuemis-parity/P1-mark-status-tokens.md`); component-wise pass including internal marks (**done 24 Dec 2026**, `docs/fwuemis-parity/P2-component-pass-rule.md`); DNS result (**needs the office's definition first**, see the DNS section of that document); result confirmation lock (**done 24 Dec 2026**, `docs/fwuemis-parity/P3-result-confirmation-lock.md`).
 3. Convocation list generation from issued transcripts, with grace numbers.
 4. Roll coding and decoding workflow, if the office keeps anonymised marking.
 5. Reports still missing: 12-subject ledger in the FWUEMIS layout, result summary by college and program, result for web, UGC data, question packeting, absentee entry.

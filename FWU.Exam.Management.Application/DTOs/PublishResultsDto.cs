@@ -28,6 +28,13 @@ public class PublishResultsPreviewDto
     /// </summary>
     public int NotPublishedHereCount { get; set; }
     public int SubjectsCount { get; set; }
+
+    /// <summary>
+    /// Exam forms in this schedule and college whose result is confirmed (FWUEMIS
+    /// <c>IsResultConfirm</c>). Their marks cannot change and the schedule cannot be
+    /// republished until they are unlocked.
+    /// </summary>
+    public int ConfirmedCount { get; set; }
 }
 
 public class PublishResultsStudentDto
@@ -57,6 +64,11 @@ public class PublishResultsStudentDto
 
     /// <summary>The result of the published result, as stored.</summary>
     public string? PublishedResult { get; set; }
+
+    /// <summary>True when the exam form's result is confirmed and locked against changes.</summary>
+    public bool IsResultConfirmed { get; set; }
+
+    public DateTime? ResultConfirmedDate { get; set; }
 
     /// <summary>Subjects whose stored grade differs from the grade publishing calculates from the marks.</summary>
     public int GradesDifferingFromCalculation => Subjects.Count(s => s.StoredGradeDiffers);

@@ -352,6 +352,7 @@ public static class Permissions
     // Result Import / Export
     public const string ResultsImport = "results.import";
     public const string ResultsExport = "results.export";
+    public const string ResultsUnconfirm = "results.unconfirm";
 
     // Exam Centers
     public const string ExamCentersView = "examcenters.view";
@@ -653,6 +654,7 @@ public static class Permissions
 
         (ResultsImport, "Import Results", GroupResults, "Validate and import subject results from Excel"),
         (ResultsExport, "Export Results", GroupResults, "Export subject results to Excel"),
+        (ResultsUnconfirm, "Unlock Confirmed Results", GroupResults, "Unlock a confirmed (published) result so its marks can be corrected and republished"),
 
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
@@ -748,7 +750,7 @@ public static class Permissions
             ExamRegistrationView, ExamRegistrationCreate, ExamRegistrationEdit, ExamRegistrationVerify, ExamRegistrationApprove,
             ExamSubjectResultsView, ExamSubjectResultsCreate, ExamSubjectResultsEdit,
             ResultRecordsView, ResultRecordsManage,
-            ResultsImport, ResultsExport,
+            ResultsImport, ResultsExport, ResultsUnconfirm,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,

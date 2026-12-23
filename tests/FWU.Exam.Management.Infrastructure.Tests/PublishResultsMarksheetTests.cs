@@ -200,7 +200,7 @@ public class PublishResultsMarksheetTests
     // ------------------------------------------------------------------
 
     private static PublishResultsController Controller(TestDb db, TestUserContext user) =>
-        new(Publisher(db), user, db.Context);
+        new(Publisher(db), user, new TestPermissionService(), new TestAuditLogWriter(), db.Context);
 
     private static TestUserContext SuperAdmin() =>
         new TestUserContext().WithUser("admin", null, null, [], [Role.SuperAdmin]);

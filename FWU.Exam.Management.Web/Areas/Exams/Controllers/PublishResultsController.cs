@@ -1,4 +1,6 @@
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
+using FWU.Exam.Management.Domain.Entities.Permissions;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data;
@@ -15,6 +17,8 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 public class PublishResultsController(
     IPublishResultsService publishResultsService,
     IUserContext userContext,
+    IPermissionService permissionService,
+    IAuditLogWriter auditLogWriter,
     AppDbContext context) : Controller
 {
     [HttpGet]
@@ -58,6 +62,11 @@ public class PublishResultsController(
         if (!await CanManageResultsForAsync(examScheduleId, collegeId.Value))
             return Forbid();
 
+        // Unlocking a confirmed result is its own permission (results.unconfirm); the page
+        // shows the Unlock button only to those who hold it.
+        ViewBag.CanUnconfirm = userContext.UserId != null
+            && await permissionService.HasPermissionAsync(userContext.UserId, Permissions.ResultsUnconfirm);
+
         var preview = await publishResultsService.GetPreviewAsync(examScheduleId, collegeId.Value);
         return View(preview ?? new Application.DTOs.PublishResultsPreviewDto { ExamScheduleId = examScheduleId });
     }
@@ -100,7 +109,65 @@ public class PublishResultsController(
         var result = await publishResultsService.PublishResultsAsync(examScheduleId, collegeId, userId ?? "system");
 
         if (result.Success)
+        {
+            await auditLogWriter.LogAsync(ActivityTypes.ResultConfirmed,
+                $"Published and confirmed {result.RecordsCreated} result(s) of exam schedule {examScheduleId} for college {collegeId}.",
+                new { examScheduleId, collegeId, records = result.RecordsCreated },
+                entityName: "ExamSchedule", entityId: examScheduleId.ToString(), actorUserId: userId);
             TempData["SuccessMessage"] = result.Message;
+        }
+        else
+            TempData["ErrorMessage"] = result.Message;
+
+        return RedirectToAction("Preview", new { examScheduleId, collegeId });
+    }
+
+    /// <summary>Locks the results of the schedule and college without publishing (for results that came from outside this system).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Confirm(int examScheduleId, int collegeId)
+    {
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId))
+            return Forbid();
+
+        var userId = userContext.UserId;
+        var result = await publishResultsService.ConfirmResultsAsync(examScheduleId, collegeId, userId ?? "system");
+
+        if (result.Success)
+        {
+            await auditLogWriter.LogAsync(ActivityTypes.ResultConfirmed,
+                $"Confirmed {result.RecordsCreated} result(s) of exam schedule {examScheduleId} for college {collegeId} without publishing.",
+                new { examScheduleId, collegeId, forms = result.RecordsCreated },
+                entityName: "ExamSchedule", entityId: examScheduleId.ToString(), actorUserId: userId);
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+            TempData["ErrorMessage"] = result.Message;
+
+        return RedirectToAction("Preview", new { examScheduleId, collegeId });
+    }
+
+    /// <summary>Clears the confirmation lock so marks can be corrected and the results republished.</summary>
+    [HttpPost]
+    [RequirePermission("results.unconfirm")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unconfirm(int examScheduleId, int collegeId)
+    {
+        if (!await CanManageResultsForAsync(examScheduleId, collegeId))
+            return Forbid();
+
+        var userId = userContext.UserId;
+        var result = await publishResultsService.UnconfirmResultsAsync(examScheduleId, collegeId, userId ?? "system");
+
+        if (result.Success)
+        {
+            await auditLogWriter.LogAsync(ActivityTypes.ResultUnconfirmed,
+                $"Unlocked {result.RecordsCreated} confirmed result(s) of exam schedule {examScheduleId} for college {collegeId}.",
+                new { examScheduleId, collegeId, forms = result.RecordsCreated },
+                severity: AuditSeverity.Warning,
+                entityName: "ExamSchedule", entityId: examScheduleId.ToString(), actorUserId: userId);
+            TempData["SuccessMessage"] = result.Message;
+        }
         else
             TempData["ErrorMessage"] = result.Message;
 

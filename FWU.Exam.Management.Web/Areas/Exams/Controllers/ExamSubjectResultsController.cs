@@ -95,6 +95,13 @@ public class ExamSubjectResultsController(
             {
                 await examSubjectResultService.UpdateExamSubjectResultAsync(examSubjectResult);
             }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                var lists = await examSubjectResultService.GetSelectListDataAsync();
+                PopulateDropdowns(lists, examSubjectResult);
+                return View(examSubjectResult);
+            }
             catch (DbUpdateConcurrencyException)
             {
                 if (!await examSubjectResultService.ExamSubjectResultExistsAsync(examSubjectResult.Id))
@@ -131,6 +138,11 @@ public class ExamSubjectResultsController(
             await examSubjectResultService.DeleteExamSubjectResultAsync(id);
             await auditLogWriter.LogAsync(ActivityTypes.MarksSubmitted, $"Exam subject result {id} deleted", new { resultId = id }, entityName: "ExamSubjectResult", entityId: id.ToString());
             TempData["SuccessMessage"] = "Exam subject result deleted successfully!";
+            return RedirectToAction(nameof(Index));
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
             return RedirectToAction(nameof(Index));
         }
         catch (DbUpdateException)

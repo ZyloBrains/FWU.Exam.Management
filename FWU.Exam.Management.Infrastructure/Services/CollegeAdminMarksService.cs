@@ -563,8 +563,8 @@ public class CollegeAdminMarksService(
                 && er.CollegeId == effectiveCollege
                 && er.IsActive)
             .Where(RegistrationStatusRules.Cleared)
-            .Select(er => new { er.Id, er.TenantId })
-            .ToDictionaryAsync(er => er.Id, er => er.TenantId);
+            .Select(er => new { er.Id, er.TenantId, er.IsResultConfirmed })
+            .ToDictionaryAsync(er => er.Id, er => (er.TenantId, er.IsResultConfirmed));
 
         Dictionary<int, int?> batchSchemes = [];
         if (isReExam)
@@ -598,7 +598,16 @@ public class CollegeAdminMarksService(
         {
             try
             {
-                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationTenantId)) continue;
+                if (!registrationTenants.TryGetValue(student.ExamRegistrationId, out var registrationInfo)) continue;
+                var registrationTenantId = registrationInfo.TenantId;
+
+                // A confirmed result is locked (FWUEMIS IsResultConfirm): the row is
+                // reported and left as it is, the other students are still saved.
+                if (registrationInfo.IsResultConfirmed)
+                {
+                    result.Errors.Add($"Student '{student.ExamRegistrationId}': {ResultConfirmationRules.LockedMessage}");
+                    continue;
+                }
 
                 // A re-exam form holds one row per subject the student re-sits, so the
                 // row for this subject is looked up first. Only a row pinned to an
@@ -995,6 +1004,13 @@ public class CollegeAdminMarksService(
                         : !string.IsNullOrEmpty(regNo) ? regNo
                         : studentName;
                     result.Errors.Add($"Row {row.RowNumber()}: No exam registration found for '{identifier}'.");
+                    result.ErrorCount++;
+                    continue;
+                }
+
+                if (examReg.IsResultConfirmed)
+                {
+                    result.Errors.Add($"Row {row.RowNumber()}: {ResultConfirmationRules.LockedMessage}");
                     result.ErrorCount++;
                     continue;
                 }
