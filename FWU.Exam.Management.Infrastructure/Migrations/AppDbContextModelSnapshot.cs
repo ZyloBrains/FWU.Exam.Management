@@ -588,6 +588,44 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.ToTable("Countries");
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.DivisionRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GradingSchemeId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MaxCgpa")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<decimal>("MinCgpa")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameNepali")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GradingSchemeId", "DisplayOrder");
+
+                    b.ToTable("DivisionRules");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Ethnicity", b =>
                 {
                     b.Property<int>("Id")
@@ -4965,6 +5003,17 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.DivisionRule", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.GradingScheme", "GradingScheme")
+                        .WithMany("DivisionRules")
+                        .HasForeignKey("GradingSchemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GradingScheme");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.AdmitCard", b =>
                 {
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamRegistration", "ExamRegistration")
@@ -6476,6 +6525,8 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.GradingScheme", b =>
                 {
+                    b.Navigation("DivisionRules");
+
                     b.Navigation("GradeDefinitions");
 
                     b.Navigation("ProgramAssignments");

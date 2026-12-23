@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
 using FWU.Exam.Management.Application.DTOs;
@@ -47,15 +48,19 @@ public class GradingSchemesController(
     [HttpPost]
     [RequirePermission("gradingschemes.create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(GradingScheme gradingScheme, string? programIds, string? academicYearIds, string? gradeLetters, string? minPercentages, string? maxPercentages, string? gradePoints, string? remarks, string? isPasses, string? displayOrders)
+    public async Task<IActionResult> Create(GradingScheme gradingScheme, string? programIds, string? academicYearIds, string? gradeLetters, string? minPercentages, string? maxPercentages, string? gradePoints, string? remarks, string? isPasses, string? displayOrders,
+        string? divisionIds = null, string? divisionNames = null, string? divisionNamesNepali = null, string? divisionMinCgpas = null, string? divisionMaxCgpas = null)
     {
         if (ModelState.IsValid)
         {
             gradingScheme.GradeDefinitions = ParseGradeDefinitions(
                 gradeLetters, minPercentages, maxPercentages,
                 gradePoints, remarks, isPasses, displayOrders);
+            gradingScheme.DivisionRules = ParseDivisionRules(
+                divisionIds, divisionNames, divisionNamesNepali, divisionMinCgpas, divisionMaxCgpas);
 
-            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions);
+            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions)
+                ?? DescribeDivisionProblem(gradingScheme.DivisionRules);
             if (bandProblem == null)
             {
                 var parsedPrograms = ParseProgramAssignments(programIds, academicYearIds);
@@ -88,7 +93,8 @@ public class GradingSchemesController(
     [HttpPost]
     [RequirePermission("gradingschemes.edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, GradingScheme gradingScheme, string? programIds, string? academicYearIds, string? gradeLetters, string? minPercentages, string? maxPercentages, string? gradePoints, string? remarks, string? isPasses, string? displayOrders)
+    public async Task<IActionResult> Edit(int id, GradingScheme gradingScheme, string? programIds, string? academicYearIds, string? gradeLetters, string? minPercentages, string? maxPercentages, string? gradePoints, string? remarks, string? isPasses, string? displayOrders,
+        string? divisionIds = null, string? divisionNames = null, string? divisionNamesNepali = null, string? divisionMinCgpas = null, string? divisionMaxCgpas = null)
     {
         if (id != gradingScheme.Id) return NotFound();
 
@@ -97,8 +103,11 @@ public class GradingSchemesController(
             gradingScheme.GradeDefinitions = ParseGradeDefinitions(
                 gradeLetters, minPercentages, maxPercentages,
                 gradePoints, remarks, isPasses, displayOrders, gradingScheme.Id);
+            gradingScheme.DivisionRules = ParseDivisionRules(
+                divisionIds, divisionNames, divisionNamesNepali, divisionMinCgpas, divisionMaxCgpas, gradingScheme.Id);
 
-            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions);
+            var bandProblem = DescribeBandProblem(gradingScheme.GradeDefinitions)
+                ?? DescribeDivisionProblem(gradingScheme.DivisionRules);
             if (bandProblem != null)
                 ModelState.AddModelError(string.Empty, bandProblem);
         }
@@ -301,6 +310,80 @@ public class GradingSchemesController(
             return "One grade must start at 0%, otherwise the lowest marks would have no grade.";
 
         return null;
+    }
+
+    /// <summary>
+    /// The division bands (FWUEMIS Division table) must each have a name, lie within the
+    /// 0 to 4 CGPA scale, run from a minimum to a higher or equal maximum, and not overlap.
+    /// </summary>
+    private static string? DescribeDivisionProblem(ICollection<DivisionRule>? rules)
+    {
+        if (rules == null || rules.Count == 0)
+            return null;
+
+        if (rules.Any(r => string.IsNullOrWhiteSpace(r.Name)))
+            return "Every division band needs a name (for example Distinction, First, Second, Pass).";
+
+        if (rules.Any(r => r.MinCgpa < 0 || r.MinCgpa > 4 || r.MaxCgpa < 0 || r.MaxCgpa > 4))
+            return "Division CGPA values must be between 0 and 4.";
+
+        var wrongWay = rules.FirstOrDefault(r => r.MinCgpa > r.MaxCgpa);
+        if (wrongWay != null)
+            return $"Division '{wrongWay.Name}' has a minimum CGPA ({wrongWay.MinCgpa:0.00}) above its maximum ({wrongWay.MaxCgpa:0.00}).";
+
+        var ordered = rules.OrderBy(r => r.MinCgpa).ToList();
+        for (var i = 1; i < ordered.Count; i++)
+        {
+            if (ordered[i].MinCgpa <= ordered[i - 1].MaxCgpa)
+                return $"Division bands must not overlap: '{ordered[i - 1].Name}' ({ordered[i - 1].MinCgpa:0.00} to {ordered[i - 1].MaxCgpa:0.00}) and '{ordered[i].Name}' ({ordered[i].MinCgpa:0.00} to {ordered[i].MaxCgpa:0.00}).";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the division bands the form posts as comma-separated lists, one entry per row
+    /// in the order shown. Blank ids are new rows; an id keeps its row so the service can
+    /// update it in place. The display order is the row's position.
+    /// </summary>
+    private static List<DivisionRule> ParseDivisionRules(string? divisionIds, string? divisionNames, string? divisionNamesNepali, string? divisionMinCgpas, string? divisionMaxCgpas, int gradingSchemeId = 0)
+    {
+        var rules = new List<DivisionRule>();
+        if (string.IsNullOrEmpty(divisionNames)) return rules;
+
+        // Every list keeps its empty entries so each value stays on its own row.
+        var ids = (divisionIds ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var names = divisionNames.Split(',', StringSplitOptions.TrimEntries);
+        var nepali = (divisionNamesNepali ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var mins = (divisionMinCgpas ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var maxs = (divisionMaxCgpas ?? "").Split(',', StringSplitOptions.TrimEntries);
+
+        for (int i = 0; i < names.Length; i++)
+        {
+            // A row with nothing in it (an added row left blank) is not a band.
+            var hasAnything = names[i].Length > 0
+                || (i < nepali.Length && nepali[i].Length > 0)
+                || (i < mins.Length && mins[i].Length > 0)
+                || (i < maxs.Length && maxs[i].Length > 0);
+            if (!hasAnything) continue;
+
+            var rule = new DivisionRule
+            {
+                GradingSchemeId = gradingSchemeId,
+                Name = names[i],
+                NameNepali = i < nepali.Length && nepali[i].Length > 0 ? nepali[i] : null,
+                DisplayOrder = rules.Count + 1
+            };
+
+            if (i < ids.Length && int.TryParse(ids[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var idVal) && idVal > 0)
+                rule.Id = idVal;
+            if (i < mins.Length && decimal.TryParse(mins[i], NumberStyles.Number, CultureInfo.InvariantCulture, out var minVal)) rule.MinCgpa = minVal;
+            if (i < maxs.Length && decimal.TryParse(maxs[i], NumberStyles.Number, CultureInfo.InvariantCulture, out var maxVal)) rule.MaxCgpa = maxVal;
+
+            rules.Add(rule);
+        }
+
+        return rules;
     }
 
     private static List<GradeDefinition> GetDefaultGradeDefinitions()

@@ -380,6 +380,7 @@ public partial class EntryPoint
             await RunSeederAsync(services, CollegeProgramSeeder.SeedCollegeProgramsAsync);
             await RunSeederAsync(services, GradeGroupSeeder.SeedGradeGroupsAsync);
             await RunSeederAsync(services, GradingSeeder.SeedGradingDataAsync);
+            await RunSeederAsync(services, DivisionRuleSeeder.SeedDivisionRulesAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedPaymentTypesAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedESewaConfigurationAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedKhaltiConfigurationAsync);
