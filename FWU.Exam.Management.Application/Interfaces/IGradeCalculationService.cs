@@ -12,6 +12,12 @@ public interface IGradeCalculationService
     GradeResult CalculatePracticalGrade(float? practicalMarks, SubjectOffering offering, Domain.Entities.GradingScheme? gradingScheme = null);
     decimal? GetGradePointValue(string gradeLetter, Domain.Entities.GradingScheme gradingScheme);
     bool IsStudentPassing(float? theoryMarks, float? practicalMarks, SubjectOffering offering, bool isSupplementary = false);
+
+    /// <summary>
+    /// The same rule as the marks overload, and false as soon as any component carries a
+    /// mark status (absent, expelled, not qualified, withheld).
+    /// </summary>
+    bool IsStudentPassing(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false);
     float CalculateTotalMarks(float? theory, float? practical, float? theoryInternal, float? practicalInternal);
     void AssignGrades(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false);
 }

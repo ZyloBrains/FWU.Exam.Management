@@ -1,0 +1,9 @@
+# FWUEMIS parity
+
+This folder explains the changes that bring the application up to the rules the legacy FWUEMIS system applied, so that the remaining FWUEMIS data can be imported onto the final schema and rules. The list of rules, the gap analysis and the import roadmap are in [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md), section 3.3 and Phase 7.
+
+Each change has one document here: what FWUEMIS did, what changed, why it was done that way, how it was checked, and what deploying it involves.
+
+| # | Item | Document |
+| --- | --- | --- |
+| 1 | P1 | [Mark status tokens: Abs, Exp, NQ and WH](P1-mark-status-tokens.md) |

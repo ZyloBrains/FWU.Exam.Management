@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 public class PublishResultsPreviewDto
@@ -71,6 +73,21 @@ public class PublishResultsSubjectDto
     public float? InternalMarks { get; set; }
     public float? PracticalMarks { get; set; }
     public float? TotalMarks { get; set; }
+
+    /// <summary>Why the theory mark is blank (absent, expelled, withheld); Normal when it is a number or not entered.</summary>
+    public MarkStatus TheoryStatus { get; set; }
+
+    /// <summary>Why the practical mark is blank; Normal when it is a number or not entered.</summary>
+    public MarkStatus PracticalStatus { get; set; }
+
+    /// <summary>Why the internal marks are blank; Normal when they are numbers or not entered.</summary>
+    public MarkStatus InternalStatus { get; set; }
+
+    /// <summary>
+    /// The subject's combined status. When it is not Normal the grade is its token
+    /// (Abs, Exp, NQ, WH), the grade point is 0 and the subject is failed.
+    /// </summary>
+    public MarkStatus MarkStatus { get; set; }
 
     /// <summary>The grade publishing calculates from the total marks. The GPA and result use it.</summary>
     public string? GradeLetter { get; set; }

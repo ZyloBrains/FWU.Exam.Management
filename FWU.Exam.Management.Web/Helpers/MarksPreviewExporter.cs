@@ -12,17 +12,22 @@ public class MarksPreviewRow
     public string SymbolNumber { get; set; } = string.Empty;
     public float? Marks { get; set; }
 
-    public string MarksDisplay =>
-        Marks.HasValue ? Marks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Not entered";
+    /// <summary>The FWUEMIS token (Abs, Exp, NQ, WH) when the mark has a status instead of a number.</summary>
+    public string? Token { get; set; }
 
-    public static MarksPreviewRow Create(string studentName, string registrationNumber, string symbolNumber, float? marks)
+    public string MarksDisplay =>
+        !string.IsNullOrEmpty(Token) ? Token
+        : Marks.HasValue ? Marks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Not entered";
+
+    public static MarksPreviewRow Create(string studentName, string registrationNumber, string symbolNumber, float? marks, string? token = null)
     {
         return new MarksPreviewRow
         {
             StudentName = studentName ?? string.Empty,
             RegistrationNumber = registrationNumber ?? string.Empty,
             SymbolNumber = symbolNumber ?? string.Empty,
-            Marks = marks
+            Marks = string.IsNullOrEmpty(token) ? marks : null,
+            Token = string.IsNullOrEmpty(token) ? null : token
         };
     }
 }

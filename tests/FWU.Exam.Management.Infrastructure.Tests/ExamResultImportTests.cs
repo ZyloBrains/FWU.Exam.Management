@@ -1451,6 +1451,9 @@ public class ExamResultImportTests
         public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, SubjectOffering offering, bool isSupplementary = false) =>
             inner.IsStudentPassing(theoryMarks, practicalMarks, offering, isSupplementary);
 
+        public bool IsStudentPassing(ExamSubjectResult result, SubjectOffering offering, bool isSupplementary = false) =>
+            inner.IsStudentPassing(result, offering, isSupplementary);
+
         public float CalculateTotalMarks(float? theory, float? practical, float? theoryInternal, float? practicalInternal) =>
             inner.CalculateTotalMarks(theory, practical, theoryInternal, practicalInternal);
 

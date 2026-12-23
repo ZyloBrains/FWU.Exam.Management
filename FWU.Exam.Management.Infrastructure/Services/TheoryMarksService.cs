@@ -1,5 +1,6 @@
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -345,6 +346,7 @@ public class TheoryMarksService(
                 SymbolNumber = er.SymbolNumber ?? er.ExamRollNumber ?? "",
                 AcademicYearName = identity?.AcademicYearName ?? "",
                 Theory = existing?.ObtainedMarksTheory,
+                TheoryStatus = existing?.TheoryMarkStatus ?? MarkStatus.Normal,
                 IsSubmitted = existing?.IsSubmitted ?? false
             };
         }).ToList();
@@ -491,9 +493,19 @@ var schedule = await ScopedScheduleQuery(effectiveCollege)
                     }
                 }
 
-                if (student.Theory.HasValue)
+                // A status (absent, expelled, withheld) replaces the number; "Marks" with a
+                // blank box keeps the stored number, as before.
+                MarkStatusRules.EnsureAllowed(MarkComponent.Theory, student.TheoryStatus);
+                entity.TheoryMarkStatus = student.TheoryStatus;
+                if (student.TheoryStatus == MarkStatus.Normal && student.Theory.HasValue)
                     entity.ObtainedMarksTheory = student.Theory;
                 gradeCalculationService.AssignGrades(entity, gradingOffering, entity.IsSupplementary);
+
+                if (entity.TheoryMarkStatus == MarkStatus.Expelled)
+                {
+                    await ExpulsionPropagation.ApplyAsync(context, gradeCalculationService, entity,
+                        resultsByRegistration.GetValueOrDefault(student.ExamRegistrationId) ?? []);
+                }
 
                 if (dto.SubmitAll || student.IsSubmitted)
                 {

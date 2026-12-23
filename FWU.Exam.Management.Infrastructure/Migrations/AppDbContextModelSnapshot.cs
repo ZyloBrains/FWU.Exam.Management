@@ -1737,6 +1737,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<int?>("GradingSchemeId")
                         .HasColumnType("int");
 
+                    b.Property<int>("InternalMarkStatus")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -1764,6 +1767,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<DateTime?>("LastStatusSyncDateTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("MarkStatus")
+                        .HasColumnType("int");
+
                     b.Property<float?>("ObtainedMarks")
                         .HasColumnType("real");
 
@@ -1785,6 +1791,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<float?>("ObtainedMarksTheoryInternal")
                         .HasColumnType("real");
 
+                    b.Property<int>("PracticalMarkStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("Remarks")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
@@ -1793,6 +1802,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TheoryMarkStatus")
                         .HasColumnType("int");
 
                     b.Property<string>("UpdatedBy")

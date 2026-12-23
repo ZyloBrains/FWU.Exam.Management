@@ -1,3 +1,5 @@
+using FWU.Exam.Management.Domain.Enums;
+
 namespace FWU.Exam.Management.Application.DTOs;
 
 /// <summary>
@@ -129,12 +131,38 @@ public class ExamMarksLedgerMarksDto
     public float? Theory { get; set; }
     public float? Internal { get; set; }
     public float? Practical { get; set; }
+
+    /// <summary>Why the theory cell is blank; Normal when it holds a number or nothing was entered.</summary>
+    public MarkStatus TheoryStatus { get; set; }
+
+    /// <summary>Why the internal cell is blank; Normal when it holds a number or nothing was entered.</summary>
+    public MarkStatus InternalStatus { get; set; }
+
+    /// <summary>Why the practical cell is blank; Normal when it holds a number or nothing was entered.</summary>
+    public MarkStatus PracticalStatus { get; set; }
+
+    /// <summary>The theory cell as printed: the number, the token (Abs, Exp, WH), or blank.</summary>
+    public string TheoryText => CellText(Theory, TheoryStatus);
+
+    /// <summary>The internal cell as printed: the number, the token, or blank.</summary>
+    public string InternalText => CellText(Internal, InternalStatus);
+
+    /// <summary>The practical cell as printed: the number, the token, or blank.</summary>
+    public string PracticalText => CellText(Practical, PracticalStatus);
+
+    private static string CellText(float? value, MarkStatus status) =>
+        status != MarkStatus.Normal
+            ? Domain.Constants.MarkStatusRules.Token(status) ?? ""
+            : value.HasValue ? value.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+
     public string? Grade { get; set; }
 
     /// <summary>The stored subject result (Pass/Fail), used for the student's remark.</summary>
     public string? Remark { get; set; }
 
-    public bool HasAnyMarks => Theory.HasValue || Internal.HasValue || Practical.HasValue;
+    /// <summary>A number or a status token was entered for at least one component.</summary>
+    public bool HasAnyMarks => Theory.HasValue || Internal.HasValue || Practical.HasValue
+        || TheoryStatus != MarkStatus.Normal || InternalStatus != MarkStatus.Normal || PracticalStatus != MarkStatus.Normal;
 
     /// <summary>PR + IR + TH, as the import checks it; null while no mark has been entered.</summary>
     public float? Total => HasAnyMarks

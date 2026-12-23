@@ -2,6 +2,7 @@ using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
+using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Data.Models;
@@ -294,7 +295,8 @@ public class InternalMarksController(
                 SymbolNumber = er.ExamRollNumber ?? er.SymbolNumber ?? "",
                 AcademicYearName = identity.AcademicYearName,
                 TheoryInternal = existing?.ObtainedMarksTheoryInternal,
-                PracticalInternal = existing?.ObtainedMarksPracticalInternal
+                PracticalInternal = existing?.ObtainedMarksPracticalInternal,
+                InternalStatus = existing?.InternalMarkStatus ?? MarkStatus.Normal
             });
         }
 
@@ -350,7 +352,8 @@ public class InternalMarksController(
                     ExamSubjectResultId = s.ExamSubjectResultId,
                     StudentName = "",
                     TheoryInternal = s.TheoryInternal,
-                    PracticalInternal = s.PracticalInternal
+                    PracticalInternal = s.PracticalInternal,
+                    InternalStatus = s.InternalStatus
                 }).ToList()
             };
 

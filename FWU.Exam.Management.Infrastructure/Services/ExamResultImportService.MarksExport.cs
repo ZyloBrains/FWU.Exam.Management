@@ -242,9 +242,9 @@ public partial class ExamResultImportService
                     {
                         SubjectCode = group.Key,
                         SubjectName = offering?.SubjectCatalog?.SubjectName ?? "",
-                        HasTheory = group.Any(esr => esr.SubjectOffering?.HasTheory == true || esr.ObtainedMarksTheory.HasValue),
-                        HasInternal = group.Any(esr => esr.SubjectOffering?.HasInternal == true || esr.ObtainedMarksTheoryInternal.HasValue),
-                        HasPractical = group.Any(esr => esr.SubjectOffering?.HasPractical == true || esr.ObtainedMarksPractical.HasValue),
+                        HasTheory = group.Any(esr => esr.SubjectOffering?.HasTheory == true || esr.ObtainedMarksTheory.HasValue || esr.TheoryMarkStatus != MarkStatus.Normal),
+                        HasInternal = group.Any(esr => esr.SubjectOffering?.HasInternal == true || esr.ObtainedMarksTheoryInternal.HasValue || esr.InternalMarkStatus != MarkStatus.Normal),
+                        HasPractical = group.Any(esr => esr.SubjectOffering?.HasPractical == true || esr.ObtainedMarksPractical.HasValue || esr.PracticalMarkStatus != MarkStatus.Normal),
                         TheoryFullMark = offering?.TheoryFullMarks,
                         InternalFullMark = offering?.InternalTheoryFullMarks,
                         PracticalFullMark = offering?.PracticalFullMarks
@@ -295,6 +295,9 @@ public partial class ExamResultImportService
                 Theory = group.Select(esr => esr.ObtainedMarksTheory).FirstOrDefault(m => m.HasValue),
                 Internal = group.Select(esr => esr.ObtainedMarksTheoryInternal).FirstOrDefault(m => m.HasValue),
                 Practical = group.Select(esr => esr.ObtainedMarksPractical).FirstOrDefault(m => m.HasValue),
+                TheoryStatus = group.Select(esr => esr.TheoryMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
+                InternalStatus = group.Select(esr => esr.InternalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
+                PracticalStatus = group.Select(esr => esr.PracticalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
                 Grade = group.Select(esr => NullIfBlank(esr.GradeLetter)).FirstOrDefault(g => g != null),
                 Remark = group.Select(esr => NullIfBlank(esr.Remarks)).FirstOrDefault(r => r != null)
             })
@@ -354,7 +357,8 @@ public partial class ExamResultImportService
             student.Gender,
             student.Subjects
                 .Select(marks => new WideSubject(
-                    marks.SubjectCode, marks.Practical, marks.Internal, marks.Theory, marks.Grade))
+                    marks.SubjectCode, marks.Practical, marks.Internal, marks.Theory, marks.Grade,
+                    marks.PracticalStatus, marks.InternalStatus, marks.TheoryStatus))
                 .ToList())));
         StyleWideDataRange(ws, lastRow);
 
