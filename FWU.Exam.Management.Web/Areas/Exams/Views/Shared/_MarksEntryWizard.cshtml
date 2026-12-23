@@ -940,8 +940,10 @@
                 clearSelect(collegeSel, '-- Select College --');
             }
 
-            if (config.isSuperAdmin && collegeSel.data('select2')) {
-                collegeSel.select2('disable');
+            // Select2 4.x has no 'disable' method; the old call threw and skipped the
+            // select2 initialisation below for super admins.
+            if (config.isSuperAdmin) {
+                collegeSel.prop('disabled', true);
             }
 
             $('.select2').select2({ width: 'resolve' });
