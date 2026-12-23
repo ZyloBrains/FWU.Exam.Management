@@ -211,8 +211,8 @@
                 <p id="validationContext" class="text-xs text-gray-500 mt-0.5"></p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <button type="button" id="btnDownloadErrors"
-                        class="hidden inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
+                <button type="button" id="btnDownloadErrors" hidden
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
                     <i class="fas fa-file-download text-xs"></i> Download Error Report
                 </button>
                 <button type="button" id="btnCommit" disabled
@@ -393,7 +393,7 @@
                 $('#errorsBlock').addClass('hidden');
                 $('#rowsReportBlock').addClass('hidden');
                 $('#studentLinkBlock').addClass('hidden');
-                $('#btnDownloadErrors').addClass('hidden');
+                $('#btnDownloadErrors').prop('hidden', true);
                 $('#btnCommit').prop('disabled', true);
                 $('#stageReport').empty();
             }
@@ -660,7 +660,7 @@
                 var tbody = $('#errorsBody').empty();
                 if (errors.length) {
                     $('#errorsBlock').removeClass('hidden');
-                    $('#btnDownloadErrors').removeClass('hidden');
+                    $('#btnDownloadErrors').prop('hidden', false);
                     $.each(errors, function (i, e) {
                         var tr = $('<tr class="hover:bg-gray-50"></tr>');
                         tr.append('<td class="px-4 py-2.5 text-gray-500">' + esc(e.stage || '-') + '</td>');
@@ -672,7 +672,7 @@
                     });
                 } else {
                     $('#errorsBlock').addClass('hidden');
-                    $('#btnDownloadErrors').addClass('hidden');
+                    $('#btnDownloadErrors').prop('hidden', true);
                 }
 
                 $('#btnCommit').prop('disabled', !result.success);
