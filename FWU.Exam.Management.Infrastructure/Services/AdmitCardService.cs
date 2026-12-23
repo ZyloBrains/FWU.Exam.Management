@@ -325,10 +325,36 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
             admitCard.ControllerSignaturePath = tenantSignature;
     }
 
+    public const string DuplicateCardMessage = "An active admit card already exists for this exam form.";
+
     public async Task CreateAdmitCardAsync(AdmitCard admitCard)
     {
+        // One active admit card per exam form (H10), the rule the unique index applies to
+        // rows added after its release.
+        if (admitCard.IsActive && await ActiveCardExistsAsync(admitCard.ExamRegistrationId))
+            throw new InvalidOperationException(DuplicateCardMessage);
+
         context.AdmitCards.Add(admitCard);
-        await context.SaveChangesAsync();
+        await SaveNewCardsAsync([admitCard]);
+    }
+
+    private Task<bool> ActiveCardExistsAsync(int examRegistrationId) =>
+        context.AdmitCards
+            .IgnoreQueryFilters()
+            .AnyAsync(ac => ac.IsActive && ac.ExamRegistrationId == examRegistrationId);
+
+    private async Task SaveNewCardsAsync(IReadOnlyCollection<AdmitCard> admitCards)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            foreach (var card in admitCards)
+                context.Entry(card).State = EntityState.Detached;
+            throw new InvalidOperationException(DuplicateCardMessage, ex);
+        }
     }
 
     public async Task UpdateAdmitCardAsync(AdmitCard admitCard)
@@ -380,6 +406,9 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
                 "Please assign symbol numbers first via Exam Center Distribution.");
         }
 
+        if (await ActiveCardExistsAsync(registration.Id))
+            throw new InvalidOperationException(DuplicateCardMessage);
+
         var studentUser = await ResolveStudentUserAsync(registration);
         var controllerSignaturePath = await GetTenantControllerSignatureAsync(registration.TenantId);
 
@@ -414,7 +443,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
         };
 
         context.AdmitCards.Add(admitCard);
-        await context.SaveChangesAsync();
+        await SaveNewCardsAsync([admitCard]);
         return admitCard;
     }
 
@@ -506,7 +535,7 @@ public class AdmitCardService(AppDbContext context, IUserContext userContext) : 
         if (admitCards.Count > 0)
         {
             context.AdmitCards.AddRange(admitCards);
-            await context.SaveChangesAsync();
+            await SaveNewCardsAsync(admitCards);
         }
 
         return admitCards;

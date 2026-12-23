@@ -1,0 +1,249 @@
+@using FWU.Exam.Management.Application.DTOs
+@using FWU.Exam.Management.Web.Helpers
+@model DuplicateRecordsReportDto
+@{
+    ViewData["Title"] = "Duplicate Records";
+}
+
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <a asp-action="Index" class="text-gray-400 hover:text-gray-600 transition-colors">
+                <i class="fas fa-arrow-left text-lg"></i>
+            </a>
+            <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                <i class="fas fa-clone text-amber-600"></i>
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Duplicate Records</h1>
+                <p class="text-xs sm:text-sm text-gray-500">Rows that exist more than once. New rows can no longer repeat these keys; these older ones are left for the exam office to review.</p>
+            </div>
+        </div>
+        @if (!Model.IsEmpty)
+        {
+            <a asp-action="DuplicatesExport" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition-colors">
+                <i class="fas fa-file-excel"></i> Download Excel
+            </a>
+        }
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <p class="text-xs text-gray-500 uppercase tracking-wide">Exam forms</p>
+            <p class="text-2xl font-bold text-gray-800">@Model.ExamFormGroups</p>
+            <p class="text-xs text-gray-500">students with two or more active forms for one exam (@Model.ExamForms.Count rows)</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <p class="text-xs text-gray-500 uppercase tracking-wide">Subject results</p>
+            <p class="text-2xl font-bold text-gray-800">@Model.SubjectResultGroups</p>
+            <p class="text-xs text-gray-500">form and subject pairs with two or more active results (@Model.SubjectResults.Count rows)</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <p class="text-xs text-gray-500 uppercase tracking-wide">Admit cards</p>
+            <p class="text-2xl font-bold text-gray-800">@Model.AdmitCardGroups</p>
+            <p class="text-xs text-gray-500">forms with two or more active admit cards (@Model.AdmitCards.Count rows)</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <p class="text-xs text-gray-500 uppercase tracking-wide">Enrolments</p>
+            <p class="text-2xl font-bold text-gray-800">@Model.EnrollmentGroups</p>
+            <p class="text-xs text-gray-500">admission and semester pairs enrolled twice (@Model.Enrollments.Count rows)</p>
+        </div>
+    </div>
+
+    @if (Model.IsEmpty)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <div class="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-check text-emerald-500 text-2xl"></i>
+            </div>
+            <h3 class="text-base sm:text-lg font-semibold text-gray-700 mb-2">No duplicate records</h3>
+            <p class="text-gray-500 text-xs sm:text-sm max-w-md mx-auto">Within your scope, every exam form, subject result, admit card and enrolment exists once.</p>
+        </div>
+    }
+    else
+    {
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+            <p><strong>Nothing on this page changes data.</strong> Rows that share one key are shaded together. Each pair needs a person to decide which row is the real one; the other can then be deactivated from its own page, where the change is written to the audit log.</p>
+        </div>
+
+        @if (Model.ExamForms.Count > 0)
+        {
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-gray-800">Exam forms: one student, one exam, several active forms</h2>
+                    <span class="text-xs text-gray-500">@Model.ExamFormGroups students · @Model.ExamForms.Count forms</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Form Id</th>
+                                <th class="px-3 py-2 text-left">Registration No.</th>
+                                <th class="px-3 py-2 text-left">Student</th>
+                                <th class="px-3 py-2 text-left">Exam Schedule</th>
+                                <th class="px-3 py-2 text-left">College</th>
+                                <th class="px-3 py-2 text-left">Status</th>
+                                <th class="px-3 py-2 text-left">Symbol No.</th>
+                                <th class="px-3 py-2 text-left">Created</th>
+                                <th class="px-3 py-2 text-center">Admit card</th>
+                                <th class="px-3 py-2 text-center">Results</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @{ var shade = false; string? lastKey = null; }
+                            @foreach (var row in Model.ExamForms)
+                            {
+                                if (row.GroupKey != lastKey) { shade = !shade; lastKey = row.GroupKey; }
+                                <tr class="@(shade ? "bg-amber-50/40" : "")">
+                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamRegistrations" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? row.ExamScheduleId.ToString())</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.CollegeName ?? "-")</td>
+                                    <td class="px-3 py-2">@RegistrationStatusOptions.Label(row.Status)</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-500">@(row.RegistrationDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                    <td class="px-3 py-2 text-center">@(row.HasAdmitCard ? "Yes" : "-")</td>
+                                    <td class="px-3 py-2 text-center">@row.ResultCount</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        @if (Model.SubjectResults.Count > 0)
+        {
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-gray-800">Subject results: one form, one subject, several active rows</h2>
+                    <span class="text-xs text-gray-500">@Model.SubjectResultGroups pairs · @Model.SubjectResults.Count rows</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Result Id</th>
+                                <th class="px-3 py-2 text-left">Form Id</th>
+                                <th class="px-3 py-2 text-left">Symbol No.</th>
+                                <th class="px-3 py-2 text-left">Exam Schedule</th>
+                                <th class="px-3 py-2 text-left">Subject</th>
+                                <th class="px-3 py-2 text-right">Theory</th>
+                                <th class="px-3 py-2 text-right">Practical</th>
+                                <th class="px-3 py-2 text-left">Grade</th>
+                                <th class="px-3 py-2 text-center">Submitted</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @{ var shadeR = false; string? lastKeyR = null; }
+                            @foreach (var row in Model.SubjectResults)
+                            {
+                                if (row.GroupKey != lastKeyR) { shadeR = !shadeR; lastKeyR = row.GroupKey; }
+                                <tr class="@(shadeR ? "bg-amber-50/40" : "")">
+                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="ExamSubjectResults" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.SymbolNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-800">@(row.SubjectCode ?? "-") @(row.SubjectName)</td>
+                                    <td class="px-3 py-2 text-right text-gray-700">@(row.TheoryMarks?.ToString("0.##") ?? "-")</td>
+                                    <td class="px-3 py-2 text-right text-gray-700">@(row.PracticalMarks?.ToString("0.##") ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.GradeLetter ?? "-")</td>
+                                    <td class="px-3 py-2 text-center">@(row.IsSubmitted ? "Yes" : "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        @if (Model.AdmitCards.Count > 0)
+        {
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-gray-800">Admit cards: one form, several active cards</h2>
+                    <span class="text-xs text-gray-500">@Model.AdmitCardGroups forms · @Model.AdmitCards.Count cards</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Card Id</th>
+                                <th class="px-3 py-2 text-left">Form Id</th>
+                                <th class="px-3 py-2 text-left">Card No.</th>
+                                <th class="px-3 py-2 text-left">Exam Schedule</th>
+                                <th class="px-3 py-2 text-left">Registration No.</th>
+                                <th class="px-3 py-2 text-left">Symbol No.</th>
+                                <th class="px-3 py-2 text-left">Generated</th>
+                                <th class="px-3 py-2 text-center">Downloaded</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @{ var shadeA = false; string? lastKeyA = null; }
+                            @foreach (var row in Model.AdmitCards)
+                            {
+                                if (row.GroupKey != lastKeyA) { shadeA = !shadeA; lastKeyA = row.GroupKey; }
+                                <tr class="@(shadeA ? "bg-amber-50/40" : "")">
+                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Exams" asp-controller="AdmitCards" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td class="px-3 py-2 font-mono text-gray-700">@row.ExamRegistrationId</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.AdmitCardNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.ExamScheduleName ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.ExamRollNo ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-500">@row.GeneratedDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="px-3 py-2 text-center">@(row.IsDownloaded ? "Yes" : "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        @if (Model.Enrollments.Count > 0)
+        {
+            <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-gray-800">Enrolments: one admission, one semester, several enrolments</h2>
+                    <span class="text-xs text-gray-500">@Model.EnrollmentGroups pairs · @Model.Enrollments.Count rows</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Enrolment Id</th>
+                                <th class="px-3 py-2 text-left">Admission Id</th>
+                                <th class="px-3 py-2 text-left">Student</th>
+                                <th class="px-3 py-2 text-left">Registration No.</th>
+                                <th class="px-3 py-2 text-left">Program</th>
+                                <th class="px-3 py-2 text-left">Semester</th>
+                                <th class="px-3 py-2 text-left">Academic Year</th>
+                                <th class="px-3 py-2 text-left">Status</th>
+                                <th class="px-3 py-2 text-left">Enrolled</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @{ var shadeE = false; string? lastKeyE = null; }
+                            @foreach (var row in Model.Enrollments)
+                            {
+                                if (row.GroupKey != lastKeyE) { shadeE = !shadeE; lastKeyE = row.GroupKey; }
+                                <tr class="@(shadeE ? "bg-amber-50/40" : "")">
+                                    <td class="px-3 py-2 font-mono text-gray-700"><a asp-area="Students" asp-controller="SemesterEnrollments" asp-action="Details" asp-route-id="@row.Id" class="text-indigo-600 hover:underline">@row.Id</a></td>
+                                    <td class="px-3 py-2 font-mono text-gray-700">@row.StudentAdmissionId</td>
+                                    <td class="px-3 py-2 text-gray-800">@(string.IsNullOrWhiteSpace(row.StudentName) ? "-" : row.StudentName)</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.RegistrationNumber ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.ProgramName ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.SemesterName ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.AcademicYearName ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-700">@(row.EnrollmentStatus ?? "-")</td>
+                                    <td class="px-3 py-2 text-gray-500">@row.EnrolledDate.ToString("yyyy-MM-dd")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</div>

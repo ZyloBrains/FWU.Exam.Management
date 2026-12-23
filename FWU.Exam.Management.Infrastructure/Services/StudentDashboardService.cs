@@ -14,6 +14,7 @@ using FWU.Exam.Management.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 using Microsoft.Extensions.Logging;
+using FWU.Exam.Management.Infrastructure.Data;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
@@ -1219,6 +1220,19 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             return;
         }
 
+        // One active form per student and exam (H10). This runs when a payment is confirmed,
+        // and a payment confirmed twice, or a form the office already created, must not
+        // give the student a second form.
+        if (studentReg != null && await context.ExamRegistrations!
+                .IgnoreQueryFilters()
+                .AnyAsync(er => er.IsActive
+                             && er.StudentRegistrationId == studentReg.Id
+                             && er.ExamScheduleId == examScheduleId))
+        {
+            logger.LogWarning("CreateExamRegistrationAsync: student {StudentRegistrationId} already has an active form for schedule {ScheduleId}; no second form created", studentReg.Id, examScheduleId);
+            return;
+        }
+
         var studentName = studentReg != null
             ? studentReg.FirstName.GetFullName(studentReg.MiddleName, studentReg.LastName)
             : "";
@@ -1278,7 +1292,17 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
         {
             registration.SemesterEnrollmentId = semesterEnrollmentId.Value;
         }
-        await context.SaveChangesAsync();
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Two confirmations raced past the check above; the first one's form stands.
+            context.Entry(registration).State = EntityState.Detached;
+            logger.LogWarning("CreateExamRegistrationAsync: a form for student {StudentRegistrationId} and schedule {ScheduleId} was created at the same time; no second form created", studentReg?.Id, examScheduleId);
+            return;
+        }
         _studentExamRegistrationIdsCache.Remove(userId);
         InvalidateSemesterResultCaches();
         logger.LogInformation("CreateExamRegistrationAsync: ExamRegistration created. RegId={RegId}, ScheduleId={ScheduleId}, UserId={UserId}, VoucherId={VoucherId}", registration.Id, examScheduleId, userId, voucher.Id);
@@ -1312,7 +1336,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
                 .ToHashSetAsync();
         }
 
-        foreach (var subjectOfferingId in subjectOfferingIds)
+        foreach (var subjectOfferingId in subjectOfferingIds.Distinct())
         {
             if (!subjectOfferingDict.TryGetValue(subjectOfferingId, out var subjectOffering))
                 continue;

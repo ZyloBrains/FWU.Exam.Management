@@ -18,7 +18,8 @@ public class ReportsController(
     AppDbContext context,
     IUserContext userContext,
     ISubjectTriplicateService subjectTriplicateService,
-    IAttendanceSheetService attendanceSheetService) : Controller
+    IAttendanceSheetService attendanceSheetService,
+    IDuplicateRecordsReportService duplicateRecordsReportService) : Controller
 {
     public IActionResult Index()
     {
@@ -141,6 +142,26 @@ public class ReportsController(
     {
         await PopulateSelectLists(filter);
         return View(filter);
+    }
+
+    /// <summary>
+    /// Rows that exist more than once under a key new rows can no longer repeat (H10).
+    /// Read-only: the exam office decides what to do with each pair.
+    /// </summary>
+    [RequirePermission("reports.duplicates")]
+    public async Task<IActionResult> Duplicates(CancellationToken cancellationToken)
+    {
+        var report = await duplicateRecordsReportService.BuildAsync(cancellationToken);
+        return View(report);
+    }
+
+    [RequirePermission("reports.duplicates")]
+    public async Task<IActionResult> DuplicatesExport(CancellationToken cancellationToken)
+    {
+        var report = await duplicateRecordsReportService.BuildAsync(cancellationToken);
+        var bytes = DuplicateRecordsExporter.BuildExcel(report);
+        var fileName = $"DuplicateRecords_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 
     [RequirePermission("reports.bankvoucherlist")]

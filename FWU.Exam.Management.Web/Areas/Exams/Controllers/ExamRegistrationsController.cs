@@ -73,12 +73,13 @@ public class ExamRegistrationsController(
         var canSetStatus = await CanSetStatusAsync();
         if (ModelState.IsValid)
         {
-            if (await examRegistrationService.CreateExamRegistrationAsync(examRegistration, canSetStatus))
+            var (created, error) = await examRegistrationService.CreateExamRegistrationAsync(examRegistration, canSetStatus);
+            if (created)
             {
                 TempData["SuccessMessage"] = "Exam registration created successfully!";
                 return RedirectToAction(nameof(Index));
             }
-            ModelState.AddModelError(nameof(ExamRegistration.CollegeId), "You can only create registrations for a college you manage.");
+            ModelState.AddModelError(string.Empty, error ?? "The exam registration could not be created.");
         }
         var selectLists = await examRegistrationService.GetSelectListDataAsync(examRegistration);
         PopulateDropdowns(selectLists, examRegistration);

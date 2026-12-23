@@ -308,7 +308,16 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
             PaidAmount = 0,
             Deficiency = false
         });
-        await context.SaveChangesAsync();
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Enrolled by another request in the meantime (H10): the same answer as the
+            // check above.
+            return false;
+        }
         return true;
     }
 
