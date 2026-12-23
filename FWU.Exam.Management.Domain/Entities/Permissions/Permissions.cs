@@ -427,6 +427,8 @@ public static class Permissions
     public const string ReportsMarksFoil = "reports.marksfoil";
     public const string ReportsBankVoucherList = "reports.bankvoucherlist";
     public const string ReportsDuplicates = "reports.duplicates";
+    public const string ReportsMarksLedger = "reports.marksledger";
+    public const string ReportsResultSummary = "reports.resultsummary";
 
     // Student Portal (for student-facing pages)
     public const string StudentPortalProfile = "student.portal.profile";
@@ -699,6 +701,8 @@ public static class Permissions
         (ReportsMarksFoil, "Marks Foil Report", GroupReports, "View marks foil report"),
         (ReportsBankVoucherList, "Bank Voucher List Report", GroupReports, "View bank voucher list report"),
         (ReportsDuplicates, "Duplicate Records Report", GroupReports, "View exam forms, results, admit cards and enrolments that exist more than once"),
+        (ReportsMarksLedger, "Marks Ledger Report", GroupReports, "The exam marks ledger of an exam and college in the FWUEMIS layout: every subject's marks, grade, grade point and grade value, SGPA and result"),
+        (ReportsResultSummary, "Result Summary Report", GroupReports, "Appeared, passed, failed and pending counts by academic year, level, faculty, program, semester, exam type and college"),
 
         (StudentPortalProfile, "Student Profile", "student.portal", "View own profile"),
         (StudentPortalExamForms, "Exam Forms", "student.portal", "View and submit exam forms"),
@@ -801,7 +805,7 @@ public static class Permissions
 
             ReportsSummary,
             ReportsSubjectTriplicate,
-            ReportsDuplicates,
+            ReportsDuplicates, ReportsMarksLedger, ReportsResultSummary,
 
             AuditLogView,
             // BackupRestoreManage is deliberately absent: a backup holds every tenant's
