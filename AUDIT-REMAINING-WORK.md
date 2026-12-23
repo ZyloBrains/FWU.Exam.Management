@@ -11,7 +11,7 @@ Sizes are the audit's: **S** is under two hours, **M** is up to a day, **L** is 
 | Level | Fixed | Still open |
 | --- | --- | --- |
 | Critical (11) | C1 to C11 | One part of C11 ("Download All" still builds every admit card in memory) |
-| High (24) | H1, H3, H5, H6, H7, H8, H9, H14, H19, H22, most of H4, H13 and H15, the id comparison in H11 | H2, H10, H12, H16, H17, H18, H20, H21, H23, H24, and the rest of H4, H11, H13, H15 |
+| High (24) | H1, H3, H5, H6, H7, H8, H9, H14, H19, H22, most of H4, H13 and H15, the id comparison in H11, the page size clamp in H17 | H2, H10, H12, H16, H18, H20, H21, H23, H24, and the rest of H4, H11, H13, H15, H17 |
 | Medium (30) | M1, M18, M19, M25, most of M2, the deadline half of M12 | The other 24, and the rest of M2 and M12 |
 | Low (8) | Most of L1 | L2 to L8, and `UseHttpsRedirection` from L1 |
 
@@ -221,7 +221,7 @@ Production is on Azure SQL Basic tier, so these matter at peak. Run the index sc
 - [ ] **H13** (M) · Done in #317: the faculty middleware is gone, the layout skips the student search for admin roles, reads only name columns, and reuses the cached roles. Still open: measure the per-page query count again; student pages were 40 to 60 queries.
 - [ ] **M17** (M) · Provinces, districts, local levels and gateway settings are still re-read on every request. Cache them. (`IMemoryCache` is used only in `FacultyResolver`, `ExamResultImportService`, `DashboardController` and `UserController`.)
 - [ ] **M21** (M) · Lists of 5,000 ids are sent back to SQL Server as parameters. Join on the schedule instead.
-- [ ] **H17** (M) · Exports and some lists load whole tables, and no list clamps its page size. Clamp every page size to 100, split the student export's collection includes, skip `AdjustToContents` above about 2,000 rows, and stream large CSVs.
+- [ ] **H17** (M) · Done in #319: `PagingArgumentsFilter` clamps every page size to 100, and the six lists that offer "All" (admit cards, exam schedules, student registrations, provinces, districts, local levels) declare `[MaxPageSize(ShowAll)]` and keep 9,999. Still open: exports and those "All" lists load whole tables (Exam Schedules "All" renders 28 MB of HTML for 4,346 rows). Split the student export's collection includes, skip `AdjustToContents` above about 2,000 rows, stream large CSVs, and page or export the "All" lists instead of rendering them.
 - [ ] **H16** (M to L) · Imports and "Check All Pending" run inside a web request, and bulk account creation runs in `Task.Run` (`BulkUserCreationService`). Move them to a real job queue. Right away: cap the import's error list in TempData at 10 entries.
 - [ ] **M9** (M) · Email and SMS are sent inline, so the payment success page waits for SMTP. Queue notifications and shorten the timeouts.
 
