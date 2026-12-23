@@ -221,7 +221,7 @@ Check: issue numbers unique per document type; every convocation graduate has a 
 In priority order, because the office cannot stop issuing documents:
 
 1. Certificate issue register with issue numbers, reprint and return (Transcript, Provisional, Migration, Original), printing in English and Nepali, division from `DivisionRule`.
-2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see `docs/fwuemis-parity/P1-mark-status-tokens.md`); component-wise pass including internal marks; DNS result; result confirmation lock.
+2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see `docs/fwuemis-parity/P1-mark-status-tokens.md`); component-wise pass including internal marks (**done 24 Dec 2026**, `docs/fwuemis-parity/P2-component-pass-rule.md`); DNS result (**needs the office's definition first**, see the DNS section of that document); result confirmation lock.
 3. Convocation list generation from issued transcripts, with grace numbers.
 4. Roll coding and decoding workflow, if the office keeps anonymised marking.
 5. Reports still missing: 12-subject ledger in the FWUEMIS layout, result summary by college and program, result for web, UGC data, question packeting, absentee entry.
@@ -246,6 +246,7 @@ In priority order, because the office cannot stop issuing documents:
 5. Marginal pass and threshold moderation: keep as history only, or implement.
 6. Whether roll coding continues in the new application.
 7. Who confirms the SGPA and result-status differences found in Phase 5 step 4 before anything is published.
+8. What `DNS` means and when the office sets it: 1,249 of the 1,250 DNS forms have graded subjects and 1,017 carry an `INC` subject, so it is not "did not sit" (evidence in `docs/fwuemis-parity/P2-component-pass-rule.md`).
 
 ## 7. Verification checklist used after every phase
 
