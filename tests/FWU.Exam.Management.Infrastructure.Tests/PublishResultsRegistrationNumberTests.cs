@@ -54,7 +54,7 @@ public class PublishResultsRegistrationNumberTests
 
     private static async Task<string?> PublishedRegistrationNumber(TestDb db)
     {
-        var publisher = new PublishResultsService(db.Context, new GradeCalculationService(db.Context));
+        var publisher = new PublishResultsService(db.Context, new GradeCalculationService(db.Context), new TestTenantSettingsService());
         var outcome = await publisher.PublishResultsAsync(MarksEntryTestSeed.ScheduleId, TestData.CollegeId, "tester");
         Assert.True(outcome.Success, outcome.Message);
 

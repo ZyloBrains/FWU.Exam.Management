@@ -137,7 +137,13 @@
                     <tr class="hover:bg-gray-50 transition-colors">
                         <td class="px-4 py-3 text-gray-600">@serial</td>
                         <td class="px-4 py-3 font-medium text-gray-800">@item.LevelCode</td>
-                        <td class="px-4 py-3 text-gray-800">@item.LevelName</td>
+                        <td class="px-4 py-3 text-gray-800">
+                            @item.LevelName
+                            @if (!string.IsNullOrWhiteSpace(item.LevelNameNepali))
+                            {
+                                <div class="text-xs text-gray-500" lang="ne">@item.LevelNameNepali</div>
+                            }
+                        </td>
                         <td class="px-4 py-3 text-gray-600">@item.LevelDisplayOrder</td>
                         <td class="px-4 py-3 text-gray-600">@(item.Remarks ?? "-")</td>
                         <td class="px-4 py-3">

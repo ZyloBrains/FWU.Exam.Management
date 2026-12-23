@@ -38,6 +38,10 @@
             <div class="md:col-span-2">
                 <p class="text-xs sm:text-sm font-medium text-gray-600">Subject Name</p>
                 <p class="mt-1 text-gray-800 font-semibold">@Html.DisplayFor(model => model.SubjectName)</p>
+                @if (!string.IsNullOrWhiteSpace(Model.SubjectNameNepali))
+                {
+                    <p class="mt-1 text-sm text-gray-600" lang="ne">@Model.SubjectNameNepali</p>
+                }
             </div>
             <div>
                 <p class="text-xs sm:text-sm font-medium text-gray-600">Subject Type</p>

@@ -148,7 +148,13 @@
                     <tr class="hover:bg-gray-50 transition-colors">
                         <td class="px-4 py-3 text-gray-500 text-sm">@serial</td>
                         <td class="px-4 py-3 font-medium text-gray-800">@item.SubjectCode</td>
-                        <td class="px-4 py-3 text-gray-800">@item.SubjectName</td>
+                        <td class="px-4 py-3 text-gray-800">
+                            @item.SubjectName
+                            @if (!string.IsNullOrWhiteSpace(item.SubjectNameNepali))
+                            {
+                                <div class="text-xs text-gray-500" lang="ne">@item.SubjectNameNepali</div>
+                            }
+                        </td>
                         <td class="px-4 py-3 text-gray-600">@(item.ShortName ?? "-")</td>
                         <td class="px-4 py-3 text-gray-600">@item.CreditHours</td>
                         <td class="px-4 py-3 text-gray-600">@(item.SubjectType?.Name ?? "-")</td>

@@ -24,7 +24,8 @@ public class CertificateRegisterService(
     IUserContext userContext,
     ITenantContext tenantContext,
     IGradeCalculationService gradeCalculationService,
-    IAuditLogWriter auditLogWriter) : ICertificateRegisterService
+    IAuditLogWriter auditLogWriter,
+    ITenantSettingsService tenantSettingsService) : ICertificateRegisterService
 {
     private const string UniversityName = "Far Western University";
 
@@ -213,8 +214,12 @@ public class CertificateRegisterService(
         Gender = s.Gender?.GenderName,
         ProgramId = s.ProgramId,
         ProgramName = s.Program?.ProgramName,
+        ProgramNameNepali = s.Program?.ProgramNameNepali,
+        DegreeNameNepali = s.Program?.DegreeNameNepali,
         LevelName = s.Program?.Level?.LevelName ?? s.Level?.LevelName,
+        LevelNameNepali = s.Program?.Level?.LevelNameNepali ?? s.Level?.LevelNameNepali,
         FacultyName = s.Program?.Faculty?.Name ?? s.Faculty?.Name,
+        FacultyNameNepali = s.Program?.Faculty?.NameNepali ?? s.Faculty?.NameNepali,
         CollegeName = s.College?.Name,
         CollegeNameNepali = s.College?.CollegeNameNepali,
         AcademicYearName = s.AcademicYear?.AcademicYearName
@@ -534,9 +539,14 @@ public class CertificateRegisterService(
         var published = await LoadPublishedAsync(student);
         FillResults(summary, published, student.ProgramId, student.AcademicYearId);
         if (document.Program != null)
+        {
             summary.ProgramName = document.Program.ProgramName;
+            summary.ProgramNameNepali = document.Program.ProgramNameNepali;
+            summary.DegreeNameNepali = document.Program.DegreeNameNepali;
+        }
 
         var scheme = student.ProgramId.HasValue ? gradeCalculationService.ResolveSchemeForProgram(student.ProgramId.Value, student.AcademicYearId) : null;
+        var settings = await tenantSettingsService.GetAsync(document.TenantId);
 
         return new CertificatePrintDto
         {
@@ -554,6 +564,7 @@ public class CertificateRegisterService(
             OfficeAddress = tenant?.Address,
             LogoPath = tenant?.LogoPath,
             ControllerSignaturePath = tenant?.ControllerSignaturePath,
+            PrintNepaliNames = settings.PrintNepaliNamesOnCertificates,
             Student = summary,
             // What was printed when the document was issued, not what the marks say today.
             CompletionYear = document.CompletionYear,
@@ -582,6 +593,7 @@ public class CertificateRegisterService(
                 {
                     SubjectCode = r.SubjectOffering?.SubjectCatalog?.SubjectCode,
                     SubjectName = r.SubjectOffering?.SubjectCatalog?.SubjectName,
+                    SubjectNameNepali = r.SubjectOffering?.SubjectCatalog?.SubjectNameNepali,
                     CreditHours = r.SubjectOffering?.SubjectCatalog?.CreditHours,
                     TheoryMarks = FormatMark(r.ObtainedMarksTheory, r.TheoryMarkStatus),
                     PracticalMarks = FormatMark(r.ObtainedMarksPractical, r.PracticalMarkStatus),

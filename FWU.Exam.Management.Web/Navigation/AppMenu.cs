@@ -209,13 +209,14 @@ public static class AppMenu
             "text-indigo-600", "bg-indigo-100", "group-hover:bg-indigo-200",
             [
                 M("Tenants", "fa-globe", ["tenants.view"], R(null, "Tenants", "Index"), ["tenant", "organization", "office"]),
+                M("Office Settings", "fa-sliders-h", ["tenantsettings.manage"], R("Core", "TenantSettings", "Index"), ["office settings", "settings", "global setting", "nepali", "double entry"]),
                 M("Notices", "fa-bullhorn", ["notices.view"], R("Core", "Notices", "Index"), ["notice", "announcement"]),
                 M("Audit Log", "fa-history", ["auditlog.view"], R("Core", "AuditLog", "Index"), ["audit", "log", "activity"],
                     [R("Core", "AuditLog", "Index"), R("Core", "AuditLog", "Details")]),
                 M("Backup & Restore", "fa-database", ["backuprestore.manage"], R("Core", "BackupRestore", "Index"), ["backup", "restore"]),
             ],
             Landing: R(null, "Section", "SystemConfig"),
-            SectionActiveOns: [R(null, "Tenants", null), R("Core", "Notices", null), R("Core", "AuditLog", null), R("Core", "BackupRestore", null)]),
+            SectionActiveOns: [R(null, "Tenants", null), R("Core", "TenantSettings", null), R("Core", "Notices", null), R("Core", "AuditLog", null), R("Core", "BackupRestore", null)]),
 
         new("Email & SMS", "Email & SMS", "fa-envelope",
             "Configure email and SMS delivery services",

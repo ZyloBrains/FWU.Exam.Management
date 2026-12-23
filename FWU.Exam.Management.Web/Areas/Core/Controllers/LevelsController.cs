@@ -115,7 +115,7 @@ public class LevelsController(ILevelService levelService) : Controller
     [RequirePermission("levels.create")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,LevelCode,LevelName,LevelDisplayOrder,Remarks,IsRunning,IsActive")] Level level)
+    public async Task<IActionResult> Create([Bind("Id,LevelCode,LevelName,LevelNameNepali,LevelDisplayOrder,Remarks,IsRunning,IsActive")] Level level)
     {
         if (ModelState.IsValid)
         {
@@ -140,7 +140,7 @@ public class LevelsController(ILevelService levelService) : Controller
     [RequirePermission("levels.edit")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelCode,LevelName,LevelDisplayOrder,Remarks,IsRunning,IsActive")] Level level)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,LevelCode,LevelName,LevelNameNepali,LevelDisplayOrder,Remarks,IsRunning,IsActive")] Level level)
     {
         if (id != level.Id) return NotFound();
 
