@@ -8,15 +8,15 @@
     @await Html.PartialAsync("_ProfileHeader", Model)
 
     <!-- Statistics Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3 sm:gap-4">
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Tenants</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalTenants</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-globe text-blue-600 text-xl"></i>
                     </div>
                 </div>
@@ -29,11 +29,11 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Users</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalUsers</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-users text-green-600 text-xl"></i>
                     </div>
                 </div>
@@ -46,11 +46,11 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Colleges</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalColleges</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-purple-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-school text-purple-600 text-xl"></i>
                     </div>
                 </div>
@@ -63,11 +63,11 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Students</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalStudents</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-amber-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-amber-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-graduation-cap text-amber-600 text-xl"></i>
                     </div>
                 </div>
@@ -80,11 +80,11 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Programs</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.TotalPrograms</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-red-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-red-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-book text-red-600 text-xl"></i>
                     </div>
                 </div>
@@ -97,11 +97,11 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
             <div class="p-4 sm:p-5">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-medium text-gray-500">Exam Schedules</p>
                         <p class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">@Model.ActiveExamSchedules</p>
                     </div>
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 bg-cyan-100 rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-cyan-100 rounded-full flex items-center justify-center">
                         <i class="fas fa-clipboard-list text-cyan-600 text-xl"></i>
                     </div>
                 </div>

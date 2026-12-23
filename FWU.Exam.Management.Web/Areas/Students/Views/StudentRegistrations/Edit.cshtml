@@ -302,7 +302,7 @@
                         <div class="border-t border-gray-100 mb-4"></div>
 
                         <div class="overflow-x-auto">
-                            <table class="min-w-full text-sm text-left" id="qualificationTable">
+                            <table class="table-stack min-w-full text-sm text-left" id="qualificationTable">
                                 <thead>
                                     <tr class="border-b">
                                         <th class="py-2 pr-4">Previous Level</th>
@@ -380,21 +380,21 @@
             var row = document.createElement('tr');
             row.className = 'qualification-row border-b hover:bg-gray-50';
             row.innerHTML =
-                '<td class="py-2 pr-4">' +
+                '<td data-label="Previous Level" class="py-2 pr-4">' +
                     '<select name="Qualifications.PreviousLevelId" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs">' + getPreviousLevelOptions() + '</select>' +
                 '</td>' +
-                '<td class="py-2 pr-4">' +
+                '<td data-label="Board" class="py-2 pr-4">' +
                     '<select name="Qualifications.BoardId" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs">' + getBoardOptions() + '</select>' +
                 '</td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.InstituteName" value="' + esc(data.institute || '') + '" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Institute" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.PassedYear" value="' + esc(data.year || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Year" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.Percentage" value="' + esc(data.pct || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="%" step="0.01" /></td>' +
-                '<td class="py-2 pr-4"><input name="Qualifications.ExamRollNumber" value="' + esc(data.roll || '') + '" class="w-24 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Roll No" /></td>' +
-                '<td class="py-2 pr-4">' +
+                '<td data-label="Institute" class="py-2 pr-4"><input name="Qualifications.InstituteName" value="' + esc(data.institute || '') + '" class="w-32 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Institute" /></td>' +
+                '<td data-label="Passed Year" class="py-2 pr-4"><input name="Qualifications.PassedYear" value="' + esc(data.year || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Year" /></td>' +
+                '<td data-label="Percentage" class="py-2 pr-4"><input name="Qualifications.Percentage" value="' + esc(data.pct || '') + '" class="w-20 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="%" step="0.01" /></td>' +
+                '<td data-label="Roll Number" class="py-2 pr-4"><input name="Qualifications.ExamRollNumber" value="' + esc(data.roll || '') + '" class="w-24 px-2 py-1.5 border border-gray-300 rounded text-xs" placeholder="Roll No" /></td>' +
+                '<td data-label="Document" class="py-2 pr-4">' +
                     '<input type="file" name="Qualifications.DocumentFile_' + idx + '" class="w-28 text-xs" accept=".pdf,.jpg,.jpeg,.png" />' +
                     '<input type="hidden" name="Qualifications.ExistingDocumentPath" value="' + esc(data.doc || '') + '" />' +
                 '</td>' +
-                '<td class="py-2">' +
+                '<td data-label="" class="py-2">' +
                     '<button type="button" onclick="this.closest(\'tr\').remove()" class="text-red-500 hover:text-red-700 text-xs">Remove</button>' +
                 '</td>';
             document.getElementById('qualificationBody').appendChild(row);
