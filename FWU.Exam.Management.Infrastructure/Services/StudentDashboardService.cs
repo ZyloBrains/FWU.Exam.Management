@@ -147,7 +147,7 @@ public class StudentDashboardService(
 
         var allSchedules = await query.ToListAsync();
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
 
         var filtered = new List<ExamSchedule>();
         foreach (var schedule in allSchedules)
@@ -1054,7 +1054,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
         var extendedCharge = 0m;
         if (schedule?.ExtendedDate.HasValue == true && schedule.EndDate.HasValue)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
             var effectiveEnd = DateOnly.FromDateTime(schedule.ExtendedDate.Value);
             if (today > schedule.EndDate.Value && today <= effectiveEnd)
             {
@@ -2102,8 +2102,8 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
 
         if (voucherIds.Count == 0) return false;
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var todayDateTime = DateTime.Today;
+        var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
+        var todayDateTime = today.ToDateTime(TimeOnly.MinValue);
 
         return await context.ExamRegistrations!
             .AsNoTracking()
@@ -2266,7 +2266,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             .AsNoTracking()
             .AnyAsync(prl => prl.ExamScheduleId == examScheduleId
                           && prl.StudentRegistrationId == studentRegistrationId
-                          && (prl.PaymentRequestLogStatus == 3 || prl.PaymentRequestLogStatus == null));
+                          && prl.PaymentRequestLogStatus == PaymentRequestLogStatuses.PendingVerification);
     }
 
     public async Task<PaymentRequestLog?> MarkLatestPendingPaymentForVerificationAsync(

@@ -6,6 +6,7 @@
 @inject SignInManager<AppUser> SignInManager
 @inject UserManager<AppUser> UserManager
 @inject FWU.Exam.Management.Infrastructure.AppDbContext DbContext
+@inject FWU.Exam.Management.Domain.Interfaces.IUserContext CurrentUser
 
 <!DOCTYPE html>
 <html lang="en">
@@ -118,12 +119,15 @@
         var displayName = appUser != null ? (appUser.UserName ?? appUser.Email ?? "User") : "Guest";
 
         string? resolvedStudentFullName = null;
-        if (appUser != null)
+        // Admins have no student record, so do not search the student tables for them.
+        if (appUser != null && !CurrentUser.IsSuperAdmin && !CurrentUser.IsFacultyAdmin && !CurrentUser.IsCollegeAdmin)
         {
             var admission = await DbContext.Set<StudentAdmission>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(sa => sa.AppUserId == appUser.Id);
+                .Where(sa => sa.AppUserId == appUser.Id)
+                .Select(sa => new { sa.FirstName, sa.MiddleName, sa.LastName })
+                .FirstOrDefaultAsync();
             if (admission != null)
             {
                 resolvedStudentFullName = admission.FirstName
@@ -135,9 +139,11 @@
                 var registration = await DbContext.Set<StudentRegistration>()
                     .AsNoTracking()
                     .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(s =>
+                    .Where(s =>
                         (s.RegistrationNumber != null && s.RegistrationNumber == appUser.UserName)
-                        || (s.Email != null && s.Email == appUser.Email));
+                        || (s.Email != null && s.Email == appUser.Email))
+                    .Select(s => new { s.FirstName, s.MiddleName, s.LastName })
+                    .FirstOrDefaultAsync();
                 if (registration != null)
                 {
                     resolvedStudentFullName = registration.FirstName
@@ -190,8 +196,7 @@
 
         if (appUser != null)
         {
-            var roles = await UserManager.GetRolesAsync(appUser);
-            var firstRole = roles.FirstOrDefault();
+            var firstRole = CurrentUser.Roles.FirstOrDefault();
             roleLabel = firstRole != null
                 ? System.Text.RegularExpressions.Regex.Replace(firstRole, "([a-z])([A-Z])", "$1 $2")
                 : "User";

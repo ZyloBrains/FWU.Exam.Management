@@ -33,7 +33,7 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
     public async Task DeactivateExpiredSchedulesAsync()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
         var expired = await context.ExamSchedules
             .Where(e => e.IsActive
                         && e.EndDate != null
@@ -219,7 +219,7 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
             throw new InvalidOperationException("Start date cannot be after end date.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
 
         var startChanged = existing == null || schedule.StartDate != existing.StartDate;
         var endChanged = existing == null || schedule.EndDate != existing.EndDate;
@@ -752,8 +752,8 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
 
         if (!string.IsNullOrEmpty(status))
         {
-            var todayDate = DateOnly.FromDateTime(DateTime.Today);
-            var todayDateTime = DateTime.Today;
+            var todayDate = FWU.Exam.Management.Domain.Helpers.NepalClock.Today;
+            var todayDateTime = todayDate.ToDateTime(TimeOnly.MinValue);
 
             query = status.ToLower() switch
             {

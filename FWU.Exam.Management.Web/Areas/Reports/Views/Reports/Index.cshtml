@@ -14,30 +14,6 @@
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <a asp-action="CollegePayments" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
-                    <i class="fas fa-money-check-alt text-green-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">College Payments</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">View college payment reports</p>
-                </div>
-            </div>
-        </a>
-
-        <a asp-action="SubjectCount" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center group-hover:bg-blue-200 transition-colors">
-                    <i class="fas fa-chart-bar text-blue-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Subject Count Report</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">View subject count by program</p>
-                </div>
-            </div>
-        </a>
-
         <a asp-action="SubjectTriplicate" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
             <div class="flex items-center gap-4">
                 <div class="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center group-hover:bg-pink-200 transition-colors">
@@ -46,42 +22,6 @@
                 <div>
                     <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Subject Triplicate</h3>
                     <p class="text-xs sm:text-sm text-gray-500">Students grouped by college</p>
-                </div>
-            </div>
-        </a>
-
-        <a asp-action="Summary" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center group-hover:bg-yellow-200 transition-colors">
-                    <i class="fas fa-chart-pie text-yellow-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Summary Report</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Overall exam summary</p>
-                </div>
-            </div>
-        </a>
-
-        <a asp-action="TabulationTriplicate" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center group-hover:bg-red-200 transition-colors">
-                    <i class="fas fa-table text-red-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Tabulation Triplicate</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Tabulation sheet report</p>
-                </div>
-            </div>
-        </a>
-
-        <a asp-action="ProgramWiseStudent" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center group-hover:bg-teal-200 transition-colors">
-                    <i class="fas fa-user-friends text-teal-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Program Wise Student</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Students by program</p>
                 </div>
             </div>
         </a>
@@ -98,28 +38,5 @@
             </div>
         </a>
 
-        <a asp-action="MarksFoil" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center group-hover:bg-pink-200 transition-colors">
-                    <i class="fas fa-poll text-pink-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Marks Foil</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Individual marks foil</p>
-                </div>
-            </div>
-        </a>
-
-        <a asp-action="BankVoucherList" class="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-indigo-300 transition-all duration-200">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-cyan-100 rounded-lg flex items-center justify-center group-hover:bg-cyan-200 transition-colors">
-                    <i class="fas fa-file-invoice-dollar text-cyan-600 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">Bank Voucher List</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Bank voucher listing</p>
-                </div>
-            </div>
-        </a>
     </div>
 </div>

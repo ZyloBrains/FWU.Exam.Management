@@ -8,12 +8,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace FWU.Exam.Management.Web.Controllers;
 
 [Authorize]
-public class DashboardController(IDashboardService dashboardService, IStudentDashboardService studentDashboardService, UserManager<AppUser> userManager, AppDbContext context) : Controller
+public class DashboardController(IDashboardService dashboardService, IStudentDashboardService studentDashboardService, UserManager<AppUser> userManager, AppDbContext context, IMemoryCache cache) : Controller
 {
+    private static readonly TimeSpan StatsCacheDuration = TimeSpan.FromMinutes(2);
+
     public async Task<IActionResult> Index()
     {
         var user = await userManager.GetUserAsync(User);
@@ -26,7 +29,7 @@ public class DashboardController(IDashboardService dashboardService, IStudentDas
         string? scopeWarning = null;
         if (primaryRole == Role.CollegeAdmin && user.CollegeId.HasValue)
         {
-            stats = await dashboardService.GetCollegeDashboardStatsAsync(user.CollegeId.Value);
+            stats = await CachedStatsAsync(user.Id, () => dashboardService.GetCollegeDashboardStatsAsync(user.CollegeId.Value));
         }
         else if (primaryRole == Role.CollegeAdmin)
         {
@@ -38,9 +41,14 @@ public class DashboardController(IDashboardService dashboardService, IStudentDas
             scopeWarning = "Your account is not linked to a faculty. Ask a super admin to assign your faculty, then reload this page.";
             stats = new DashboardStats();
         }
+        else if (primaryRole is Role.SuperAdmin or Role.FacultyAdmin)
+        {
+            stats = await CachedStatsAsync(user.Id, dashboardService.GetDashboardStatsAsync);
+        }
         else
         {
-            stats = await dashboardService.GetDashboardStatsAsync();
+            // The student dashboard shows none of these counts.
+            stats = new DashboardStats();
         }
         ViewData["ScopeWarning"] = scopeWarning;
 
@@ -90,6 +98,18 @@ public class DashboardController(IDashboardService dashboardService, IStudentDas
             Role.Student => View("Student", vm),
             _ => View("Student", vm)
         };
+    }
+
+    // The counts depend on the user's scope and on the tenant in the URL, so both are in the key.
+    private async Task<DashboardStats> CachedStatsAsync(string userId, Func<Task<DashboardStats>> load)
+    {
+        var key = $"dashboard_stats:{HttpContext.Items["TenantCode"]}:{userId}";
+        if (cache.TryGetValue(key, out DashboardStats? cached) && cached != null)
+            return cached;
+
+        var stats = await load();
+        cache.Set(key, stats, StatsCacheDuration);
+        return stats;
     }
 
     private async Task PopulateStudentData(DashboardViewModel vm, AppUser user)

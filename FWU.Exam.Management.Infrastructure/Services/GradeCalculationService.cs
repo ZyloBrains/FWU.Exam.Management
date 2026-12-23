@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Domain.Entities.Exams;
@@ -9,8 +8,6 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 
 public class GradeCalculationService(AppDbContext context) : IGradeCalculationService
 {
-    private static readonly ConcurrentDictionary<(int SchemeId, string Grade), decimal?> GradePointCache = new();
-
     // Bulk marks entry calls AssignGrades once per student. Both lookups below used
     // to hit the database for every row; the service is scoped to one request, so
     // memoizing the scheme graph here removes hundreds of synchronous queries.
@@ -222,17 +219,12 @@ public class GradeCalculationService(AppDbContext context) : IGradeCalculationSe
         if (string.IsNullOrWhiteSpace(gradeLetter) || gradingScheme?.GradeDefinitions == null)
             return null;
 
-        var key = (gradingScheme.Id, gradeLetter);
-        if (GradePointCache.TryGetValue(key, out var cached))
-            return cached;
-
-        var value = gradingScheme.GradeDefinitions
+        // Read from the scheme already in memory. Never cache this across requests: an
+        // edited grade point would then keep its old value until the app restarts.
+        return gradingScheme.GradeDefinitions
             .Where(gd => gd.GradeLetter == gradeLetter)
             .Select(gd => (decimal?)gd.GradePoint)
             .FirstOrDefault();
-
-        GradePointCache[key] = value;
-        return value;
     }
 
     public bool IsStudentPassing(float? theoryMarks, float? practicalMarks, SubjectOffering offering, bool isSupplementary = false)

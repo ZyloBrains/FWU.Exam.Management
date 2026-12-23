@@ -9,6 +9,12 @@ namespace FWU.Exam.Management.Web.Helpers;
 /// </summary>
 public static class AccountActionRateLimitKey
 {
+    /// <summary>
+    /// Only a submitted form is an attempt. Opening the page is not: a campus lab shares
+    /// one address, so counting page views locked the whole lab out of signing in.
+    /// </summary>
+    public static bool Counts(string method) => !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method);
+
     public static string Build(HttpContext context)
     {
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
