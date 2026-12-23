@@ -10,3 +10,4 @@ Each change has one document here: what FWUEMIS did, what changed, why it was do
 | 2 | P2 | [Every component must pass: theory, practical and internal marks](P2-component-pass-rule.md) |
 | 3 | P3 | [The result confirmation lock](P3-result-confirmation-lock.md) |
 | 4 | P4 | [Division from the CGPA](P4-division-rules.md) |
+| 5 | P5 | [The certificate issue register](P5-certificate-register.md) |

@@ -1,0 +1,118 @@
+@model CertificatePrintDto
+
+@{
+    ViewData["Title"] = $"{IssuedDocumentTypeDisplay.Name(Model.DocumentType)} No. {Model.IssueNumber}";
+}
+
+<div class="no-print space-y-4 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <a asp-action="Details" asp-area="Exams" asp-route-id="@Model.Id"
+               class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" title="Back to the document">
+                <i class="fas fa-arrow-left text-gray-600"></i>
+            </a>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">@IssuedDocumentTypeDisplay.Name(Model.DocumentType)</h1>
+                <p class="text-xs text-gray-500 mt-0.5">Issue No. @Model.IssueNumber · @Model.Student.StudentName · @(Model.Student.RegistrationNumber ?? "-")</p>
+            </div>
+        </div>
+        @if (Model.IsActive)
+        {
+            <button type="button" onclick="window.print()"
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                <i class="fas fa-print text-xs"></i> Print
+            </button>
+        }
+    </div>
+    @if (!Model.IsActive)
+    {
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">This document is cancelled. It is shown for the record and must not be handed out.</div>
+    }
+    else if (Model.ReprintCount > 0)
+    {
+        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Reprint no. @Model.ReprintCount of this document. The printed copy says so.</div>
+    }
+</div>
+
+@switch (Model.DocumentType)
+{
+    case IssuedDocumentType.Transcript:
+        @await Html.PartialAsync("_TranscriptPrint", Model)
+        break;
+    case IssuedDocumentType.Provisional:
+        @await Html.PartialAsync("_ProvisionalPrint", Model)
+        break;
+    case IssuedDocumentType.Migration:
+        @await Html.PartialAsync("_MigrationPrint", Model)
+        break;
+    default:
+        @await Html.PartialAsync("_OriginalPrint", Model)
+        break;
+}
+
+<style>
+    .cert-page {
+        position: relative;
+        width: 210mm;
+        min-height: 280mm;
+        margin: 0 auto;
+        padding: 12mm 14mm;
+        background: #fff;
+        color: #111827;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        font-family: 'Times New Roman', Georgia, serif;
+        font-size: 12px;
+        box-sizing: border-box;
+    }
+
+    .cert-header { display: grid; grid-template-columns: 70px 1fr 70px; align-items: center; gap: 8px; border-bottom: 2px solid #1a2a4a; padding-bottom: 6px; margin-bottom: 8px; }
+    .cert-logo img { width: 64px; height: 64px; object-fit: contain; }
+    .cert-header-center { text-align: center; }
+    .cert-univ { font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #1a2a4a; text-transform: uppercase; }
+    .cert-office { font-size: 13px; font-weight: 600; color: #374151; }
+    .cert-address { font-size: 11px; color: #4b5563; }
+    .cert-title { display: inline-block; margin-top: 8px; font-size: 18px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #1a2a4a; border-top: 1px solid #9ca3af; border-bottom: 1px solid #9ca3af; padding: 3px 18px; }
+
+    .cert-meta { display: flex; justify-content: space-between; font-size: 11px; margin: 6px 0 10px 0; }
+    .cert-meta span.k { font-weight: 600; }
+
+    .cert-info { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; border: 1px solid #d1d5db; border-radius: 3px; padding: 6px 10px; margin-bottom: 10px; font-size: 11.5px; }
+    .cert-label { display: inline-block; min-width: 110px; font-weight: 600; color: #374151; }
+    .cert-nep { color: #374151; }
+
+    .cert-body { font-size: 13px; line-height: 1.7; text-align: justify; margin: 14px 0; }
+    .cert-body .cert-strong { font-weight: 700; }
+
+    .cert-exam-title { font-size: 12px; font-weight: 700; color: #1a2a4a; margin: 10px 0 3px 0; }
+    .cert-table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 4px; }
+    .cert-table th, .cert-table td { border: 1px solid #9ca3af; padding: 2px 4px; text-align: center; line-height: 1.25; }
+    .cert-table thead th { background: #f3f4f6; font-weight: 600; }
+    .cert-table .left { text-align: left; }
+    .cert-table .code { font-family: 'Consolas', 'Courier New', monospace; white-space: nowrap; }
+    .cert-table tfoot td { font-weight: 700; background: #f9fafb; }
+
+    .cert-summary { display: flex; gap: 24px; justify-content: flex-end; font-size: 12.5px; font-weight: 700; margin: 10px 0; }
+    .cert-summary .nep { font-weight: 500; color: #374151; }
+
+    .cert-footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 28px; text-align: center; font-size: 11px; }
+    .cert-sign { border-top: 1px solid #374151; padding-top: 4px; margin: 0 10px; }
+    .cert-sign img { display: block; margin: 0 auto 2px auto; height: 40px; object-fit: contain; }
+    .cert-note { font-size: 10px; color: #6b7280; margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 4px; }
+
+    .cert-watermark { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 72px; font-weight: 700; letter-spacing: 10px; color: rgba(185, 28, 28, 0.12); transform: rotate(-20deg); pointer-events: none; }
+    .cert-cancelled { position: absolute; top: 10mm; right: 14mm; border: 3px solid #b91c1c; color: #b91c1c; font-weight: 700; font-size: 18px; letter-spacing: 3px; padding: 4px 12px; transform: rotate(8deg); }
+
+    @@media screen and (max-width: 639px) {
+        .cert-page { width: 100%; padding: 8mm 12px; }
+        .cert-info { grid-template-columns: 1fr; }
+        .cert-table { min-width: 640px; }
+    }
+
+    @@media print {
+        @@page { size: A4 portrait; margin: 8mm; }
+        body { background: #fff !important; }
+        .no-print, header, nav, aside, #sidebar { display: none !important; }
+        .cert-page { width: 100%; min-height: 0; margin: 0; padding: 0; border: none; border-radius: 0; page-break-after: always; break-after: page; }
+    }
+</style>

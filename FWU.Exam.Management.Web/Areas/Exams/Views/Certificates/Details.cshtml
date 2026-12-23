@@ -1,0 +1,161 @@
+@model CertificateDetailsViewModel
+@using System.Globalization
+
+@{
+    var row = Model.Row;
+    var print = Model.Print;
+    ViewData["Title"] = $"{IssuedDocumentTypeDisplay.Name(row.DocumentType)} No. {row.IssueNumber}";
+    string Cgpa(decimal? value) => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+    string Date(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "-";
+}
+
+<div class="space-y-6">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <a asp-action="Index" asp-area="Exams" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back to the register">
+                <i class="fas fa-arrow-left text-gray-600"></i>
+            </a>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">
+                    <span class="px-2 py-0.5 text-sm font-medium rounded-full align-middle @IssuedDocumentTypeDisplay.Badge(row.DocumentType)">@IssuedDocumentTypeDisplay.Name(row.DocumentType)</span>
+                    <span class="align-middle">Issue No. @row.IssueNumber</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">@row.StudentName · @(row.RegistrationNumber ?? "-")</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if (!row.IsActive)
+            {
+                <span class="px-3 py-1 text-sm font-semibold bg-red-100 text-red-700 rounded-full"><i class="fas fa-ban mr-1"></i>Cancelled</span>
+            }
+            else if (row.IsReturned)
+            {
+                <span class="px-3 py-1 text-sm font-semibold bg-amber-100 text-amber-700 rounded-full"><i class="fas fa-undo mr-1"></i>Returned</span>
+            }
+            else
+            {
+                <span class="px-3 py-1 text-sm font-semibold bg-green-100 text-green-700 rounded-full"><i class="fas fa-check mr-1"></i>Issued</span>
+            }
+            @if (row.IsActive)
+            {
+                <a asp-action="Print" asp-area="Exams" asp-route-id="@row.Id" target="_blank" rel="noopener"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                    <i class="fas fa-print text-xs"></i> @(print.ReprintCount == 0 && print.IssuedDate == row.IssuedDate ? "Print" : "Open print view")
+                </a>
+            }
+            @if (row.IsActive && Model.CanReprint)
+            {
+                <form asp-action="Reprint" asp-area="Exams" method="post" class="inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@row.Id" />
+                    <button type="submit" onclick="return confirm('Count a reprint of this document and open the print view?')"
+                            class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-indigo-200 text-indigo-700 text-sm font-medium rounded-lg hover:bg-indigo-50 transition shadow-sm">
+                        <i class="fas fa-copy text-xs"></i> Reprint
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2">Document</h2>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                    <div><dt class="text-gray-500">Issue No.</dt><dd class="font-semibold text-gray-800">@row.IssueNumber</dd></div>
+                    <div><dt class="text-gray-500">Form serial no.</dt><dd class="text-gray-800">@(row.DocumentNumber ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">Issued on</dt><dd class="text-gray-800">@Date(row.IssuedDate) @(string.IsNullOrEmpty(row.IssuedDateBs) ? "" : $"({row.IssuedDateBs} BS)")</dd></div>
+                    <div><dt class="text-gray-500">Issued by</dt><dd class="text-gray-800">@(row.IssuedByUsername ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">Completion year</dt><dd class="text-gray-800">@(row.CompletionYear ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">CGPA / Division</dt><dd class="text-gray-800">@Cgpa(row.Cgpa) · @(row.Division ?? "-") @(string.IsNullOrEmpty(print.DivisionNepali) ? "" : $"({print.DivisionNepali})")</dd></div>
+                    <div><dt class="text-gray-500">Reprints</dt><dd class="text-gray-800">@row.ReprintCount</dd></div>
+                    <div><dt class="text-gray-500">Remarks</dt><dd class="text-gray-800">@(print.Remarks ?? "-")</dd></div>
+                </dl>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2">Student</h2>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                    <div><dt class="text-gray-500">Name</dt><dd class="font-medium text-gray-800">@print.Student.StudentName @(string.IsNullOrWhiteSpace(print.Student.StudentNameNepali) ? "" : $"({print.Student.StudentNameNepali})")</dd></div>
+                    <div><dt class="text-gray-500">Registration No.</dt><dd class="text-gray-800">@(print.Student.RegistrationNumber ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">Date of Birth (BS)</dt><dd class="text-gray-800">@(print.Student.DateOfBirthBs ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">Program</dt><dd class="text-gray-800">@(print.Student.ProgramName ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">Level / Faculty</dt><dd class="text-gray-800">@(print.Student.LevelName ?? "-") / @(print.Student.FacultyName ?? "-")</dd></div>
+                    <div><dt class="text-gray-500">College</dt><dd class="text-gray-800">@(print.Student.CollegeName ?? "-")</dd></div>
+                </dl>
+                <p class="mt-3 text-xs text-gray-500">
+                    Published exams now: @print.Student.PublishedExams · CGPA now: @Cgpa(print.Student.Cgpa) · Division now: @(print.Student.Division ?? "-").
+                    The document keeps the values it was issued with.
+                </p>
+                <a asp-action="Issue" asp-area="Exams" asp-route-studentRegistrationId="@row.StudentRegistrationId" class="mt-2 inline-block text-xs text-blue-600 hover:underline">
+                    All documents of this student
+                </a>
+            </div>
+
+            @if (print.Exams.Count > 0)
+            {
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-semibold text-gray-800 mb-3 border-b pb-2">Published exams on the transcript</h2>
+                    <ul class="divide-y divide-gray-100 text-sm">
+                        @foreach (var exam in print.Exams)
+                        {
+                            <li class="py-2 flex flex-wrap justify-between gap-2">
+                                <span class="text-gray-800">@(exam.SemesterName ?? "-") · @(exam.AcademicYearName ?? "-") · @(exam.ExamTypeName ?? "-")</span>
+                                <span class="text-gray-600">@exam.Subjects.Count subject@(exam.Subjects.Count == 1 ? "" : "s") · SGPA @(exam.Sgpa ?? "-") · @(exam.Result ?? "-")</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+
+        <div class="space-y-6">
+            @if (row.IsActive && !row.IsReturned && Model.CanReturn)
+            {
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-semibold text-gray-800 mb-2">Record a return</h2>
+                    <p class="text-xs text-gray-500 mb-3">The student handed the document back (for example before a re-issue). The entry stays in the register.</p>
+                    <form asp-action="Return" asp-area="Exams" method="post" class="space-y-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@row.Id" />
+                        <textarea name="remarks" rows="2" maxlength="310" placeholder="Why it came back" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                        <button type="submit" onclick="return confirm('Record this document as returned?')" class="w-full px-4 py-2 bg-amber-600 text-white text-sm font-semibold rounded-lg hover:bg-amber-700 transition">
+                            <i class="fas fa-undo mr-1"></i> Record return
+                        </button>
+                    </form>
+                </div>
+            }
+            @if (row.IsActive && Model.CanCancel)
+            {
+                <div class="bg-white rounded-xl shadow-sm border border-red-200 p-5">
+                    <h2 class="text-base font-semibold text-red-700 mb-2">Cancel</h2>
+                    <p class="text-xs text-gray-500 mb-3">A cancelled document cannot be printed again and its issue number is never reused. Issue a new one afterwards if needed.</p>
+                    <form asp-action="Cancel" asp-area="Exams" method="post" class="space-y-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@row.Id" />
+                        <textarea name="reason" rows="2" maxlength="310" required placeholder="Reason (required)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                        <button type="submit" onclick="return confirm('Cancel this document? This cannot be undone.')" class="w-full px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition">
+                            <i class="fas fa-ban mr-1"></i> Cancel document
+                        </button>
+                    </form>
+                </div>
+            }
+            @if (!row.IsActive)
+            {
+                <div class="bg-red-50 rounded-xl border border-red-200 p-5 text-sm text-red-800">
+                    <p class="font-semibold mb-1"><i class="fas fa-ban mr-1"></i> This document is cancelled.</p>
+                    <p class="text-xs">Issue no. @row.IssueNumber stays taken. The print view shows a CANCELLED banner and must not be handed out.</p>
+                </div>
+            }
+            @if (row.IsReturned)
+            {
+                <div class="bg-amber-50 rounded-xl border border-amber-200 p-5 text-sm text-amber-900">
+                    <p class="font-semibold mb-1"><i class="fas fa-undo mr-1"></i> Returned to the office.</p>
+                    <p class="text-xs">@(print.Remarks ?? "")</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

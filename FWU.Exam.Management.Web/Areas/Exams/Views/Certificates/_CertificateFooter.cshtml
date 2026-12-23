@@ -1,0 +1,21 @@
+@model CertificatePrintDto
+<div class="cert-footer">
+    <div><div class="cert-sign">Prepared by</div></div>
+    <div><div class="cert-sign">Checked by</div></div>
+    <div>
+        <div class="cert-sign">
+            @if (!string.IsNullOrWhiteSpace(Model.ControllerSignaturePath))
+            {
+                <img src="@Url.Content(Model.ControllerSignaturePath)" alt="Signature of the Controller of Examinations" />
+            }
+            Controller of Examinations
+        </div>
+    </div>
+</div>
+<div class="cert-note">
+    @IssuedDocumentTypeDisplay.Name(Model.DocumentType) issue no. @Model.IssueNumber@(Model.ReprintCount > 0 ? $", reprint {Model.ReprintCount}" : "").
+    @if (!string.IsNullOrWhiteSpace(Model.Remarks))
+    {
+        <span>@Model.Remarks</span>
+    }
+</div>
