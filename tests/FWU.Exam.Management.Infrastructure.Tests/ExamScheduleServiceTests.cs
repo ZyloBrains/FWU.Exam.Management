@@ -121,7 +121,7 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), null));
+            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, NepalClock.Today.AddDays(-1), null));
         });
 
         var service = CreateService(db);
@@ -136,7 +136,7 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today), null));
+            ctx.ExamSchedules.Add(TestData.Schedule(11, 1, TestData.Regular, NepalClock.Today, null));
         });
 
         var service = CreateService(db);
@@ -151,8 +151,8 @@ public class ExamScheduleServiceTests
         using var db = new TestDb(TestTenantContext.Standard(), ctx =>
         {
             TestData.SeedBase(ctx);
-            var schedule = TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), null);
-            schedule.ExtendedDate = DateTime.Today.AddDays(5);
+            var schedule = TestData.Schedule(11, 1, TestData.Regular, NepalClock.Today.AddDays(-1), null);
+            schedule.ExtendedDate = NepalClock.Today.AddDays(5).ToDateTime(TimeOnly.MinValue);
             ctx.ExamSchedules.Add(schedule);
         });
 
@@ -169,7 +169,7 @@ public class ExamScheduleServiceTests
         {
             TestData.SeedBase(ctx);
             var schedule = TestData.Schedule(11, 1, TestData.Regular, DateOnly.FromDateTime(DateTime.Today.AddDays(-10)), null);
-            schedule.ExtendedDate = DateTime.Today.AddDays(-1);
+            schedule.ExtendedDate = NepalClock.Today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
             ctx.ExamSchedules.Add(schedule);
         });
 
