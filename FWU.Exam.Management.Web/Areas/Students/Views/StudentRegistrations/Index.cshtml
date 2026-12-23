@@ -32,7 +32,7 @@
                 <input id="searchBox" type="search" placeholder="Search by name, registration no, email, phone..."
                        class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 *:flex-1 sm:*:flex-none *:justify-center">
                 <button type="button" x-on:click="showFilters = !showFilters"
                         :class="showFilters ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-white text-gray-700 border-gray-200'"
                         class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border rounded-lg hover:bg-gray-50 transition-colors">
@@ -314,22 +314,22 @@
 
             const renderActions = (item, isMobile) => {
                 const approveReject = (item.status === 'Pending' || !item.status) ? `
-                    <button onclick="event.stopPropagation(); window.updateRegStatus(${item.id}, 'Approved')" class="${isMobile ? 'flex-1 text-center py-2 text-xs font-medium text-green-700 bg-green-50 rounded-lg hover:bg-green-100' : 'p-1.5 text-green-600 hover:bg-green-50 rounded-md'}" title="Approve">
+                    <button onclick="event.stopPropagation(); window.updateRegStatus(${item.id}, 'Approved')" class="${isMobile ? 'flex-1 text-center py-2.5 text-sm font-medium text-green-700 bg-green-50 rounded-lg hover:bg-green-100' : 'p-1.5 text-green-600 hover:bg-green-50 rounded-md'}" title="Approve">
                         <i class="fas fa-check text-xs"></i>${isMobile ? ' Approve' : ''}
                     </button>
-                    <button onclick="event.stopPropagation(); window.updateRegStatus(${item.id}, 'Rejected')" class="${isMobile ? 'flex-1 text-center py-2 text-xs font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100' : 'p-1.5 text-red-600 hover:bg-red-50 rounded-md'}" title="Reject">
+                    <button onclick="event.stopPropagation(); window.updateRegStatus(${item.id}, 'Rejected')" class="${isMobile ? 'flex-1 text-center py-2.5 text-sm font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100' : 'p-1.5 text-red-600 hover:bg-red-50 rounded-md'}" title="Reject">
                         <i class="fas fa-times text-xs"></i>${isMobile ? ' Reject' : ''}
                     </button>
                 ` : '';
                 return `
                     ${approveReject}
-                    <a href="${base}/Students/StudentRegistrations/Details/${item.id}" onclick="event.stopPropagation()" class="${isMobile ? 'flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100' : 'p-1.5 text-blue-600 hover:bg-blue-50 rounded-md'}" title="Details">
+                    <a href="${base}/Students/StudentRegistrations/Details/${item.id}" onclick="event.stopPropagation()" class="${isMobile ? 'flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100' : 'p-1.5 text-blue-600 hover:bg-blue-50 rounded-md'}" title="Details">
                         <i class="fas fa-eye text-xs"></i>${isMobile ? ' Details' : ''}
                     </a>
-                    <a href="${base}/Students/StudentRegistrations/Edit/${item.id}" onclick="event.stopPropagation()" class="${isMobile ? 'flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100' : 'p-1.5 text-amber-600 hover:bg-amber-50 rounded-md'}" title="Edit">
+                    <a href="${base}/Students/StudentRegistrations/Edit/${item.id}" onclick="event.stopPropagation()" class="${isMobile ? 'flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100' : 'p-1.5 text-amber-600 hover:bg-amber-50 rounded-md'}" title="Edit">
                         <i class="fas fa-edit text-xs"></i>${isMobile ? ' Edit' : ''}
                     </a>
-                    <a href="javascript:void(0)" onclick="event.stopPropagation(); window.deleteStudentRegistration(${item.id})" class="${isMobile ? 'flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100' : 'p-1.5 text-red-600 hover:bg-red-50 rounded-md'}" title="Delete">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation(); window.deleteStudentRegistration(${item.id})" class="${isMobile ? 'flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100' : 'p-1.5 text-red-600 hover:bg-red-50 rounded-md'}" title="Delete">
                         <i class="fas fa-trash text-xs"></i>${isMobile ? ' Delete' : ''}
                     </a>
                 `;

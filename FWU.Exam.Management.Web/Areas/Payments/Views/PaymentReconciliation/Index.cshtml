@@ -59,7 +59,7 @@
             <input type="date" name="toDate" value="@toDate"
                    class="px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
             <input type="hidden" name="pageSize" value="@pageSize" />
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <button type="submit" class="px-4 py-2.5 bg-amber-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors">
                     Search
                 </button>
@@ -192,18 +192,18 @@
                     <span>Exam: @item.ExamName</span> &middot; <span>Contact: @item.ContactNumber</span> &middot; <span>@item.ForwardedTime.ToString("MMM dd, HH:mm")</span>
                 </div>
                 <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
-                    <a asp-action="Details" asp-area="Payments" asp-route-id="@item.Id" class="flex-1 text-center py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
+                    <a asp-action="Details" asp-area="Payments" asp-route-id="@item.Id" class="flex-1 text-center py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">
                         View Details
                     </a>
-                    <button type="button" data-payment-action="verify" class="flex-1 text-center py-2 text-xs font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
+                    <button type="button" data-payment-action="verify" class="flex-1 text-center py-2.5 text-sm font-medium text-green-600 bg-green-50 rounded-lg hover:bg-green-100">
                         Verify with gateway
                     </button>
                     @if (canConfirmPayments)
                     {
-                        <button type="button" data-payment-action="confirmPaid" class="flex-1 text-center py-2 text-xs font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
+                        <button type="button" data-payment-action="confirmPaid" class="flex-1 text-center py-2.5 text-sm font-medium text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100">
                             Confirm paid
                         </button>
-                        <button type="button" data-payment-action="markFailed" class="flex-1 text-center py-2 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+                        <button type="button" data-payment-action="markFailed" class="flex-1 text-center py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
                             Mark failed
                         </button>
                     }

@@ -24,7 +24,7 @@
 }
 
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
                 <i class="fas fa-history text-indigo-600"></i>
@@ -35,7 +35,7 @@
                 <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Track all changes and business activities across the system.</p>
             </div>
         </div>
-        <div class="text-xs sm:text-sm text-gray-500">
+        <div class="text-xs sm:text-sm text-gray-500 pl-13 sm:pl-0 shrink-0">
             @totalCount total records
         </div>
     </div>
@@ -257,7 +257,7 @@
                                 </td>
                                 <td data-label="Details" class="px-4 py-3">
                                     <a asp-action="Details" asp-route-id="@log.Id"
-                                       class="text-blue-600 hover:text-blue-800 text-xs font-medium">
+                                       class="inline-flex items-center min-h-10 md:min-h-0 text-blue-600 hover:text-blue-800 text-xs font-medium">
                                         <i class="fas fa-eye mr-1"></i> View
                                     </a>
                                 </td>
