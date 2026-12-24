@@ -180,7 +180,7 @@ Check: counts equal, every legacy ID present in the map.
 
 Check: fill rates within 1% of FWUEMIS for every column; every student with a transcript in FWUEMIS has father and mother names.
 
-### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks)
+### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks) · **run on the local copy 24 Dec 2026**, see `docs/fwuemis-import/Phase4-exam-forms.md` (the plan below changed: two layers of forms existed here, program is part of the key, and the symbol column's unique index limits step 2)
 
 1. Build `legacy.ExamRegistrationMap`. Match on symbol number (either new column) plus academic year plus year/part (semester) plus exam type plus program. For the 42,396 symbols reused across years this is the only safe key. Report every legacy form with zero or more than one candidate.
 2. Normalise: copy `ExamRollNumber` into `SymbolNumber` where `SymbolNumber` is null (248,899 rows); list the 102 forms with neither.
@@ -247,6 +247,7 @@ In priority order, because the office cannot stop issuing documents:
 5. Marginal pass and threshold moderation: keep as history only, or implement.
 6. Whether roll coding continues in the new application.
 7. Who confirms the SGPA and result-status differences found in Phase 5 step 4 before anything is published.
+9. Phase 4: whether the 1,081 active placeholder forms whose symbol differs from the FWUEMIS symbol are retired now that their legacy forms were inserted; whether the 3,697 forms sitting in the other office move; whether `SymbolNumber` stays globally unique (FWUEMIS reused 42,396 symbols across years; the code reads `ExamRollNumber` as the fallback).
 8. What `DNS` means and when the office sets it: 1,249 of the 1,250 DNS forms have graded subjects and 1,017 carry an `INC` subject, so it is not "did not sit" (evidence in `docs/fwuemis-parity/P2-component-pass-rule.md`).
 
 ## 7. Verification checklist used after every phase

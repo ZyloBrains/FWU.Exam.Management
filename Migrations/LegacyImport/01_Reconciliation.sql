@@ -116,6 +116,58 @@ LEFT JOIN Colleges nc ON nc.Id = n.CollegeId
 ORDER BY c.Prio, c.Why, ls.RegistrationNo;
 
 ------------------------------------------------------------------------------------------------
+-- Phase 4: exam forms. The map and the key view come from 04a; the move and duplicate tables
+-- from 04e and 04b exist only once those scripts have run, so they are read through dynamic SQL.
+SELECT N'Phase 4: exam form map by match (legacy.ExamRegistrationMap)' AS __section;
+SELECT COALESCE(m.MatchedBy, N'(none)') AS MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN e.Id IS NULL THEN 1 ELSE 0 END) AS NewIdMissing,
+       SUM(CASE WHEN e.IsActive = 0 THEN 1 ELSE 0 END) AS NewFormInactive,
+       SUM(CASE WHEN e.StudentRegistrationId IS NULL THEN 1 ELSE 0 END) AS WithoutStudent
+FROM legacy.ExamRegistrationMap m LEFT JOIN ExamRegistrations e ON e.Id = m.NewId
+GROUP BY m.MatchedBy ORDER BY m.MatchedBy;
+
+SELECT N'Phase 4: exam forms' AS __section;
+DECLARE @p4 nvarchar(max) = N'
+SELECT N''Legacy active exam forms without a map row'' AS Check_, COUNT(*) AS Rows
+FROM legacy.ExamRegistration l WHERE l.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM legacy.ExamRegistrationMap m WHERE m.LegacyId = l.ExamRegistrationID)
+UNION ALL SELECT N''Legacy exam forms (any state) without a map row'', COUNT(*)
+FROM legacy.ExamRegistration l WHERE NOT EXISTS (SELECT 1 FROM legacy.ExamRegistrationMap m WHERE m.LegacyId = l.ExamRegistrationID)
+UNION ALL SELECT N''Mapped forms without a student (StudentRegistrationId null)'', COUNT(*)
+FROM legacy.ExamRegistrationMap m JOIN ExamRegistrations e ON e.Id = m.NewId WHERE e.StudentRegistrationId IS NULL
+UNION ALL SELECT N''Mapped forms whose LegacyExamRegistrationId is not set or differs from the map'', COUNT(*)
+FROM legacy.ExamRegistrationMap m JOIN ExamRegistrations e ON e.Id = m.NewId WHERE e.LegacyExamRegistrationId IS NULL OR e.LegacyExamRegistrationId <> m.LegacyId
+UNION ALL SELECT N''Active forms whose schedule program differs from the student''''s admission program'', COUNT(*)
+FROM ExamRegistrations e JOIN ExamSchedules s ON s.Id = e.ExamScheduleId JOIN StudentRegistrations sr ON sr.Id = e.StudentRegistrationId
+JOIN StudentAdmissions a ON a.Id = sr.StudentAdmissionId WHERE e.IsActive = 1 AND s.ProgramId <> a.ProgramsId
+UNION ALL SELECT N''Active forms whose schedule program differs from the form''''s own ProgramsId'', COUNT(*)
+FROM ExamRegistrations e JOIN ExamSchedules s ON s.Id = e.ExamScheduleId WHERE e.IsActive = 1 AND e.ProgramsId IS NOT NULL AND s.ProgramId <> e.ProgramsId
+UNION ALL SELECT N''Active forms whose AcademicYearId differs from their schedule''''s semester instance year'', COUNT(*)
+FROM ExamRegistrations e JOIN ExamSchedules s ON s.Id = e.ExamScheduleId JOIN SemesterInstances si ON si.Id = s.SemesterInstanceId WHERE e.IsActive = 1 AND e.AcademicYearId <> si.AcademicYearId
+UNION ALL SELECT N''Forms with LegacyExamRegistrationId set'', COUNT(*) FROM ExamRegistrations WHERE LegacyExamRegistrationId IS NOT NULL
+UNION ALL SELECT N''Forms with LegacyResultStatus set'', COUNT(*) FROM ExamRegistrations WHERE LegacyResultStatus IS NOT NULL
+UNION ALL SELECT N''Active forms with an SGPA'', COUNT(*) FROM ExamRegistrations WHERE IsActive = 1 AND NULLIF(LTRIM(RTRIM(Sgpa)), '''') IS NOT NULL
+UNION ALL SELECT N''Legacy forms with an SGPA (for comparison)'', COUNT(*) FROM legacy.ExamRegistration WHERE NULLIF(LTRIM(RTRIM(SGPA)), '''') IS NOT NULL
+UNION ALL SELECT N''Active forms whose symbol is only in ExamRollNumber'', COUNT(*) FROM ExamRegistrations WHERE IsActive = 1 AND SymbolNumber IS NULL AND ExamRollNumber IS NOT NULL
+UNION ALL SELECT N''Active forms with neither symbol nor roll number'', COUNT(*) FROM ExamRegistrations WHERE IsActive = 1 AND SymbolNumber IS NULL AND ExamRollNumber IS NULL
+UNION ALL SELECT N''Active forms whose SymbolNumber and ExamRollNumber both hold a value and differ'', COUNT(*) FROM ExamRegistrations WHERE IsActive = 1 AND SymbolNumber IS NOT NULL AND ExamRollNumber IS NOT NULL AND SymbolNumber <> ExamRollNumber
+UNION ALL SELECT N''Exam schedules created by Phase 4'', COUNT(*) FROM ExamSchedules WHERE Remarks = N''Created for legacy FWUEMIS import (Phase 4)''
+UNION ALL SELECT N''Semester instances created by Phase 4'', COUNT(*) FROM SemesterInstances WHERE Remark LIKE N''%(Phase 4)''
+UNION ALL SELECT N''Exam schedules with no active form'', COUNT(*) FROM ExamSchedules s WHERE NOT EXISTS (SELECT 1 FROM ExamRegistrations e WHERE e.ExamScheduleId = s.Id AND e.IsActive = 1)';
+IF OBJECT_ID('legacy.ExamRegistrationMove') IS NOT NULL
+    SET @p4 += N'
+UNION ALL SELECT N''Placeholder forms moved to a program schedule (legacy.ExamRegistrationMove)'', COUNT(*) FROM legacy.ExamRegistrationMove';
+IF OBJECT_ID('legacy.ExamRegistrationDuplicate') IS NOT NULL
+    SET @p4 += N'
+UNION ALL SELECT N''Placeholder forms recorded as duplicates (legacy.ExamRegistrationDuplicate)'', COUNT(*) FROM legacy.ExamRegistrationDuplicate';
+EXEC sys.sp_executesql @p4;
+
+SELECT N'Phase 4: duplicate placeholder forms by action (legacy.ExamRegistrationDuplicate)' AS __section;
+IF OBJECT_ID('legacy.ExamRegistrationDuplicate') IS NOT NULL
+    EXEC sys.sp_executesql N'SELECT Action, COUNT(*) AS Rows FROM legacy.ExamRegistrationDuplicate GROUP BY Action ORDER BY Action';
+ELSE
+    SELECT N'(04b has not run: no duplicate table)' AS Action, 0 AS Rows;
+
+------------------------------------------------------------------------------------------------
 SELECT N'Import runs recorded so far' AS __section;
 SELECT RunId, Phase, Script, StartedAt, FinishedAt, RowsAffected, Notes FROM legacy.ImportRun ORDER BY RunId;
 

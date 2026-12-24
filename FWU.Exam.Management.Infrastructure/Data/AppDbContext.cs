@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Exams;
@@ -438,6 +438,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<ExamRegistration>()
             .HasIndex(er => er.SemesterEnrollmentId)
             .HasFilter("[SemesterEnrollmentId] IS NOT NULL");
+
+        // The FWUEMIS form a row stands for (Phase 4 import); looked up by the import and the
+        // reconciliation, one legacy form per application form.
+        builder.Entity<ExamRegistration>()
+            .HasIndex(er => er.LegacyExamRegistrationId)
+            .HasFilter("[LegacyExamRegistrationId] IS NOT NULL");
 
         // The student an exam form belongs to. Restrict: a student with exam forms
         // cannot be deleted out from under their marks.
