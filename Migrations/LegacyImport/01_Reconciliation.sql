@@ -1,4 +1,4 @@
--- FWUEMIS import: the reconciliation report. Read-only. Compares the legacy.* staging tables
+﻿-- FWUEMIS import: the reconciliation report. Read-only. Compares the legacy.* staging tables
 -- with the application tables: row counts, fill rates of the student columns, orphan checks and
 -- a deterministic sample of students shown side by side. Run before and after every import
 -- phase; Run-Reconciliation.ps1 writes the result sets to Plan/import-runs/ as Markdown.
@@ -166,6 +166,72 @@ IF OBJECT_ID('legacy.ExamRegistrationDuplicate') IS NOT NULL
     EXEC sys.sp_executesql N'SELECT Action, COUNT(*) AS Rows FROM legacy.ExamRegistrationDuplicate GROUP BY Action ORDER BY Action';
 ELSE
     SELECT N'(04b has not run: no duplicate table)' AS Action, 0 AS Rows;
+
+------------------------------------------------------------------------------------------------
+-- Phase 5: subject marks. The marks view and the subject map come from 05a; the marks map from
+-- 05b and 05c; the difference table from 05b. Tables that exist only once those scripts have
+-- run are read through dynamic SQL.
+SELECT N'Phase 5: marks map by match (legacy.MarksMap)' AS __section;
+IF OBJECT_ID('legacy.MarksMap') IS NOT NULL
+    EXEC sys.sp_executesql N'SELECT COALESCE(mm.MatchedBy, N''(none)'') AS MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN r.Id IS NULL THEN 1 ELSE 0 END) AS NewIdMissing,
+       SUM(CASE WHEN r.IsActive = 0 THEN 1 ELSE 0 END) AS ResultInactive
+FROM legacy.MarksMap mm LEFT JOIN ExamSubjectResults r ON r.Id = mm.NewId
+GROUP BY mm.MatchedBy ORDER BY mm.MatchedBy';
+ELSE
+    SELECT N'(05b/05c have not run: no marks map)' AS MatchedBy, 0 AS Rows, 0 AS NewIdMissing, 0 AS ResultInactive;
+
+SELECT N'Phase 5: subject map by match (legacy.SubjectDetailMap)' AS __section;
+IF OBJECT_ID('legacy.SubjectDetailMap') IS NOT NULL
+    EXEC sys.sp_executesql N'SELECT COALESCE(sm.MatchedBy, N''(none)'') AS MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN o.Id IS NULL THEN 1 ELSE 0 END) AS OfferingMissing,
+       SUM(CASE WHEN o.IsActive = 0 THEN 1 ELSE 0 END) AS OfferingInactive
+FROM legacy.SubjectDetailMap sm LEFT JOIN SubjectOfferings o ON o.Id = sm.NewId
+GROUP BY sm.MatchedBy ORDER BY sm.MatchedBy';
+ELSE
+    SELECT N'(05a has not run: no subject map)' AS MatchedBy, 0 AS Rows, 0 AS OfferingMissing, 0 AS OfferingInactive;
+
+SELECT N'Phase 5: subject marks' AS __section;
+DECLARE @p5 nvarchar(max) = N'
+SELECT N''Legacy subjects (SubjectDetail) without a subject map row'' AS Check_, COUNT(*) AS Rows
+FROM legacy.SubjectDetail d WHERE NOT EXISTS (SELECT 1 FROM legacy.SubjectDetailMap sm WHERE sm.LegacyId = d.SubjectDetailID)
+UNION ALL SELECT N''Legacy active marks rows without a marks map row'', COUNT(*)
+FROM legacy.ExamSubjectAndMarksRegistration l WHERE l.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM legacy.MarksMap mm WHERE mm.LegacyId = l.ExamSubjectAndMarksRegistrationID)
+UNION ALL SELECT N''Legacy marks rows whose exam form is missing in FWUEMIS itself (cannot be imported)'', COUNT(*)
+FROM legacy.ExamSubjectAndMarksRegistration l WHERE NOT EXISTS (SELECT 1 FROM legacy.ExamRegistration er WHERE er.ExamRegistrationID = l.ExamRegistrationID)
+UNION ALL SELECT N''Legacy marks rows whose subject is missing in FWUEMIS itself (cannot be imported)'', COUNT(*)
+FROM legacy.ExamSubjectAndMarksRegistration l WHERE NOT EXISTS (SELECT 1 FROM legacy.SubjectDetail d WHERE d.SubjectDetailID = l.SubjectDetailID)
+UNION ALL SELECT N''Mapped forms whose active result-row count differs from their legacy marks-row count'', COUNT(*)
+FROM legacy.ExamRegistrationMap fm
+WHERE (SELECT COUNT(*) FROM legacy.ExamSubjectAndMarksRegistration l WHERE l.ExamRegistrationID = fm.LegacyId AND l.IsActive = 1)
+   <> (SELECT COUNT(*) FROM ExamSubjectResults r WHERE r.ExamRegistrationId = fm.NewId AND r.IsActive = 1)
+UNION ALL SELECT N''Result rows with LegacyExamSubjectMarksId set'', COUNT(*) FROM ExamSubjectResults WHERE LegacyExamSubjectMarksId IS NOT NULL
+UNION ALL SELECT N''Result rows with a legacy grade point'', COUNT(*) FROM ExamSubjectResults WHERE LegacyGradePoint IS NOT NULL
+UNION ALL SELECT N''Result rows with a legacy remark (INC, *, **)'', COUNT(*) FROM ExamSubjectResults WHERE LegacyRemark IS NOT NULL
+UNION ALL SELECT N''Active result rows with a mark status other than Normal'', COUNT(*) FROM ExamSubjectResults WHERE IsActive = 1 AND MarkStatus <> 0
+UNION ALL SELECT N''Active result rows whose grade letter is a status token but whose MarkStatus is Normal'', COUNT(*) FROM ExamSubjectResults WHERE IsActive = 1 AND MarkStatus = 0 AND UPPER(LTRIM(RTRIM(GradeLetter))) IN (N''ABS'', N''EXP'', N''NQ'', N''WH'')
+UNION ALL SELECT N''Active result rows whose offering is missing'', COUNT(*) FROM ExamSubjectResults r WHERE r.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM SubjectOfferings o WHERE o.Id = r.SubjectOfferingId)
+UNION ALL SELECT N''Active result rows whose form is inactive'', COUNT(*) FROM ExamSubjectResults r JOIN ExamRegistrations e ON e.Id = r.ExamRegistrationId WHERE r.IsActive = 1 AND e.IsActive = 0
+UNION ALL SELECT N''Result rows created by the FWUEMIS import'', COUNT(*) FROM ExamSubjectResults WHERE CreatedBy = N''FWUEMIS import''
+UNION ALL SELECT N''Import batches of the FWUEMIS database import'', COUNT(*) FROM ExamResultImportBatches WHERE BatchReference LIKE N''FWUEMIS-DB-%''
+UNION ALL SELECT N''Marks rows those batches cover'', COALESCE(SUM([RowCount]), 0) FROM ExamResultImportBatches WHERE BatchReference LIKE N''FWUEMIS-DB-%''';
+IF OBJECT_ID('legacy.SubjectDetailMap') IS NOT NULL
+    SET @p5 += N'
+UNION ALL SELECT N''Subject offerings created by Phase 5 (subject map rows matched by ''''inserted'''')'', COUNT(*) FROM legacy.SubjectDetailMap WHERE MatchedBy = N''inserted''';
+IF OBJECT_ID('legacy.MarksDifference') IS NOT NULL
+    SET @p5 += N'
+UNION ALL SELECT N''Marks differences recorded (legacy.MarksDifference)'', COUNT(*) FROM legacy.MarksDifference';
+IF OBJECT_ID('legacy.SubjectDetailMap') IS NULL OR OBJECT_ID('legacy.MarksMap') IS NULL
+    SET @p5 = REPLACE(REPLACE(@p5,
+        N'NOT EXISTS (SELECT 1 FROM legacy.SubjectDetailMap sm WHERE sm.LegacyId = d.SubjectDetailID)', N'1 = 1'),
+        N'NOT EXISTS (SELECT 1 FROM legacy.MarksMap mm WHERE mm.LegacyId = l.ExamSubjectAndMarksRegistrationID)', N'1 = 1');
+EXEC sys.sp_executesql @p5;
+
+SELECT N'Phase 5: marks differences by column (legacy.MarksDifference; the application value stays, the office decides)' AS __section;
+IF OBJECT_ID('legacy.MarksDifference') IS NOT NULL
+    EXEC sys.sp_executesql N'SELECT ColumnName, COUNT(*) AS Rows FROM legacy.MarksDifference GROUP BY ColumnName ORDER BY ColumnName';
+ELSE
+    SELECT N'(05b has not run: no difference table)' AS ColumnName, 0 AS Rows;
 
 ------------------------------------------------------------------------------------------------
 SELECT N'Import runs recorded so far' AS __section;

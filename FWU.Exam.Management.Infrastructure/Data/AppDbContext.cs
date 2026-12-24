@@ -726,6 +726,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(esr => new { esr.ExamScheduleId, esr.SubjectOfferingId, esr.IsActive })
             .HasFilter("[ExamScheduleId] IS NOT NULL");
 
+        // The FWUEMIS marks row a result stands for (Phase 5 import), and the two decimals it
+        // carries as history.
+        builder.Entity<ExamSubjectResult>()
+            .HasIndex(esr => esr.LegacyExamSubjectMarksId)
+            .HasFilter("[LegacyExamSubjectMarksId] IS NOT NULL");
+        builder.Entity<ExamSubjectResult>().Property(esr => esr.LegacyGradePoint).HasPrecision(5, 2);
+        builder.Entity<ExamSubjectResult>().Property(esr => esr.LegacyThreshold).HasPrecision(8, 2);
+
         // Marksheets, admit cards and the student dashboard look results up by
         // registration alone. This index must stay unfiltered: with a filter on
         // ExamScheduleId SQL Server cannot use it for those lookups and scans the
