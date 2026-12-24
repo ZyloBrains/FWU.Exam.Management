@@ -1,6 +1,6 @@
 # Import phase 5 · Subject marks: the main import
 
-Phase 5 brings the FWUEMIS subject marks (`ExamSubjectAndMarksRegistration`, 1,136,240 rows) onto the application's exam forms as `ExamSubjectResults` rows, records every disagreement with what the workbook import had already written, gives the import its provenance on the Result Import page, and adds a tool that recomputes each legacy student's SGPA and pass/fail with the application's own publishing logic, compares them with the FWUEMIS values, and publishes `ResultRecords` where none exist. Run on the local copy of production on 24 December 2026; not yet run on production.
+Phase 5 brings the FWUEMIS subject marks (`ExamSubjectAndMarksRegistration`, 1,136,240 rows) onto the application's exam forms as `ExamSubjectResults` rows, records every disagreement with what the workbook import had already written, gives the import its provenance on the Result Import page, and adds a tool that recomputes each legacy student's SGPA and pass/fail with the application's own publishing logic, compares them with the FWUEMIS values, and publishes `ResultRecords` where none exist. Run on the local copy of production on 24 December 2026, then on production the same evening (see the last section).
 
 The roadmap is [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md); the scripts and their README are in [Migrations/LegacyImport](../../Migrations/LegacyImport/README.md). Phase 4 is in [Phase4-exam-forms.md](Phase4-exam-forms.md).
 
@@ -80,14 +80,23 @@ Run on the local copy after the scripts: 6,595 schedule and college pairs in 7 m
 
 **What follows.** The office maps each program and academic-year range to a grading scheme whose letters and points match the FWUEMIS values now stored on the rows (`LegacyGradePoint` by `GradeLetter`, grouped by program and year, gives the scale directly); then the comparison is rerun. Until then `--publish-missing` would publish records without a GPA for those programs, so it was not run on the local copy. The 144,813 forms in pairs that already hold workbook-published records cannot be republished by the tool (publishing refuses a pair with records it did not write); those pairs keep their published values and the differences list is the office's review material for them.
 
-## Running it on production
+## Run on production, 24 December 2026
 
-1. Copy the database. Scale it above S0 for the run: 05c alone writes 605,000 rows.
-2. `FWU.Exam.Management.Infrastructure/Data/Migrations/20261224133148_AddLegacyMarksFields.sql`.
-3. The reconciliation for the baseline.
-4. `05a`, `05b`, `05c`, `05d`, `05e` in that order; `05c` can be re-run after an interruption.
-5. The reconciliation again; the Phase 5 sections should match the figures above.
-6. The comparison tool without `--publish-missing`, then the office reviews the differences; `--publish-missing` afterwards.
+The office scaled the database to Standard S3 (100 DTUs) for the run. A copy `FWU.Exams-before-phase5-20261224` was made first at Standard S0 (a Standard source cannot be copied to Basic; the first attempt failed on that and the migration script had already run by then: it adds seven empty columns and an index and changed no row). Then, over the same token sign-in as the earlier phases: the baseline reconciliation (`Plan/import-runs/2026-12-24-1946-prod-before-phase5.md`, kept locally) and the five scripts in order. Every count equalled the local run:
+
+| Script | Production | Time at S3 |
+| --- | --- | --- |
+| 05a subject map | 2,464 subjects mapped, 40 catalog subjects and 83 offerings created | 5 s |
+| 05b marks on twin forms | 503,832 rows tied and filled, 965 inserted, 24,068 differences recorded | 3.8 min |
+| 05c marks on placeholder and inserted forms | 605,489 rows inserted, 24,910 tied, 5 duplicate-code pairs; 14 year transactions of 5 to 47 s | 4.8 min |
+| 05d import batches | 27 | 1 s |
+| 05e form status and token statuses | 82,373 forms set to Registered, 26,695 rows given their token status | 19 s |
+
+After the run production holds 1,275,618 result rows (669,164 before; the local copy had 7 more rows to begin with) and 1,135,201 of the 1,136,240 legacy marks rows are mapped, the same 1,039 being unimportable. The after reconciliation (`2026-12-24-1959-prod-after-phase5.md`) matches the local one line for line. The second full pass was not run on production; the local copy proved it. The comparison tool was then run on production without `--publish-missing`; its totals are in the next section.
+
+## Comparison on production
+
+Running at the time of writing; the totals are added here when it finishes. The local-copy comparison above describes the picture the office will see.
 
 ## Left open
 
