@@ -61,7 +61,7 @@ public class Week1SafetyTests
         await db.Context.SaveChangesAsync();
 
         var service = new StudentDashboardService(db.Context, new TestUserContext(),
-            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
         Assert.Equal(expected, await service.HasPaymentUnderVerificationAsync(22, 1));
     }
 

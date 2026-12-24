@@ -14,6 +14,15 @@ public class CertificateIssuePageViewModel
     /// <summary>The issue number the chosen document type would get, shown next to the type list.</summary>
     public int? NextIssueNumber { get; set; }
     public bool CanIssue { get; set; }
+
+    /// <summary>The fee of each document type for this student (null when no certificate bill title is set up), shown under the type list.</summary>
+    public Dictionary<IssuedDocumentType, ResolvedFee?> FeesByType { get; set; } = [];
+
+    /// <summary>"Rs. 1,000 (Transcript Fee (Undergraduate))", or a note that no bill title prices the type.</summary>
+    public string FeeText(IssuedDocumentType type) =>
+        FeesByType.TryGetValue(type, out var fee) && fee != null
+            ? $"Rs. {fee.Amount.ToString("#,##0.##", System.Globalization.CultureInfo.InvariantCulture)} ({fee.BillTitleName})"
+            : "no bill title set up";
 }
 
 /// <summary>The Details page: the register row, what the document prints, and what the user may do with it.</summary>

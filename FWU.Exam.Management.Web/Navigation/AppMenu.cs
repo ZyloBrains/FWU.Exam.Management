@@ -192,12 +192,13 @@ public static class AppMenu
             "text-pink-600", "bg-pink-100", "group-hover:bg-pink-200",
             [
                 M("Exam Forms", "fa-file-invoice", ["student.portal.examforms"], R("Students", "StudentDashboard", "ExamForms"), ["exam form", "form"]),
-                // Hidden for now - will be made visible to students later.
-                //M("Marksheet", "fa-file-alt", ["student.portal.marksheet"], R("Students", "StudentDashboard", "Marksheet"), ["marksheet", "mark sheet", "result"]),
+                // Shown since 24 Dec 2026: the marksheet carries only published results (R1), so a
+                // student sees nothing from marks entry before the office publishes.
+                M("Marksheet", "fa-file-alt", ["student.portal.marksheet"], R("Students", "StudentDashboard", "Marksheet"), ["marksheet", "mark sheet", "result"]),
                 M("Admit Cards", "fa-ticket-alt", ["admitcards.view"], R("Students", "StudentDashboard", "AdmitCards"), ["admit card", "hall ticket"]),
                 M("Payment History", "fa-credit-card", ["student.portal.payment"], R("Students", "StudentDashboard", "PaymentHistory"), ["payment", "history", "receipt"]),
-                // Hidden for now - depends on the Marksheet page for subject selection.
-                //M("Re-evaluation", "fa-redo-alt", ["retotaling.view"], R("Students", "StudentDashboard", "RetotalRequests"), ["retotal", "re-evaluation", "recheck"]),
+                M("Re-evaluation", "fa-redo-alt", ["retotaling.view"], R("Students", "StudentDashboard", "RetotalRequests"), ["retotal", "re-evaluation", "recheck"]),
+                M("Notices", "fa-bullhorn", ["student.portal.notices"], R("Students", "StudentDashboard", "Notices"), ["notice", "announcement", "news"]),
             ],
             Landing: R(null, "Section", "StudentPortal"),
             RoleGate: Role.Student,

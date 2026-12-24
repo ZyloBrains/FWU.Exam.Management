@@ -39,7 +39,7 @@ This document replaces the assumptions in `FUEMISLegacyMigration.md`, which was 
 | ExamRollNoCoding | 79,590 (2022 to 2026) | no table | Missing |
 | PrintedDocument / Return | 24,264 / 257 | no table | Missing |
 | GraceList / GraceListDetail | 9 / 7,846 | no table | Missing |
-| ExamSubjectAndMarksCorrection | 248 | no table (RetotalRequests is a different workflow) | Missing |
+| ExamSubjectAndMarksCorrection | 248 | no table; since 24 Dec 2026 an approved RetotalRequest writes the marks and recomputes the published record (`docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`) | Import as RetotalRequests (Phase 6) |
 | Division (CGPA bands) | 26 | no table | Missing |
 | NepaliDate | 29,586 | `NepaliDates` exists but is empty | Import |
 | FeeName / FeeDetail / FeePaidDetail | 15 / 29 / 23 | ExamFees, BillTitles, payment logs | Fee catalogue for certificates missing |
@@ -64,7 +64,7 @@ Breakdown of the 3,099 missing exam forms: academic year 2026: 3,037; 2025: 62. 
 | ExamSubjectAndMarksCorrection | Office corrections to a published mark with old and new values, reason, verifier | 248 | `MarksCorrection` |
 | ProgramGroup | Subject-combination groups inside a program (ENG+JMC, BDS+SOC, Physics, Account); 18,319 admissions reference one | 85 | `ProgramGroup` |
 | ProgramYearPart | Year/part display names and total full marks per program | 15 | fold into `ProgramSemester` |
-| FeeName, FeeDetail | Fee catalogue with budget codes (transcript, provisional, migration, convocation, duplicate marksheet, retotal) | 15 / 29 | extend `BillTitle` |
+| FeeName, FeeDetail | Fee catalogue with budget codes (transcript, provisional, migration, convocation, duplicate marksheet, retotal) | 15 / 29 | extend `BillTitle` (**done 24 Dec 2026**: `BillTitle.Code`, schedule fee links, the 29 titles seeded; `docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`) |
 | NepaliDate, CalenderMonthInfo, CalenderYearInfo | BS to AD calendar | 29,586 / 1,008 / 165 | `NepaliDates` (exists, empty) |
 | Examiner, ExaminerSubject, Designation, IdentificationType, AnswerSheetDispatch(Detail) | Examiner register and answer-sheet dispatch | tiny | optional, later |
 | GlobalSetting | Office switches: double entry, Nepali labels per entity, registration and subject code lengths, full-mark check, previous-semester compulsory, max years to complete | 1 | tenant settings |

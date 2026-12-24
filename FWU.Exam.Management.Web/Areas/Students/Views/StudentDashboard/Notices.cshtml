@@ -1,0 +1,58 @@
+@model List<FWU.Exam.Management.Domain.Entities.Notice>
+
+@{
+    ViewData["Title"] = "Notices";
+}
+
+<div class="min-h-screen space-y-6">
+    <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+            <i class="fas fa-bullhorn text-amber-600"></i>
+        </div>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Notices</h1>
+            <p class="text-xs sm:text-sm text-gray-500">
+                <span class="font-semibold text-gray-700">@Model.Count</span> published notice@(Model.Count != 1 ? "s" : "") from the exam office
+            </p>
+        </div>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="text-center py-16 sm:py-20 px-6">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-bullhorn text-3xl text-gray-300"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">No Notices Yet</h3>
+                <p class="text-gray-500 max-w-sm mx-auto text-sm">The exam office has not published any notice for your office yet.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="space-y-4">
+            @foreach (var notice in Model)
+            {
+                <a asp-action="Notice" asp-route-id="@notice.Id" class="block bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md hover:border-indigo-200 transition-all duration-200">
+                    <div class="p-4 sm:p-6">
+                        <div class="flex items-start gap-3 sm:gap-4">
+                            <div class="hidden sm:flex w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+                                <i class="fas fa-bullhorn text-white text-sm"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="text-base sm:text-lg font-bold text-gray-900">@notice.NoticeTitle</h3>
+                                <p class="mt-1 text-sm text-gray-600">@notice.NoticePreview</p>
+                                <p class="mt-2 text-xs text-gray-500">
+                                    <i class="fas fa-calendar-alt text-gray-400 mr-1"></i>
+                                    Published @(notice.PublishedDate?.ToString("yyyy-MM-dd"))
+                                </p>
+                            </div>
+                            <i class="fas fa-chevron-right text-gray-300 mt-1"></i>
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+    }
+</div>
