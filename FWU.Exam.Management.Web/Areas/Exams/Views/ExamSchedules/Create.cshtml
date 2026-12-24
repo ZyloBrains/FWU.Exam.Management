@@ -133,6 +133,30 @@
                         <input asp-for="PracticalSubjectFee" type="number" step="0.01" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="e.g., 200" />
                         <span asp-validation-for="PracticalSubjectFee" class="text-xs text-red-500 mt-1 block"></span>
                     </div>
+                    <div>
+                        <label asp-for="ExamFeeBillTitleId" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Exam Fee Bill Title</label>
+                        <select asp-for="ExamFeeBillTitleId" asp-items="ViewBag.ExamFeeBillTitleId as SelectList" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Not linked (use the flat exam fee above)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">Optional. While the bill title is active and inside its applicable/through dates, its amount is charged instead of the flat exam fee.</p>
+                        <span asp-validation-for="ExamFeeBillTitleId" class="text-xs text-red-500 mt-1 block"></span>
+                    </div>
+                    <div>
+                        <label asp-for="PracticalFeeBillTitleId" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Practical Fee Bill Title</label>
+                        <select asp-for="PracticalFeeBillTitleId" asp-items="ViewBag.PracticalFeeBillTitleId as SelectList" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Not linked (use the per-subject practical fee above)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">Optional. While the bill title is active and inside its applicable/through dates, its amount is charged instead of the per-subject practical fee.</p>
+                        <span asp-validation-for="PracticalFeeBillTitleId" class="text-xs text-red-500 mt-1 block"></span>
+                    </div>
+                    <div>
+                        <label asp-for="LateFeeBillTitleId" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Late Fee Bill Title</label>
+                        <select asp-for="LateFeeBillTitleId" asp-items="ViewBag.LateFeeBillTitleId as SelectList" class="select2 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Not linked (use the extended date charge above)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">Optional. While the bill title is active and inside its applicable/through dates, its amount is charged instead of the extended date charge.</p>
+                        <span asp-validation-for="LateFeeBillTitleId" class="text-xs text-red-500 mt-1 block"></span>
+                    </div>
                     <div class="md:col-span-2">
                         <label asp-for="MinElectiveSubjects" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Required Elective Subjects (Total)</label>
                         <input asp-for="MinElectiveSubjects" type="number" min="0" max="@electiveConfig.AvailableElectives" value="@(Model?.MinElectiveSubjects ?? electiveConfig.MinElectiveSubjects)" class="w-full md:w-64 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" id="MinElectiveSubjects" />

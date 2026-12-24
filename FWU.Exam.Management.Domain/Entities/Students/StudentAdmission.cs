@@ -86,8 +86,53 @@ public class StudentAdmission : IAuditable, ITenantScoped
     [Display(Name = "App User")]
     public string? AppUserId { get; set; }
 
+    /// <summary>FWUEMIS <c>BatchID</c>: the intake batch (its academic year) the student was admitted in.</summary>
+    [Display(Name = "Batch")]
+    public int? BatchId { get; set; }
+
+    /// <summary>FWUEMIS <c>ThesisTitle</c> (Master and MPhil students).</summary>
+    [MaxLength(510)]
+    [Display(Name = "Thesis Title")]
+    public string? ThesisTitle { get; set; }
+
+    [MaxLength(20)]
+    [Display(Name = "Viva Date (BS)")]
+    public string? VivaDateBs { get; set; }
+
+    [MaxLength(20)]
+    [Display(Name = "Viva Submission Date (BS)")]
+    public string? VivaSubmissionDateBs { get; set; }
+
+    /// <summary>FWUEMIS <c>Specialization</c>: the specialization or major printed on the certificate.</summary>
+    [MaxLength(510)]
+    [Display(Name = "Specialization")]
+    public string? Specialization { get; set; }
+
+    [MaxLength(200)]
+    [Display(Name = "Specialization (Nepali)")]
+    public string? SpecializationNepali { get; set; }
+
+    /// <summary>FWUEMIS <c>ProgramGroupID</c>: the subject-combination group the student follows.</summary>
+    [Display(Name = "Program Group")]
+    public int? ProgramGroupId { get; set; }
+
+    /// <summary>FWUEMIS <c>EndYear</c>: the year the student completed the program.</summary>
+    [MaxLength(20)]
+    [Display(Name = "Completion Year")]
+    public string? CompletionYear { get; set; }
+
+    /// <summary>FWUEMIS <c>CGPA</c> as recorded on the admission at completion.</summary>
+    [Display(Name = "CGPA")]
+    public decimal? Cgpa { get; set; }
+
+    /// <summary>FWUEMIS <c>StudentAdmissionID</c>, set by the import; null for admissions made here.</summary>
+    [Display(Name = "Legacy Admission Id")]
+    public int? LegacyStudentAdmissionId { get; set; }
+
     public virtual Program? Program { get; set; }
     public virtual College? College { get; set; }
     public virtual AcademicYear? AcademicYear { get; set; }
     public virtual StudentRegistration? StudentRegistration { get; set; }
+    public virtual Batch? Batch { get; set; }
+    public virtual ProgramGroup? ProgramGroup { get; set; }
 }

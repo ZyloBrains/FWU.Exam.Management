@@ -59,6 +59,8 @@ public class StudentAdmissionService(AppDbContext context, UserManager<AppUser> 
         return await ScopedAdmissions()
             .Include(sa => sa.College)
             .Include(sa => sa.Program)
+            .Include(sa => sa.Batch)
+            .Include(sa => sa.ProgramGroup)
             .AsNoTracking()
             .FirstOrDefaultAsync(sa => sa.Id == id);
     }

@@ -18,7 +18,7 @@ public class PaymentCompletionTests
     private const int ScheduleId = 21;
 
     private static StudentDashboardService CreateService(TestDb db) =>
-        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
 
     private static TestDb CreateDb(params PaymentRequestLog[] logs) =>
         new(TestTenantContext.Standard(), ctx =>

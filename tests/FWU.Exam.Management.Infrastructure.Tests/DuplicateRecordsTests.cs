@@ -122,7 +122,7 @@ public class DuplicateRecordsTests
     public async Task StudentCreateExamRegistration_DoesNotCreateASecondFormForTheSameExam()
     {
         using var db = new TestDb(TestTenantContext.Standard(), Seed);
-        var service = new StudentDashboardService(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+        var service = new StudentDashboardService(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
 
         // The student already holds form 1 for this exam; a payment confirmed again must
         // not give them another one, nor another voucher.

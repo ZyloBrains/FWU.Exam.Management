@@ -122,9 +122,15 @@ public class StudentResultOwnershipTests
     });
 
     private static StudentDashboardService Dashboard(TestDb db) =>
-        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
 
-    private static RetotalRequestService Retotals(TestDb db, TestUserContext user) => new(db.Context, user);
+    private static RetotalRequestService Retotals(TestDb db, TestUserContext user)
+    {
+        var grades = new GradeCalculationService(db.Context);
+        return new(db.Context, user, grades,
+            new PublishResultsService(db.Context, grades, new TestTenantSettingsService()),
+            new TestAuditLogWriter());
+    }
 
     private static TestUserContext Student() =>
         new TestUserContext().WithUser(OwnUser, null, null, [], [Role.Student]);

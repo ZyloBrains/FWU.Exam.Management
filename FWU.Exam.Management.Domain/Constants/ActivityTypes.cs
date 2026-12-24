@@ -66,6 +66,7 @@ public static class ActivityTypes
     public const string RetotalUnderReview = "retotal.under_review";
     public const string RetotalApproved = "retotal.approved";
     public const string RetotalRejected = "retotal.rejected";
+    public const string RetotalApplied = "retotal.applied";
     public const string AdmitCardGenerated = "admit-card.generated";
 
     // Bulk & system

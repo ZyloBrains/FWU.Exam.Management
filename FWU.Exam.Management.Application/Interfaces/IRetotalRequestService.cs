@@ -13,7 +13,14 @@ public interface IRetotalRequestService
     /// <summary>False when the request does not exist or is outside the signed-in admin's college or faculty.</summary>
     Task<bool> DeleteRetotalRequestAsync(int id);
     Task<bool> RetotalRequestExistsAsync(int id);
-    Task ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy);
+    /// <summary>
+    /// Approves the request and applies it: the retotalled marks go onto the subject result,
+    /// which is regraded, and the student's published result record is recomputed when one
+    /// exists. The confirmation lock does not stop a retotal; it is the official correction
+    /// path and is audited. A request whose subject result is gone is recorded but changes
+    /// nothing; the returned message says what happened.
+    /// </summary>
+    Task<RetotalApplyResultDto> ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy);
     Task RejectRetotalRequestAsync(int id, string? adminRemarks, string reviewedBy);
     Task MarkUnderReviewAsync(int id, string reviewedBy);
     Task<RetotalRequestSelectListsDto> GetSelectListDataAsync(RetotalRequest? retotalRequest = null);

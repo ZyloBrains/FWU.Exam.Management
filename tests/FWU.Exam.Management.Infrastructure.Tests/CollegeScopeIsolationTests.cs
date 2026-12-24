@@ -102,7 +102,7 @@ public class CollegeScopeIsolationTests
         db.Context,
         esewaService: null!,
         khaltiService: new NullKhaltiService(),
-        dashboardService: new StudentDashboardService(db.Context, user, NullLogger<StudentDashboardService>.Instance, new NullKhaltiService()),
+        dashboardService: new StudentDashboardService(db.Context, user, NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context)),
         notificationService: null!,
         userManager: null!,
         auditLogWriter: new TestAuditLogWriter(),

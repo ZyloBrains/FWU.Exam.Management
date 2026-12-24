@@ -436,6 +436,7 @@ public static class Permissions
     public const string StudentPortalExamForms = "student.portal.examforms";
     public const string StudentPortalMarksheet = "student.portal.marksheet";
     public const string StudentPortalPayment = "student.portal.payment";
+    public const string StudentPortalNotices = "student.portal.notices";
 
     // All permissions list for seeding
     public static readonly IReadOnlyList<(string Name, string DisplayName, string Group, string Description)> All =
@@ -710,6 +711,7 @@ public static class Permissions
         (StudentPortalExamForms, "Exam Forms", "student.portal", "View and submit exam forms"),
         (StudentPortalMarksheet, "Marksheet", "student.portal", "View own marksheet"),
         (StudentPortalPayment, "Make Payment", "student.portal", "Make exam fee payments"),
+        (StudentPortalNotices, "Notices", "student.portal", "Read the office's published notices"),
 
         (MarksEntryView, "View Marks Entry", GroupMarksEntry, "View marks entry dashboard for assigned subjects"),
         (MarksEntrySubmit, "Submit Marks", GroupMarksEntry, "Submit marks for assigned subjects"),
@@ -862,6 +864,7 @@ public static class Permissions
             StudentPortalExamForms,
             StudentPortalMarksheet,
             StudentPortalPayment,
+            StudentPortalNotices,
             AdmitCardsView, AdmitCardsDownload,
             RetotalingView, RetotalingRequest,
         ],

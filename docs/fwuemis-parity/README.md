@@ -13,3 +13,4 @@ Each change has one document here: what FWUEMIS did, what changed, why it was do
 | 5 | P5 | [The certificate issue register](P5-certificate-register.md) |
 | 6 | P6 | [The marks ledger and the result summary](P6-ledger-and-result-summary.md) |
 | 7 | P7 | [Nepali names and the office settings](P7-nepali-names-and-office-settings.md) |
+| 8 | G1 to G3 | [Retotal results, the student portal and the fee catalogue](G1-G3-retotal-portal-fees.md) |

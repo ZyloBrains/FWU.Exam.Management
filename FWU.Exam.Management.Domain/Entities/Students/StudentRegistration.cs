@@ -122,6 +122,24 @@ public class StudentRegistration : ITenantScoped
     [Display(Name = "Student Admission")]
     public int? StudentAdmissionId { get; set; }
 
+    /// <summary>FWUEMIS <c>HasSubmittedMigration</c>: the student handed in the migration certificate of the previous board.</summary>
+    [Display(Name = "Migration Certificate Submitted")]
+    public bool HasSubmittedMigration { get; set; }
+
+    /// <summary>FWUEMIS <c>MigrationIssuedDate</c>, a BS date as typed by the office.</summary>
+    [MaxLength(20)]
+    [Display(Name = "Migration Issued Date (BS)")]
+    public string? MigrationIssuedDateBs { get; set; }
+
+    /// <summary>FWUEMIS <c>OldRegId</c>: the registration number the student held before, when it was reissued.</summary>
+    [MaxLength(100)]
+    [Display(Name = "Old Registration Number")]
+    public string? OldRegistrationNumber { get; set; }
+
+    [MaxLength(255)]
+    [Display(Name = "Remarks")]
+    public string? Remarks { get; set; }
+
     public virtual Level? Level { get; set; }
     public virtual Faculty? Faculty { get; set; }
     public virtual College? College { get; set; }

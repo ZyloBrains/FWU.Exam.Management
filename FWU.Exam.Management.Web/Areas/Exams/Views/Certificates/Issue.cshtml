@@ -156,10 +156,11 @@
                             <select id="DocumentType" name="DocumentType" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-yellow-500">
                                 @foreach (var t in types)
                                 {
-                                    <option value="@t" selected="@(Model.Form.DocumentType == t)">@IssuedDocumentTypeDisplay.Name(t)</option>
+                                    <option value="@t" data-fee="@Model.FeeText(t)" selected="@(Model.Form.DocumentType == t)">@IssuedDocumentTypeDisplay.Name(t)</option>
                                 }
                             </select>
                             <p class="text-xs text-gray-500 mt-1">Next issue no.: <span id="nextIssueNumber" class="font-semibold text-gray-800">@(Model.NextIssueNumber?.ToString(CultureInfo.InvariantCulture) ?? "-")</span></p>
+                            <p class="text-xs text-gray-500 mt-1">Fee: <span id="certificateFee" class="font-semibold text-gray-800">@Model.FeeText(Model.Form.DocumentType)</span></p>
                         </div>
 
                         <div>
@@ -223,12 +224,15 @@
             var extra = document.getElementById('extraSerials');
             var incomplete = document.getElementById('allowIncompleteRow');
             var next = document.getElementById('nextIssueNumber');
+            var fee = document.getElementById('certificateFee');
             var url = '@Url.Action("NextIssueNumber", "Certificates", new { area = "Exams" })';
 
             function refresh() {
                 var isTranscript = typeSelect.value === 'Transcript';
                 extra.style.display = isTranscript ? '' : 'none';
                 incomplete.style.display = isTranscript ? '' : 'none';
+                var chosen = typeSelect.options[typeSelect.selectedIndex];
+                if (fee && chosen) fee.textContent = chosen.getAttribute('data-fee') || '-';
                 next.textContent = '...';
                 fetch(url + '?type=' + encodeURIComponent(typeSelect.value), { credentials: 'same-origin' })
                     .then(function (r) { return r.ok ? r.json() : null; })

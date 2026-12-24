@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace FWU.Exam.Management.Web.Controllers;
 
 [Authorize]
-public class SectionController(IPermissionService permissionService, UserManager<AppUser> userManager) : Controller
+public class SectionController(IPermissionService permissionService, UserManager<AppUser> userManager, INoticeService noticeService) : Controller
 {
     private async Task<List<string>> GetUserPermissions()
     {
@@ -136,8 +136,22 @@ public class SectionController(IPermissionService permissionService, UserManager
     public async Task<IActionResult> StudentPortal()
     {
         if (!await HasAnyAsync("student.portal.profile", "student.portal.examforms", "student.portal.marksheet",
-            "student.portal.payment", "admitcards.view", "retotaling.view"))
+            "student.portal.payment", "admitcards.view", "retotaling.view", "student.portal.notices"))
             return Forbid();
+
+        // The three newest published notices (dated today or earlier, Nepal date) for the
+        // landing card; the Notice query filter limits them to the signed-in office.
+        if (await HasAnyAsync("student.portal.notices"))
+        {
+            var cutoff = Domain.Helpers.NepalClock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            var latest = await noticeService.GetLatestNoticesAsync(10);
+            ViewBag.LatestNotices = latest
+                .Where(n => n.PublishedDate != null && n.PublishedDate < cutoff)
+                .OrderByDescending(n => n.PublishedDate)
+                .Take(3)
+                .ToList();
+        }
+
         return View();
     }
 
