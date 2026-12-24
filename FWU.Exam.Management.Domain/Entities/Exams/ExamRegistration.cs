@@ -1,4 +1,4 @@
-using FWU.Exam.Management.Domain.Entities.Colleges;
+﻿using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
@@ -122,6 +122,45 @@ public class ExamRegistration : ITenantScoped
 
     [Display(Name = "Is Supplementary")]
     public bool IsSupplementary { get; set; }
+
+    // ---- Carried from FWUEMIS by the Phase 4 import (docs/fwuemis-import). Read-only history:
+    // the application keeps its own workflow status on the form and the published result in
+    // ResultRecords; these columns say what the legacy system recorded for the same form.
+
+    /// <summary>FWUEMIS ExamRegistrationID of the form this row stands for; null for forms made here.</summary>
+    [Display(Name = "Legacy Exam Form Id")]
+    public int? LegacyExamRegistrationId { get; set; }
+
+    /// <summary>FWUEMIS ExamScheduleID (one schedule per level, semester and year); null when FWUEMIS had none.</summary>
+    [Display(Name = "Legacy Exam Schedule Id")]
+    public int? LegacyExamScheduleId { get; set; }
+
+    /// <summary>FWUEMIS Year (I to V) and Part (I or II) of the form, kept for the map.</summary>
+    [MaxLength(10)]
+    [Display(Name = "Legacy Year")]
+    public string? LegacyYear { get; set; }
+
+    [MaxLength(10)]
+    [Display(Name = "Legacy Part")]
+    public string? LegacyPart { get; set; }
+
+    /// <summary>FWUEMIS ResultStatus: Pass, Fail or DNS.</summary>
+    [MaxLength(20)]
+    [Display(Name = "Legacy Result Status")]
+    public string? LegacyResultStatus { get; set; }
+
+    /// <summary>FWUEMIS Division text on the form.</summary>
+    [MaxLength(50)]
+    [Display(Name = "Legacy Division")]
+    public string? LegacyDivision { get; set; }
+
+    /// <summary>FWUEMIS IsBack: the student sat a back (re-examination) paper on this form.</summary>
+    [Display(Name = "Back Paper")]
+    public bool IsBack { get; set; }
+
+    /// <summary>FWUEMIS IsWithHeld: the office withheld this form's result.</summary>
+    [Display(Name = "Result Withheld")]
+    public bool IsWithHeld { get; set; }
 
     public virtual SemesterEnrollment? SemesterEnrollment { get; set; }
 
