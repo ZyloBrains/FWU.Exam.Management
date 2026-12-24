@@ -13,8 +13,8 @@ The scripts in this folder move the remaining FWUEMIS data into the application 
 ## Running against production (Azure SQL)
 
 - Restore the FWUEMIS backup on any SQL Server the operator's machine can reach (LocalDB is enough).
-- Run `Load-LegacyStaging.ps1` with `-SourceConnectionString` pointing at that server and `-TargetConnectionString` pointing at the Azure database (SQL authentication or Active Directory; the account needs `db_ddladmin` and `db_datawriter` on the `legacy` schema and `db_datawriter` on the application tables). About 1.6 million rows in 50 tables; expect minutes, not hours, on Basic tier run in a quiet window.
-- Run the scripts with `sqlcmd -S <server> -d <database> -G -i <script> -I` in the order below (`-I` for QUOTED_IDENTIFIER; the scripts set it as well). Every script prints its counts at the end.
+- Run `Load-LegacyStaging.ps1` with `-SourceConnectionString` pointing at that server and `-TargetConnectionString` pointing at the Azure database. With Active Directory sign-in pass the access token as `-TargetAccessToken` (for example `az account get-access-token --resource https://database.windows.net/ --query accessToken -o tsv`); the account needs `db_ddladmin` and `db_datawriter`. About 1.6 million rows in 50 tables: on the Basic tier the 24 December 2026 run took about 50 minutes, most of it the subject-marks table.
+- Run the scripts in the order below, each in full. `sqlcmd -S <server> -d <database> -G -i <script> -I` works for an interactive sign-in; with a token, any client that splits on `GO` and runs the batches over one connection does (`Run-Reconciliation.ps1` takes the same `-TargetAccessToken`). Every script prints its counts at the end and writes a `legacy.ImportRun` row.
 - Take a database backup (or a copy) before the first import script of a phase. The scripts never delete or overwrite an application row, but a backup makes any phase reversible in one step.
 
 ## Scripts

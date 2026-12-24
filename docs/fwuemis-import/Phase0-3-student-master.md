@@ -54,14 +54,30 @@ Also written: the registration map (44,651) and the admission map (46,887; 44,70
 - The reconciliation after Phase 3: 0 legacy registrations and 0 legacy admissions without a counterpart; father and mother names 44,478 and 44,118 on both sides; qualification rows per level at or above the legacy counts; no guardian, qualification or result row pointing at a missing parent.
 - The application builds in Release and the full suite passes (905 tests). The Debug output was locked by a running copy of the application that was not started by this work.
 
-## Running it on production
+## Run on production, 24 December 2026
 
-1. Back up the production database.
-2. Apply `20261223212602_AddLegacyStudentFieldsAndProgramGroups.sql` (and the earlier parity scripts if not yet applied).
-3. Restore the FWUEMIS backup of the freeze date on a SQL Server the operator's machine can reach; run `Load-LegacyStaging.ps1` with the Azure target.
-4. Run `00_CreateLegacyMaps.sql`, then `Run-Reconciliation.ps1` for the baseline.
-5. Run `03a` to `03g` in order; then the reconciliation again; keep both reports with the office's records.
-6. On the freeze date, reload the staging and run everything again for the delta.
+Production is the Azure SQL database `FWU.Exams` on `appsoftdb` (Basic tier, 2 GB cap, 580 MB used before the run). Before anything was written, a copy named `FWU.Exams-before-import-20261224` was made on the same server with `az sql db copy`; it stays there as the one-step rollback for this phase. The tenant's Conditional Access policy asks for a multi-factor step on resource writes: `az login` with the `--claims-challenge` value from the refused request's `WWW-Authenticate` header satisfies it.
+
+Then, with an Entra ID access token for the database user (the scripts and the loader take it as `-TargetAccessToken`; the SQL scripts ran batch by batch over the same token):
+
+1. `20261223212602_AddLegacyStudentFieldsAndProgramGroups.sql`: 2.6 seconds, no row changed.
+2. `Load-LegacyStaging.ps1` from the LocalDB copy of FWUEMIS: 50 tables, 1.6 million rows, about 50 minutes on the Basic tier (the 1,136,240 subject-marks rows took most of it). Every table's row count equals the local staging.
+3. `00_CreateLegacyMaps.sql` and the baseline reconciliation (`Plan/import-runs/2026-12-24-1440-prod-baseline.md`, kept locally): identical to the local baseline for every student-master figure.
+4. `03a` to `03g` in order, 26 to 100 seconds each, then the after report (`2026-12-24-1449-prod-after-phase3.md`).
+
+| Table | Before | After | Local run |
+| --- | --- | --- | --- |
+| StudentRegistrations | 44,641 | 44,651 | 44,651 |
+| StudentAdmissions | 46,861 | 49,042 | 49,042 |
+| StudentGuardians | 0 | 44,484 | 44,484 |
+| Addresses | 661 | 17,713 | 17,713 |
+| StudentQualifications | 8,196 | 63,966 | 63,966 |
+| ProgramGroups | 0 | 85 | 85 |
+| Admissions with thesis, viva, specialization, group, completion year or CGPA | 0 | 17,580 | 17,580 |
+
+Every script's own counts (inserted, linked, mapped, not stored) equal the local run's. `03a` run a second time on production inserted nothing. The only figure that differs between the two runs is the "admissions given extras" count `03g` reports (17,580 on production, 19,106 locally): it counts the rows its update statement touched, and locally `03g` ran before `03d`; the end state is the same on both, as the table above shows.
+
+The staging schema (about 300 MB) stays on production for Phase 4 and the freeze-date delta. Drop it (`legacy.*`) only if the 2 GB cap becomes a concern.
 
 ## Left open
 

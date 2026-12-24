@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Runs 01_Reconciliation.sql against the target database and writes every result set to a
     Markdown file under Plan/import-runs/.
@@ -10,7 +10,9 @@
 param(
     [Parameter(Mandatory = $true)] [string] $TargetConnectionString,
     [string] $OutputPath,
-    [string] $Label = 'reconciliation'
+    [string] $Label = 'reconciliation',
+    # An Entra ID access token for an Azure SQL target; leave empty when the connection string carries its own credentials.
+    [string] $TargetAccessToken
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +42,7 @@ function Format-Cell([object] $value) {
 }
 
 $connection = New-Object System.Data.SqlClient.SqlConnection $TargetConnectionString
+if ($TargetAccessToken) { $connection.AccessToken = $TargetAccessToken }
 $connection.Open()
 $command = $connection.CreateCommand()
 $command.CommandTimeout = 0
