@@ -1,6 +1,6 @@
 # Import phase 4 · Exam forms: the map, the links and the missing forms
 
-Phase 4 ties every FWUEMIS exam form (`ExamRegistration`, 259,524 rows) to one application exam form, links those forms to their students, carries the FWUEMIS fields onto them, and inserts the forms that did not exist here. Run on the local copy of production on 24 December 2026; not yet run on production.
+Phase 4 ties every FWUEMIS exam form (`ExamRegistration`, 259,524 rows) to one application exam form, links those forms to their students, carries the FWUEMIS fields onto them, and inserts the forms that did not exist here. Run on the local copy of production on 24 December 2026, then on production the same day (see the last section).
 
 The roadmap is [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md); the scripts and their README are in [Migrations/LegacyImport](../../Migrations/LegacyImport/README.md). Phase 3 is in [Phase0-3-student-master.md](Phase0-3-student-master.md).
 
@@ -70,15 +70,22 @@ The 27,376 active forms still without a student are 23,601 workbook forms with n
 - Spot checks after the run: 0 moved forms whose schedule disagrees with the legacy key; 0 mapped forms without a student; 0 mapped forms whose legacy id differs from the map.
 - The application builds in Release and the full suite passes (936 tests) with the new entity columns.
 
-## Running it on production
+## Run on production, 24 December 2026
 
-Production already holds the Phase 0 staging and the Phase 3 result (24 December 2026). In order, with the same token sign-in as Phase 3:
+A copy `FWU.Exams-before-phase4-20261224` was made on the same server first (the Phase 3 copy `FWU.Exams-before-import-20261224` is still there too). Then, over the same token sign-in as Phase 3: the migration `20261224095258_AddLegacyExamFormFields` (1.4 seconds, no row changed), the baseline reconciliation (`Plan/import-runs/2026-12-24-1647-prod-before-phase4.md`, kept locally; the exam-form figures equalled the local copy's), and the six scripts in order. Every script reported the same counts as the local run:
 
-1. Back up or copy the database.
-2. `FWU.Exam.Management.Infrastructure/Data/Migrations/20261224095258_AddLegacyExamFormFields.sql`.
-3. The reconciliation for the baseline.
-4. `04a`, `04b`, `04e`, `04f`, `04c`, `04d` in that order (each a few seconds locally; expect minutes on the Basic tier).
-5. The reconciliation again; the Phase 4 sections should match the table above.
+| Script | Production | Time |
+| --- | --- | --- |
+| 04a map | 255,020 mapped (117,789 twin, 133,534 id, 3,697 id in the other office), 4,504 left | 9 min |
+| 04b duplicates | 111,014 placeholders deactivated, 3,590 with marks kept | 8 min |
+| 04e schedule moves | 128,533 forms moved, 46 semester instances and 2,342 schedules created, 5,001 with marks left | 8 min |
+| 04f inserts | 4,504 forms inserted (3,134 with the FWUEMIS id), 4 semester instances and 136 schedules created | 20 min |
+| 04c symbols | 69,326 filled, 45,003 and 24,805 left in the roll column | 1.5 min |
+| 04d links and fields | 249,624 students linked, legacy ids on 255,020, result status 222,043, back paper 12,144 | 4 min |
+
+The first five ran on the Basic tier (5 DTUs); the office scaled the database to Standard S0 during the last one, which cut its connection, and it was run again from the start on S0 (its transaction had rolled back, so nothing was applied twice). The second full pass was not run on production; the local copy proved it.
+
+Tenant 2 (Engineering) after the run: 14,157 active forms and 1,424 inactive; the 1,424 are placeholders of other faculties' students that the first import parked there (no voucher, enrollment, marks or student application on any of them); 3,032 Engineering placeholders moved from tenant-1 generic schedules into Engineering schedules; all 6,837 forms with vouchers untouched apart from empty columns filled. Checked directly on production: 0 deactivated or moved forms carry a voucher, an enrollment or a student application; 0 mapped forms lack a student.
 
 ## Left open
 
