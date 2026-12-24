@@ -96,7 +96,11 @@ After the run production holds 1,275,618 result rows (669,164 before; the local 
 
 ## Comparison on production
 
-Running at the time of writing; the totals are added here when it finishes. The local-copy comparison above describes the picture the office will see.
+Run compare-only after the scripts, 6,595 pairs in 82 minutes at S3 (the step is bound by round trips to Azure, not by DTUs): forms compared 250,911; result status equal 219,144, differs 2,225 (DNS 1,246; FWUEMIS Pass and application Fail 878; the reverse 100); SGPA equal 0, differs 62,784; without legacy values 29,542; without marks 8,613. Reports: `Plan/import-runs/2026-12-24-2000-legacy-result-compare-*.csv`, kept locally.
+
+**No SGPA could be computed on production at all**, where the local copy computed one for 22,000 forms. The cause is configuration, not data: production holds only the three early grading schemes ("CBCS Standard (4.0)", "TU Semester System", "UG New") and no `GradingSchemePrograms` row, so no program resolves to a scheme and the application has no grade point to work with. The local copy holds twelve FWU schemes with 91 bands and 86 program assignments that `GradingSeeder`, a development-only seeder, built from the FWUEMIS grade groups on 18 December 2026; nothing ever carried them to production, and `Prod_SeedDivisionRules.sql` consequently gave bands to one scheme there instead of thirteen. This also means the application's own publishing on production has had no grade points since the start; the published records so far came from the workbooks with their GPA in the sheet.
+
+`Migrations/Prod_SeedGradingSchemes.sql`, generated from the local copy, inserts the twelve schemes, their bands and their program assignments by scheme name, program code and academic-year name, inserts only, re-runnable; `Prod_SeedDivisionRules.sql` is run again after it. On a scratch copy stripped to production's state it produced exactly the main copy's configuration (13 schemes, 102 bands, 86 assignments, 47 division bands) and changed nothing on a second run. It was not run on production at the time of writing: it changes how every result is graded there from then on, so the office confirms it first. With it applied, the production comparison should give the local copy's picture: GPA for the programs and years that have a scheme, and decision 10 for the ones that have none.
 
 ## Left open
 
