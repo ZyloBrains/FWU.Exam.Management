@@ -1,4 +1,5 @@
 using FWU.Exam.Management.Domain.Entities.Colleges;
+using FWU.Exam.Management.Domain.Entities.Payments;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Interfaces;
 using System.ComponentModel.DataAnnotations;
@@ -64,6 +65,24 @@ public class ExamSchedule : ITenantScoped
 
     [Display(Name = "Practical Subject Fee")]
     public decimal? PracticalSubjectFee { get; set; }
+
+    /// <summary>
+    /// The bill title that prices the flat exam fee. While it is in force (active, inside its
+    /// applicable/through dates) its amount is charged instead of <see cref="ExamFee"/>.
+    /// </summary>
+    [Display(Name = "Exam Fee Bill Title")]
+    public int? ExamFeeBillTitleId { get; set; }
+    public virtual BillTitle? ExamFeeBillTitle { get; set; }
+
+    /// <summary>The bill title that prices the per-subject practical fee; wins over <see cref="PracticalSubjectFee"/> while in force.</summary>
+    [Display(Name = "Practical Fee Bill Title")]
+    public int? PracticalFeeBillTitleId { get; set; }
+    public virtual BillTitle? PracticalFeeBillTitle { get; set; }
+
+    /// <summary>The bill title that prices the late (extended date) charge; wins over <see cref="ExtendedDateCharge"/> while in force.</summary>
+    [Display(Name = "Late Fee Bill Title")]
+    public int? LateFeeBillTitleId { get; set; }
+    public virtual BillTitle? LateFeeBillTitle { get; set; }
 
     [Range(0, int.MaxValue)]
     [Display(Name = "Minimum Elective Subjects")]

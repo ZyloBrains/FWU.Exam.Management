@@ -207,7 +207,7 @@ public class ExamSchedulesController(
     [HttpPost]
     [RequirePermission("examschedules.create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,ProgramId,SemesterInstanceId,ExamTypeId,ExamScheduleName,StartDateBs,EndDateBs,StartDate,EndDate,PublishedDate,StartTime,EndTime,Remarks,IsActive,ExtendedDate,ExtendedDateCharge,ExamFee,PracticalSubjectFee,MinElectiveSubjects,AdmissionCardReleaseDate,ExamScheduleCode")] ExamSchedule examSchedule)
+    public async Task<IActionResult> Create([Bind("Id,ProgramId,SemesterInstanceId,ExamTypeId,ExamScheduleName,StartDateBs,EndDateBs,StartDate,EndDate,PublishedDate,StartTime,EndTime,Remarks,IsActive,ExtendedDate,ExtendedDateCharge,ExamFee,PracticalSubjectFee,ExamFeeBillTitleId,PracticalFeeBillTitleId,LateFeeBillTitleId,MinElectiveSubjects,AdmissionCardReleaseDate,ExamScheduleCode")] ExamSchedule examSchedule)
     {
         if (ModelState.IsValid)
         {
@@ -260,7 +260,7 @@ public class ExamSchedulesController(
     [HttpPost]
     [RequirePermission("examschedules.edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,ProgramId,SemesterInstanceId,ExamTypeId,ExamScheduleName,StartDateBs,EndDateBs,StartDate,EndDate,PublishedDate,StartTime,EndTime,Remarks,IsActive,ExtendedDate,ExtendedDateCharge,ExamFee,PracticalSubjectFee,MinElectiveSubjects,AdmissionCardReleaseDate,ExamScheduleCode")] ExamSchedule examSchedule)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,ProgramId,SemesterInstanceId,ExamTypeId,ExamScheduleName,StartDateBs,EndDateBs,StartDate,EndDate,PublishedDate,StartTime,EndTime,Remarks,IsActive,ExtendedDate,ExtendedDateCharge,ExamFee,PracticalSubjectFee,ExamFeeBillTitleId,PracticalFeeBillTitleId,LateFeeBillTitleId,MinElectiveSubjects,AdmissionCardReleaseDate,ExamScheduleCode")] ExamSchedule examSchedule)
     {
         if (id != examSchedule.Id) return NotFound();
 
@@ -349,6 +349,9 @@ public class ExamSchedulesController(
         ViewData["ExamTypeId"] = new SelectList(selectLists.ExamTypes, "Id", "Name", examSchedule?.ExamTypeId);
         ViewData["ProgramId"] = new SelectList(selectLists.Programs, "Id", "Name", examSchedule?.ProgramId);
         ViewData["SemesterInstanceId"] = new SelectList(Enumerable.Empty<SelectListItem>(), "Value", "Text", examSchedule?.SemesterInstanceId);
+        ViewData["ExamFeeBillTitleId"] = new SelectList(selectLists.BillTitles, "Id", "Name", examSchedule?.ExamFeeBillTitleId);
+        ViewData["PracticalFeeBillTitleId"] = new SelectList(selectLists.BillTitles, "Id", "Name", examSchedule?.PracticalFeeBillTitleId);
+        ViewData["LateFeeBillTitleId"] = new SelectList(selectLists.BillTitles, "Id", "Name", examSchedule?.LateFeeBillTitleId);
     }
 
     [HttpGet]

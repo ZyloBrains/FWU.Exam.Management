@@ -123,7 +123,7 @@
                     serial++;
                     <tr class="hover:bg-gray-50 transition-colors">
                         <td class="px-4 py-3 text-gray-500 text-sm">@serial</td>
-                        <td class="px-4 py-3 font-medium text-gray-800">@item.BillTitleName</td>
+                        <td class="px-4 py-3 font-medium text-gray-800">@item.BillTitleName@if (!string.IsNullOrWhiteSpace(item.Code)) {<span class="ml-2 text-xs font-normal text-gray-400">@item.Code</span>}</td>
                         <td class="px-4 py-3 text-gray-600">@(item.Category ?? "-")</td>
                         <td class="px-4 py-3 text-gray-600">@(item.Amount?.ToString("N2") ?? "-")</td>
                         <td class="px-4 py-3 text-gray-600">@(item.ExamSchedule?.ExamScheduleName ?? item.Program?.ProgramName ?? "-")</td>

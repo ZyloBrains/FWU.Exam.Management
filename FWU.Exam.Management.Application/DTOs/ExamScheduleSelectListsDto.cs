@@ -10,6 +10,9 @@ public class ExamScheduleSelectListsDto
     public List<SelectOption> ExamTypes { get; set; } = [];
     public List<SelectOption> Programs { get; set; } = [];
     public List<SelectOption> Semesters { get; set; } = [];
+
+    /// <summary>The office's active bill titles, for the three optional fee links on the schedule form.</summary>
+    public List<SelectOption> BillTitles { get; set; } = [];
 }
 
 public class ExamScheduleDetailsDto

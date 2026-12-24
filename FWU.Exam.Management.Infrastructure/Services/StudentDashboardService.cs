@@ -22,7 +22,8 @@ public class StudentDashboardService(
     AppDbContext context,
     IUserContext userContext,
     ILogger<StudentDashboardService> logger,
-    IKhaltiService khaltiService) : IStudentDashboardService
+    IKhaltiService khaltiService,
+    IFeeResolver feeResolver) : IStudentDashboardService
 {
     // The service is scoped to one request. The registration-id chain is otherwise
     // re-executed once per schedule per helper in the Exam Forms listing.
@@ -413,25 +414,13 @@ public class StudentDashboardService(
             .OrderBy(so => so.DisplayOrder).ToListAsync();
     }
 
-    public async Task<decimal> GetExamFeeForScheduleAsync(int examScheduleId)
-    {
-        var schedule = await context.ExamSchedules!
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(es => es.Id == examScheduleId);
+    // The fees come from the resolver: the bill title linked to the schedule when it is in
+    // force, otherwise the amount typed on the schedule.
+    public Task<decimal> GetExamFeeForScheduleAsync(int examScheduleId) =>
+        feeResolver.ExamFeeAsync(examScheduleId);
 
-        return schedule?.ExamFee ?? 0;
-    }
-
-    public async Task<decimal> GetPracticalSubjectFeeForScheduleAsync(int examScheduleId)
-    {
-        var schedule = await context.ExamSchedules!
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(es => es.Id == examScheduleId);
-
-        return schedule?.PracticalSubjectFee ?? 0;
-    }
+    public Task<decimal> GetPracticalSubjectFeeForScheduleAsync(int examScheduleId) =>
+        feeResolver.PracticalSubjectFeeAsync(examScheduleId);
 
     public async Task<bool> HasExistingPaymentAsync(int examScheduleId, int studentRegistrationId)
     {
@@ -1045,8 +1034,9 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
         if (await IsStudentFeeExemptAsync(userId))
             return 0m;
 
-        var examFee = schedule?.ExamFee ?? 0;
-        var practicalFee = schedule?.PracticalSubjectFee ?? 0;
+        var fees = await feeResolver.ScheduleFeesAsync(examScheduleId);
+        var examFee = fees.ExamFee?.Amount ?? 0;
+        var practicalFee = fees.PracticalSubjectFee?.Amount ?? 0;
 
         var sel = selection ?? new Dictionary<int, ReExamLegs>();
         if (sel.Count == 0)
@@ -1071,7 +1061,7 @@ IF @lockResult < 0 THROW 51000, 'Could not acquire the payment completion lock.'
             var effectiveEnd = DateOnly.FromDateTime(schedule.ExtendedDate.Value);
             if (today > schedule.EndDate.Value && today <= effectiveEnd)
             {
-                extendedCharge = schedule.ExtendedDateCharge ?? 0;
+                extendedCharge = fees.LateFee?.Amount ?? 0;
             }
         }
 

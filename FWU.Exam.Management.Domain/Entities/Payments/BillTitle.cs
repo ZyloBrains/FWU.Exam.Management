@@ -15,6 +15,11 @@ public class BillTitle : ITenantScoped
     [Display(Name = "Bill Title Name")]
     public string BillTitleName { get; set; } = string.Empty;
 
+    /// <summary>The office's fee code for the title (FWUEMIS FeeDetail.FeeCode, e.g. 03/007.1).</summary>
+    [MaxLength(50)]
+    [Display(Name = "Code")]
+    public string? Code { get; set; }
+
     [MaxLength(1024)]
     [Display(Name = "Category")]
     public string? Category { get; set; }

@@ -353,6 +353,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<IMarksLedgerReportService, MarksLedgerReportService>();
         builder.Services.AddScoped<IResultSummaryReportService, ResultSummaryReportService>();
         builder.Services.AddScoped<ITenantSettingsService, TenantSettingsService>();
+        builder.Services.AddScoped<IFeeResolver, FeeResolver>();
         builder.Services.AddScoped<IAuditLogService, AuditLogService>();
         builder.Services.AddScoped<IAuditLogWriter, AuditLogWriter>();
         builder.Services.AddScoped<IExamRollNumberService, ExamRollNumberService>();
@@ -385,6 +386,7 @@ public partial class EntryPoint
             await RunSeederAsync(services, GradeGroupSeeder.SeedGradeGroupsAsync);
             await RunSeederAsync(services, GradingSeeder.SeedGradingDataAsync);
             await RunSeederAsync(services, DivisionRuleSeeder.SeedDivisionRulesAsync);
+            await RunSeederAsync(services, BillTitleSeeder.SeedBillTitlesAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedPaymentTypesAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedESewaConfigurationAsync);
             await RunSeederAsync(services, ReferenceDataSeeder.SeedKhaltiConfigurationAsync);

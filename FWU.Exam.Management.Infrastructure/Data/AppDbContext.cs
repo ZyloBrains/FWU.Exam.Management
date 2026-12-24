@@ -289,6 +289,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasForeignKey(es => es.ExamTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The bill titles that price a schedule's fees (optional; the schedule's own amounts are the fallback).
+        builder.Entity<ExamSchedule>()
+            .HasOne(es => es.ExamFeeBillTitle)
+            .WithMany()
+            .HasForeignKey(es => es.ExamFeeBillTitleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ExamSchedule>()
+            .HasOne(es => es.PracticalFeeBillTitle)
+            .WithMany()
+            .HasForeignKey(es => es.PracticalFeeBillTitleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ExamSchedule>()
+            .HasOne(es => es.LateFeeBillTitle)
+            .WithMany()
+            .HasForeignKey(es => es.LateFeeBillTitleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Entity<ExamCenter>()
             .HasOne(ec => ec.ExamSchedule)
             .WithMany(es => es.ExamCenters)

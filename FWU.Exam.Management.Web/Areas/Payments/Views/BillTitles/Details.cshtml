@@ -32,6 +32,10 @@
                 <p class="mt-1 text-gray-800 font-semibold">@Html.DisplayFor(model => model.BillTitleName)</p>
             </div>
             <div>
+                <p class="text-xs sm:text-sm font-medium text-gray-600">Fee Code</p>
+                <p class="mt-1 text-gray-800">@(Model.Code ?? "-")</p>
+            </div>
+            <div>
                 <p class="text-xs sm:text-sm font-medium text-gray-600">Category</p>
                 <p class="mt-1 text-gray-800">@(Model.Category ?? "-")</p>
             </div>

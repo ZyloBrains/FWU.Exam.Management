@@ -16,7 +16,7 @@ public class StudentAdmissionOwnershipTests
     private const int ScheduleId = 21;
 
     private static StudentDashboardService CreateService(TestDb db) =>
-        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
 
     // Student 1 (login REG1) has no admission of their own yet. A classmate in the same
     // college and program has an unlinked, fee-exempt admission with an active enrolment.

@@ -368,12 +368,26 @@ public class ExamScheduleService(AppDbContext context, IUserContext userContext,
             semesters = [];
         }
 
+        // The office's active bill titles (tenant-filtered), labelled "code · name — Rs. amount".
+        var billTitles = await context.Set<BillTitle>().AsNoTracking()
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.Category).ThenBy(b => b.BillTitleName)
+            .Select(b => new { b.Id, b.Code, b.BillTitleName, b.Amount, b.PracticalFee })
+            .ToListAsync();
+
         return new ExamScheduleSelectListsDto
         {
             AcademicYears = [.. academicYears.Select(ay => new SelectOption { Id = ay.Id, Name = ay.AcademicYearName })],
             ExamTypes = [.. examTypes.Select(et => new SelectOption { Id = et.Id, Name = et.Name })],
             Programs = [.. programs.Select(p => new SelectOption { Id = p.Id, Name = p.ProgramName })],
-            Semesters = semesters
+            Semesters = semesters,
+            BillTitles = [.. billTitles.Select(b => new SelectOption
+            {
+                Id = b.Id,
+                Name = (string.IsNullOrWhiteSpace(b.Code) ? "" : b.Code + " \u00b7 ")
+                    + b.BillTitleName
+                    + ((b.Amount ?? b.PracticalFee) is { } amount ? " \u2014 Rs. " + amount.ToString("#,##0.##", System.Globalization.CultureInfo.InvariantCulture) : "")
+            })]
         };
     }
 

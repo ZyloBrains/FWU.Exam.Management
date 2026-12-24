@@ -109,7 +109,7 @@ public class EntranceAdmissionConversionTests
         });
 
     private static EntranceExamApplicationService CreateService(TestDb db, TestUserContext? user = null) =>
-        new(db.Context, user ?? SuperAdmin(), emailService: null!, smsService: null!);
+        new(db.Context, user ?? SuperAdmin(), emailService: null!, smsService: null!, new FeeResolver(db.Context));
 
     private static async Task<(StudentAdmission Admission, StudentRegistration Registration)> LoadAsync(TestDb db, int admissionId)
     {

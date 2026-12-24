@@ -63,8 +63,16 @@ public class RetotalRequestsController(
     public async Task<IActionResult> Approve(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks)
     {
         var user = await userManager.GetUserAsync(User);
-        await retotalRequestService.ApproveRetotalRequestAsync(id, retotalledGradeLetter, retotalledMarks, adminRemarks, user?.UserName ?? "system");
-        await auditLogWriter.LogAsync(ActivityTypes.RetotalApproved, $"Retotal request {id} approved", new { requestId = id, retotalledGradeLetter, retotalledMarks, adminRemarks }, entityName: "RetotalRequest", entityId: id.ToString());
+        var outcome = await retotalRequestService.ApproveRetotalRequestAsync(id, retotalledGradeLetter, retotalledMarks, adminRemarks, user?.UserName ?? "system");
+        if (outcome.Success)
+        {
+            await auditLogWriter.LogAsync(ActivityTypes.RetotalApproved, $"Retotal request {id} approved", new { requestId = id, retotalledGradeLetter, retotalledMarks, adminRemarks, outcome.ResultUpdated, outcome.PublishedRecordUpdated }, entityName: "RetotalRequest", entityId: id.ToString());
+            TempData["SuccessMessage"] = outcome.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = outcome.Message;
+        }
         return RedirectToAction(nameof(Details), new { id });
     }
 

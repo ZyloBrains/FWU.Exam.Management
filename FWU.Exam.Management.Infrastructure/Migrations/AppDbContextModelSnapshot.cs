@@ -1608,6 +1608,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("ExamFeeBillTitleId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ExamScheduleCode")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -1630,10 +1633,16 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("LateFeeBillTitleId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("LevelId")
                         .HasColumnType("int");
 
                     b.Property<int>("MinElectiveSubjects")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PracticalFeeBillTitleId")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("PracticalSubjectFee")
@@ -1670,9 +1679,15 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.HasIndex("CollegeId");
 
+                    b.HasIndex("ExamFeeBillTitleId");
+
                     b.HasIndex("ExamTypeId");
 
+                    b.HasIndex("LateFeeBillTitleId");
+
                     b.HasIndex("LevelId");
+
+                    b.HasIndex("PracticalFeeBillTitleId");
 
                     b.HasIndex("SemesterInstanceId");
 
@@ -2799,6 +2814,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<string>("Category")
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<int?>("ExamScheduleId")
                         .HasColumnType("int");
@@ -5669,15 +5688,30 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("CollegeId");
 
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Payments.BillTitle", "ExamFeeBillTitle")
+                        .WithMany()
+                        .HasForeignKey("ExamFeeBillTitleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamType", "ExamType")
                         .WithMany()
                         .HasForeignKey("ExamTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Payments.BillTitle", "LateFeeBillTitle")
+                        .WithMany()
+                        .HasForeignKey("LateFeeBillTitleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Level", "Level")
                         .WithMany("ExamSchedules")
                         .HasForeignKey("LevelId");
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Payments.BillTitle", "PracticalFeeBillTitle")
+                        .WithMany()
+                        .HasForeignKey("PracticalFeeBillTitleId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Program", "Program")
                         .WithMany()
@@ -5699,9 +5733,15 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.Navigation("College");
 
+                    b.Navigation("ExamFeeBillTitle");
+
                     b.Navigation("ExamType");
 
+                    b.Navigation("LateFeeBillTitle");
+
                     b.Navigation("Level");
+
+                    b.Navigation("PracticalFeeBillTitle");
 
                     b.Navigation("Program");
 

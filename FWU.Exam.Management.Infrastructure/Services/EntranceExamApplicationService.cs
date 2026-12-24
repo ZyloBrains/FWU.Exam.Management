@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
-public class EntranceExamApplicationService(AppDbContext context, IUserContext userContext, IEmailService emailService, ISmsService smsService) : IEntranceExamApplicationService
+public class EntranceExamApplicationService(AppDbContext context, IUserContext userContext, IEmailService emailService, ISmsService smsService, IFeeResolver feeResolver) : IEntranceExamApplicationService
 {
     private const string EntranceExamTypeCode = "4";
 
@@ -741,10 +741,14 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
 
     public async Task<decimal?> GetEntranceFeeForProgramAsync(int programId, int academicYearId)
     {
-        return await context.ExamSchedules
+        var scheduleId = await context.ExamSchedules
             .Where(es => es.ProgramId == programId && es.SemesterInstance != null && es.SemesterInstance.AcademicYearId == academicYearId && es.IsActive)
-            .Select(es => es.ExamFee)
+            .Select(es => (int?)es.Id)
             .FirstOrDefaultAsync();
+        if (scheduleId == null)
+            return null;
+
+        return (await feeResolver.ScheduleFeesAsync(scheduleId.Value)).ExamFee?.Amount;
     }
 
     public async Task<List<AvailableScheduleDto>> GetAvailableExamSchedulesAsync()
@@ -754,14 +758,14 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             .Where(et => et.Code == EntranceExamTypeCode)
             .Select(et => et.Id)
             .FirstOrDefaultAsync();
-        return await context.ExamSchedules
+        var schedules = await context.ExamSchedules
             .Include(es => es.Program)
             .Include(es => es.College)
             .Include(es => es.SemesterInstance)
                 .ThenInclude(si => si!.AcademicYear)
             .Include(es => es.SemesterInstance)
                 .ThenInclude(si => si!.Semester)
-            .Where(es => es.IsActive && es.EndDate >= now && es.ExamFee != null && es.ExamTypeId == entranceTypeId)
+            .Where(es => es.IsActive && es.EndDate >= now && (es.ExamFee != null || es.ExamFeeBillTitleId != null) && es.ExamTypeId == entranceTypeId)
             .OrderBy(es => es.EndDate)
             .Select(es => new AvailableScheduleDto
             {
@@ -778,6 +782,13 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
                 EndDateBs = es.EndDateBs
             })
             .ToListAsync();
+
+        // Price each schedule through the bill-title catalogue; one with no fee in force is not open for applications.
+        var fees = await feeResolver.ScheduleFeesAsync(schedules.Select(s => s.Id).ToList());
+        foreach (var schedule in schedules)
+            schedule.ExamFee = fees.TryGetValue(schedule.Id, out var f) ? f.ExamFee?.Amount : null;
+
+        return schedules.Where(s => s.ExamFee != null).ToList();
     }
 
     public async Task<ApplicationVoucher?> GetVoucherByIdAsync(int voucherId)
@@ -813,7 +824,8 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
     public async Task<int> CreateEsewaPaymentLogAsync(int scheduleId, string studentName, string contactNumber, int paymentTypeId, string transactionUuid)
     {
         var schedule = await context.ExamSchedules.FindAsync(scheduleId);
-        if (schedule == null || !schedule.IsActive || schedule.ExamFee == null)
+        var examFee = schedule == null ? null : (await feeResolver.ScheduleFeesAsync(scheduleId)).ExamFee?.Amount;
+        if (schedule == null || !schedule.IsActive || examFee == null)
             return 0;
 
         var paymentRequest = new PaymentRequestLog
@@ -823,7 +835,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             FullName = studentName,
             MobileNumber = contactNumber,
             FullRequestContent = "{}",
-            Amount = schedule.ExamFee.Value,
+            Amount = examFee.Value,
             ForwardedTimestamp = DateTime.UtcNow,
             PaymentTypeId = paymentTypeId,
             ExamScheduleId = scheduleId,
@@ -903,7 +915,8 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
     public async Task<ApplicationVoucher?> InitiatePaymentAsync(int scheduleId, string studentName, string contactNumber, int paymentTypeId)
     {
         var schedule = await context.ExamSchedules.FindAsync(scheduleId);
-        if (schedule == null || !schedule.IsActive || schedule.ExamFee == null)
+        var examFee = schedule == null ? null : (await feeResolver.ScheduleFeesAsync(scheduleId)).ExamFee?.Amount;
+        if (schedule == null || !schedule.IsActive || examFee == null)
             return null;
 
         var voucherNumber = $"VCH-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpper()}";
@@ -914,7 +927,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             VoucherNumber = voucherNumber,
             StudentName = studentName,
             ContactNumber = contactNumber,
-            Amount = schedule.ExamFee.Value,
+            Amount = examFee.Value,
             VoucherDate = DateTime.UtcNow,
             Timestamp = DateTime.UtcNow,
             ExamScheduleId = scheduleId
@@ -930,7 +943,7 @@ public class EntranceExamApplicationService(AppDbContext context, IUserContext u
             FullName = studentName,
             MobileNumber = contactNumber,
             FullRequestContent = "{}",
-            Amount = schedule.ExamFee.Value,
+            Amount = examFee.Value,
             ForwardedTimestamp = DateTime.UtcNow,
             PaymentTypeId = paymentTypeId,
             ExamScheduleId = scheduleId,

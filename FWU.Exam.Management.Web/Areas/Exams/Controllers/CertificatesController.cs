@@ -21,7 +21,9 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 public class CertificatesController(
     ICertificateRegisterService certificates,
     IUserContext userContext,
-    IPermissionService permissionService) : Controller
+    IPermissionService permissionService,
+    IFeeResolver feeResolver,
+    ITenantContext tenantContext) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(CertificateSearchDto filter)
@@ -65,6 +67,10 @@ public class CertificatesController(
                 IssuedDateBs = DateTime.Today.ToNepaliDateString()
             };
             vm.NextIssueNumber = await certificates.GetNextIssueNumberAsync(IssuedDocumentType.Transcript);
+
+            // The fee each type would cost this student, from the office's certificate bill titles.
+            foreach (var type in Enum.GetValues<IssuedDocumentType>())
+                vm.FeesByType[type] = await feeResolver.CertificateFeeAsync(tenantContext.TenantId, type, student.LevelName);
         }
         else if (!string.IsNullOrWhiteSpace(query))
         {

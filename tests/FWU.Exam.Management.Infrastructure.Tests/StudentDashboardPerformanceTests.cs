@@ -21,7 +21,7 @@ public class StudentDashboardPerformanceTests
     private const string EmailOther = "other@test.com";
 
     private static StudentDashboardService CreateService(TestDb db) =>
-        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+        new(db.Context, new TestUserContext(), NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(db.Context));
 
     [Fact]
     public void Model_HasPerformanceIndexes_UsedByStudentExamFormQueries()
@@ -144,7 +144,7 @@ public class StudentDashboardPerformanceTests
         context.SaveChanges();
 
         var service = new StudentDashboardService(context, new TestUserContext(),
-            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(context));
 
         Assert.True(await service.HasFailedSubjectsInSemesterAsync(UserId, 1, TestData.ProgramId));
         counter.Reset();
@@ -176,7 +176,7 @@ public class StudentDashboardPerformanceTests
         context.SaveChanges();
 
         var service = new StudentDashboardService(context, new TestUserContext(),
-            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(context));
 
         Assert.NotNull(await service.GetStudentAdmissionByUserIdAsync(UserId));
         counter.Reset();
@@ -207,7 +207,7 @@ public class StudentDashboardPerformanceTests
         context.SaveChanges();
 
         var service = new StudentDashboardService(context, new TestUserContext(),
-            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService());
+            NullLogger<StudentDashboardService>.Instance, new NullKhaltiService(), new FeeResolver(context));
 
         counter.Reset();
         await service.HasExistingExamRegistrationAsync(11, UserId);

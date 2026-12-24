@@ -427,6 +427,36 @@ public class StudentDashboardController(
         return View(payments);
     }
 
+    /// <summary>
+    /// The office's notices, newest first. Only published ones: a notice dated today or
+    /// earlier (Nepal date). The Notice query filter already limits them to the student's office.
+    /// </summary>
+    [RequirePermission(Permissions.StudentPortalNotices)]
+    public async Task<IActionResult> Notices()
+    {
+        var cutoff = Domain.Helpers.NepalClock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var notices = await context.Notices
+            .AsNoTracking()
+            .Where(n => n.PublishedDate != null && n.PublishedDate < cutoff)
+            .OrderByDescending(n => n.PublishedDate)
+            .ThenByDescending(n => n.Id)
+            .ToListAsync();
+
+        return View(notices);
+    }
+
+    [RequirePermission(Permissions.StudentPortalNotices)]
+    public async Task<IActionResult> Notice(int id)
+    {
+        var cutoff = Domain.Helpers.NepalClock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var notice = await context.Notices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(n => n.Id == id && n.PublishedDate != null && n.PublishedDate < cutoff);
+
+        if (notice == null) return NotFound();
+        return View(notice);
+    }
+
     public async Task<IActionResult> MySubjects()
     {
         var user = await userManager.GetUserAsync(User);

@@ -1,5 +1,6 @@
-using FWU.Exam.Management.Application.DTOs;
+﻿using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Domain.Constants;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Extensions;
@@ -10,7 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
-public class RetotalRequestService(AppDbContext context, IUserContext userContext) : IRetotalRequestService
+public class RetotalRequestService(
+    AppDbContext context,
+    IUserContext userContext,
+    IGradeCalculationService gradeCalculationService,
+    IPublishResultsService publishResultsService,
+    IAuditLogWriter auditLogWriter) : IRetotalRequestService
 {
     public async Task<(List<RetotalRequest> Items, int TotalCount)> GetRetotalRequestsAsync(int page, int pageSize, string? search, string sort, string sortDir)
     {
@@ -169,19 +175,214 @@ public class RetotalRequestService(AppDbContext context, IUserContext userContex
         }
     }
 
-    public async Task ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy)
+    public async Task<RetotalApplyResultDto> ApproveRetotalRequestAsync(int id, string? retotalledGradeLetter, float? retotalledMarks, string? adminRemarks, string reviewedBy)
     {
         var request = await FindInScopeAsync(id);
-        if (request != null && request.Status == RetotalStatus.UnderReview)
+        if (request == null)
+            return new RetotalApplyResultDto { Success = false, Message = "The retotal request was not found or is outside your college or faculty." };
+
+        if (request.Status != RetotalStatus.UnderReview)
+            return new RetotalApplyResultDto { Success = false, Message = $"Only a request under review can be approved; this one is {request.Status}." };
+
+        request.Status = RetotalStatus.Approved;
+        request.RetotalledGradeLetter = retotalledGradeLetter;
+        request.RetotalledObtainedMarks = retotalledMarks;
+        request.AdminRemarks = adminRemarks;
+        request.ReviewedByUsername = reviewedBy;
+        request.ReviewedDate = DateTime.UtcNow;
+
+        // The result the student asked to have re-totalled. A retotal is of the theory
+        // paper, so the revised marks replace the theory marks.
+        var result = await context.ExamSubjectResults
+            .IgnoreQueryFilters()
+            .Include(r => r.SubjectOffering).ThenInclude(so => so!.SubjectCatalog)
+            .Include(r => r.ExamRegistration)
+            .FirstOrDefaultAsync(r => r.Id == request.ExamSubjectResultId);
+
+        if (result == null || !result.IsActive || result.SubjectOffering == null)
         {
-            request.Status = RetotalStatus.Approved;
-            request.RetotalledGradeLetter = retotalledGradeLetter;
-            request.RetotalledObtainedMarks = retotalledMarks;
-            request.AdminRemarks = adminRemarks;
-            request.ReviewedByUsername = reviewedBy;
-            request.ReviewedDate = DateTime.UtcNow;
             await context.SaveChangesAsync();
+            return new RetotalApplyResultDto
+            {
+                Success = true,
+                Message = "The request is approved and recorded, but its subject result no longer exists or is inactive, so no marks were changed."
+            };
         }
+
+        if (!retotalledMarks.HasValue)
+        {
+            await context.SaveChangesAsync();
+            return new RetotalApplyResultDto
+            {
+                Success = true,
+                Message = "The request is approved and recorded. No revised marks were entered, so the subject result was not changed."
+            };
+        }
+
+        var form = result.ExamRegistration
+                   ?? await context.ExamRegistrations.IgnoreQueryFilters().FirstAsync(er => er.Id == result.ExamRegistrationId);
+
+        // What the result said before, kept on the request for the record.
+        var previousTheory = result.ObtainedMarksTheory;
+        var previousGrade = result.GradeLetter;
+        request.OriginalObtainedMarks ??= previousTheory ?? result.ObtainedMarks;
+        if (string.IsNullOrWhiteSpace(request.OriginalGradeLetter))
+            request.OriginalGradeLetter = previousGrade;
+
+        // The revised theory marks are the office's checked figure: they stand as both
+        // entries of the double entry, and a theory status (absent and the like) no longer
+        // applies once a mark exists.
+        result.ObtainedMarksTheory = retotalledMarks;
+        result.ObtainedMarksTheoryConfirm = retotalledMarks;
+        result.TheoryMarkStatus = MarkStatus.Normal;
+        await EnsureGradingSchemeAsync(result, form);
+        gradeCalculationService.AssignGrades(result, result.SubjectOffering, result.IsSupplementary);
+
+        // The computed grade is authoritative; the letter the office typed is kept in the
+        // remarks when it differs.
+        if (!string.IsNullOrWhiteSpace(retotalledGradeLetter)
+            && !string.Equals(retotalledGradeLetter.Trim(), result.GradeLetter?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            var note = $"Office entered grade {retotalledGradeLetter.Trim()}; the grade computed from {FormatMarks(retotalledMarks)} marks, {result.GradeLetter}, was applied.";
+            request.AdminRemarks = string.IsNullOrWhiteSpace(request.AdminRemarks) ? note : $"{request.AdminRemarks} {note}";
+        }
+
+        request.RetotalledGradeLetter = result.GradeLetter;
+        request.RetotalledObtainedMarks = retotalledMarks;
+        request.Status = RetotalStatus.Completed;
+
+        // Save the marks first: the publish preview below reads them from the database.
+        await context.SaveChangesAsync();
+
+        var publishedUpdated = await RecomputePublishedRecordAsync(request, result, form);
+
+        var confirmed = form.IsResultConfirmed;
+        await auditLogWriter.LogAsync(
+            ActivityTypes.RetotalApplied,
+            $"Retotal request {request.Id} applied to subject result {result.Id}: theory {FormatMarks(previousTheory)} -> {FormatMarks(retotalledMarks)}, grade {previousGrade ?? "-"} -> {result.GradeLetter ?? "-"}"
+            + (publishedUpdated ? "; the published result record was recomputed" : "")
+            + (confirmed ? "; the exam form's result was confirmed" : "") + ".",
+            new
+            {
+                requestId = request.Id,
+                resultId = result.Id,
+                examRegistrationId = form.Id,
+                previousTheory,
+                retotalledMarks,
+                previousGrade,
+                newGrade = result.GradeLetter,
+                publishedRecordUpdated = publishedUpdated,
+                resultWasConfirmed = confirmed,
+                reviewedBy
+            },
+            severity: confirmed ? AuditSeverity.Warning : AuditSeverity.Info,
+            entityName: nameof(RetotalRequest),
+            entityId: request.Id.ToString(),
+            actorUserId: userContext.UserId);
+
+        var message = $"Retotal applied: theory marks {FormatMarks(previousTheory)} -> {FormatMarks(retotalledMarks)}, grade {previousGrade ?? "-"} -> {result.GradeLetter ?? "-"}."
+                      + (publishedUpdated
+                          ? " The student's published result was recomputed."
+                          : " No published result exists for this student and exam yet; the change shows once it is published.")
+                      + (confirmed ? " The exam form's result was confirmed; the retotal overrode the lock and is in the audit log." : "");
+
+        return new RetotalApplyResultDto { Success = true, ResultUpdated = true, PublishedRecordUpdated = publishedUpdated, Message = message };
+    }
+
+    /// <summary>
+    /// A row saved before grading schemes were stored per result has no scheme pinned; pin the
+    /// one marks entry would use (the student's batch scheme for a re-exam, else the schedule's),
+    /// so the regrade reads the same scale as the rest of the marks.
+    /// </summary>
+    private async Task EnsureGradingSchemeAsync(ExamSubjectResult result, ExamRegistration form)
+    {
+        if (result.GradingSchemeId.HasValue || result.SubjectOffering == null)
+            return;
+
+        var programId = result.SubjectOffering.ProgramId;
+        var scheduleId = result.ExamScheduleId ?? form.ExamScheduleId;
+
+        var schedule = await context.ExamSchedules
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => s.Id == scheduleId)
+            .Select(s => new { ExamTypeName = s.ExamType != null ? s.ExamType.Name : null, s.SemesterInstance!.AcademicYearId })
+            .FirstOrDefaultAsync();
+
+        if (schedule?.ExamTypeName != null && StudentDashboardService.IsReExamTypeStatic(schedule.ExamTypeName))
+        {
+            var batchYears = await ExamRegistrationBinder.ResolveBatchAcademicYearIdsAsync(context, [form.Id]);
+            var batchSchemes = await ExamRegistrationBinder.ResolveBatchSchemeIdsAsync(context, programId, batchYears);
+            if (batchSchemes.TryGetValue(form.Id, out var batchScheme) && batchScheme.HasValue)
+            {
+                result.GradingSchemeId = batchScheme.Value;
+                return;
+            }
+        }
+
+        var scheme = gradeCalculationService.ResolveSchemeForProgram(programId, schedule?.AcademicYearId);
+        if (scheme != null)
+            result.GradingSchemeId = scheme.Id;
+    }
+
+    /// <summary>
+    /// When the student's result for this exam is published, recompute their record from the
+    /// marks as publishing would, and update it in place. Returns false when there is no
+    /// published record, or when publishing would not list the student (for example a form
+    /// that is not cleared).
+    /// </summary>
+    private async Task<bool> RecomputePublishedRecordAsync(RetotalRequest request, ExamSubjectResult result, ExamRegistration form)
+    {
+        var scheduleId = result.ExamScheduleId ?? form.ExamScheduleId;
+        var registrationNumber = await context.StudentRegistrations
+            .IgnoreQueryFilters()
+            .Where(s => s.Id == request.StudentRegistrationId)
+            .Select(s => s.RegistrationNumber)
+            .FirstOrDefaultAsync();
+
+        if (string.IsNullOrEmpty(registrationNumber))
+            return false;
+
+        var record = await context.ResultRecords
+            .IgnoreQueryFilters()
+            .Where(r => r.ExamScheduleId == scheduleId && r.RegistrationNumber == registrationNumber && r.CollegeId == form.CollegeId)
+            .OrderBy(r => r.Id)
+            .FirstOrDefaultAsync();
+
+        if (record == null)
+            return false;
+
+        var preview = await publishResultsService.GetPreviewAsync(scheduleId, form.CollegeId);
+        var student = preview?.Students.FirstOrDefault(s => s.ExamRegistrationId == form.Id);
+        if (student == null)
+            return false;
+
+        float? theoryObtained = null, internalObtained = null, practicalObtained = null, totalObtained = null;
+        foreach (var subject in student.Subjects)
+        {
+            if (subject.TheoryMarks.HasValue) theoryObtained = (theoryObtained ?? 0) + subject.TheoryMarks.Value;
+            if (subject.InternalMarks.HasValue) internalObtained = (internalObtained ?? 0) + subject.InternalMarks.Value;
+            if (subject.PracticalMarks.HasValue) practicalObtained = (practicalObtained ?? 0) + subject.PracticalMarks.Value;
+            if (subject.TotalMarks.HasValue) totalObtained = (totalObtained ?? 0) + subject.TotalMarks.Value;
+        }
+
+        record.TheoryObtainedMarks = FormatMarks(theoryObtained);
+        record.InternalObtainedMarks = FormatMarks(internalObtained);
+        record.PracticalObtainedMarks = FormatMarks(practicalObtained);
+        record.TotalObtainedMarks = FormatMarks(totalObtained);
+        record.TotalGradePoints = student.GPA?.ToString("F2");
+        record.Gpa = student.GPA?.ToString("F2");
+        record.Result = student.Result;
+
+        await context.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>The same formatting publishing uses for a result record's marks.</summary>
+    private static string FormatMarks(float? marks)
+    {
+        if (!marks.HasValue) return "";
+        return marks.Value % 1 == 0 ? ((int)marks.Value).ToString() : marks.Value.ToString("F1");
     }
 
     public async Task RejectRetotalRequestAsync(int id, string? adminRemarks, string reviewedBy)

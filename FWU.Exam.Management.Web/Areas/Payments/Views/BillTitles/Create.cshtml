@@ -28,6 +28,12 @@
                     <span asp-validation-for="BillTitleName" class="text-xs text-red-500 mt-1 block"></span>
                 </div>
                 <div>
+                    <label asp-for="Code" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1">Fee Code</label>
+                    <input asp-for="Code" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="e.g., 03/007.1" />
+                    <p class="text-xs text-gray-500 mt-1">The office's fee code from the fee schedule; optional.</p>
+                    <span asp-validation-for="Code" class="text-xs text-red-500 mt-1 block"></span>
+                </div>
+                <div>
                     <label asp-for="Category" class="text-xs sm:text-sm font-medium text-gray-700 block mb-1"></label>
                     <input asp-for="Category" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Enter category" />
                     <span asp-validation-for="Category" class="text-xs text-red-500 mt-1 block"></span>
