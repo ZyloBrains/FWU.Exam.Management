@@ -57,7 +57,28 @@ After the scripts the local copy holds 1,275,625 result rows (669,171 before); 1
 
 ## Comparison of recomputed results with FWUEMIS
 
-Running on the local copy at the time of writing; the totals are added below when it finishes.
+Run on the local copy after the scripts: 6,595 schedule and college pairs in 7 minutes (`Plan/import-runs/2026-12-24-1930-legacy-result-compare-*.csv`, kept locally).
+
+| | Forms |
+| --- | --- |
+| Legacy forms the preview can grade | 250,911 |
+| Without a FWUEMIS SGPA or result status to compare | 29,542 |
+| With no marks (the preview would say Pass on nothing) | 8,613 |
+| Result status equal | 218,944 |
+| Result status differs | 2,425 |
+| SGPA equal | 7,687 |
+| SGPA differs | 55,097 |
+| Forms in pairs that already hold records published from the workbooks | 144,813 |
+
+**Pass or fail agrees on 99 percent of the forms that have a status.** The 2,425 that differ: 1,247 are DNS in FWUEMIS, which the application never produces (open decision 8); 1,081 FWUEMIS passed and the application fails, 540 of them because a component is below its own pass mark (the P2 rule FWUEMIS did not always apply, or a marginal pass) and the rest because the grading scheme mapped to the program marks the student's lowest grade as a fail; 97 FWUEMIS failed and the application passes.
+
+**The SGPA differences are a grading-scheme question, not a marks question.**
+
+- 40,871 of the 55,097 have no computed GPA at all, and 40,000 of those (every one checked) sit in a program and academic year with no `GradingSchemePrograms` row: B.Ed., BBS, B.A. and BBA from academic year 8 (2020) onward are the bulk. Without a scheme the application cannot turn a grade into a point. FWUEMIS held the grade point on every row (`LegacyGradePoint` now carries it: A 4, B 3, C 2, D 1 on the sample forms), so the scale it used is visible per program and year.
+- On the 14,228 forms where both sides have a value, 72,134 subject rows were checked: the application's scheme gives the same point as FWUEMIS on 8,670, a different point on 35,551, and has no definition for the FWUEMIS letter on 27,913. That is the OLD and NEW scheme mapping the P4 document left for the office. Rounding is not the cause: the credit-weighted mean of the FWUEMIS grade points, rounded to two places, equals the FWUEMIS SGPA on 10,946 of the 14,228 forms.
+- FWUEMIS SGPA is the credit-weighted mean of its subject grade points on 60,961 of the 64,495 forms that have one, so once the schemes are mapped the application will reproduce it.
+
+**What follows.** The office maps each program and academic-year range to a grading scheme whose letters and points match the FWUEMIS values now stored on the rows (`LegacyGradePoint` by `GradeLetter`, grouped by program and year, gives the scale directly); then the comparison is rerun. Until then `--publish-missing` would publish records without a GPA for those programs, so it was not run on the local copy. The 144,813 forms in pairs that already hold workbook-published records cannot be republished by the tool (publishing refuses a pair with records it did not write); those pairs keep their published values and the differences list is the office's review material for them.
 
 ## Running it on production
 
@@ -70,4 +91,4 @@ Running on the local copy at the time of writing; the totals are added below whe
 
 ## Left open
 
-The office's review of the differences; decisions 1 to 5 above; the DNS meaning (decision 8) now matters for the comparison, since DNS never equals the application's Pass or Fail. Phase 6 (certificates, convocations, coding, corrections) is next.
+The grading-scheme mapping for the programs and years that have none (roadmap decision 10) and the review of the differences; decisions 1 to 5 above; the DNS meaning (decision 8) now matters for the comparison, since DNS never equals the application's Pass or Fail. Phase 6 (certificates, convocations, coding, corrections) is next.
