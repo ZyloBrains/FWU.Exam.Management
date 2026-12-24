@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Entities.Colleges;
 using FWU.Exam.Management.Domain.Entities.Exams;
@@ -439,6 +439,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             .HasIndex(er => er.SemesterEnrollmentId)
             .HasFilter("[SemesterEnrollmentId] IS NOT NULL");
 
+        // The FWUEMIS form a row stands for (Phase 4 import); looked up by the import and the
+        // reconciliation, one legacy form per application form.
+        builder.Entity<ExamRegistration>()
+            .HasIndex(er => er.LegacyExamRegistrationId)
+            .HasFilter("[LegacyExamRegistrationId] IS NOT NULL");
+
         // The student an exam form belongs to. Restrict: a student with exam forms
         // cannot be deleted out from under their marks.
         builder.Entity<ExamRegistration>()
@@ -719,6 +725,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
         builder.Entity<ExamSubjectResult>()
             .HasIndex(esr => new { esr.ExamScheduleId, esr.SubjectOfferingId, esr.IsActive })
             .HasFilter("[ExamScheduleId] IS NOT NULL");
+
+        // The FWUEMIS marks row a result stands for (Phase 5 import), and the two decimals it
+        // carries as history.
+        builder.Entity<ExamSubjectResult>()
+            .HasIndex(esr => esr.LegacyExamSubjectMarksId)
+            .HasFilter("[LegacyExamSubjectMarksId] IS NOT NULL");
+        builder.Entity<ExamSubjectResult>().Property(esr => esr.LegacyGradePoint).HasPrecision(5, 2);
+        builder.Entity<ExamSubjectResult>().Property(esr => esr.LegacyThreshold).HasPrecision(8, 2);
 
         // Marksheets, admit cards and the student dashboard look results up by
         // registration alone. This index must stay unfiltered: with a filter on

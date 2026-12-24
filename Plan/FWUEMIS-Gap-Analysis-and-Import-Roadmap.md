@@ -180,7 +180,7 @@ Check: counts equal, every legacy ID present in the map.
 
 Check: fill rates within 1% of FWUEMIS for every column; every student with a transcript in FWUEMIS has father and mother names.
 
-### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks)
+### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks) · **run on the local copy and on production 24 Dec 2026**, see `docs/fwuemis-import/Phase4-exam-forms.md` (the plan below changed: two layers of forms existed here, program is part of the key, and the symbol column's unique index limits step 2)
 
 1. Build `legacy.ExamRegistrationMap`. Match on symbol number (either new column) plus academic year plus year/part (semester) plus exam type plus program. For the 42,396 symbols reused across years this is the only safe key. Report every legacy form with zero or more than one candidate.
 2. Normalise: copy `ExamRollNumber` into `SymbolNumber` where `SymbolNumber` is null (248,899 rows); list the 102 forms with neither.
@@ -190,7 +190,7 @@ Check: fill rates within 1% of FWUEMIS for every column; every student with a tr
 
 Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero forms without a student link among mapped rows, SGPA present on 190,756 or more forms.
 
-### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year)
+### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year) · **run on the local copy and on production 24 Dec 2026**, see `docs/fwuemis-import/Phase5-subject-marks.md`
 
 1. Build `legacy.SubjectDetailMap`: SubjectDetailID → SubjectOfferingId choosing the offering whose curriculum version matches the student's batch; create offerings where none match (expect a few hundred). Report fan-out cases.
 2. For each academic year (14 runs of roughly 80,000 rows), set-based insert from `FWUEMIS.dbo.ExamSubjectAndMarksRegistration` into `ExamSubjectResults` through the two maps:
@@ -247,6 +247,8 @@ In priority order, because the office cannot stop issuing documents:
 5. Marginal pass and threshold moderation: keep as history only, or implement.
 6. Whether roll coding continues in the new application.
 7. Who confirms the SGPA and result-status differences found in Phase 5 step 4 before anything is published.
+9. Phase 4: whether the 1,081 active placeholder forms whose symbol differs from the FWUEMIS symbol are retired now that their legacy forms were inserted; whether the 3,697 forms sitting in the other office move; whether `SymbolNumber` stays globally unique (FWUEMIS reused 42,396 symbols across years; the code reads `ExamRollNumber` as the fallback).
+10. Phase 5: production carries none of the FWU grading schemes and program assignments that the development seeder built (`Migrations/Prod_SeedGradingSchemes.sql` carries them over; the office confirms before it runs, since it changes how every result is graded there). Then: the grading scheme for the programs and academic years that have no `GradingSchemePrograms` row (B.Ed., BBS, B.A., BBA from 2020 onward, about 40,000 legacy forms): without one the application computes no SGPA for them. The FWUEMIS grade points are on every imported row (`LegacyGradePoint`), so the scale per program and year can be read off the data; see `docs/fwuemis-import/Phase5-subject-marks.md`.
 8. What `DNS` means and when the office sets it: 1,249 of the 1,250 DNS forms have graded subjects and 1,017 carry an `INC` subject, so it is not "did not sit" (evidence in `docs/fwuemis-parity/P2-component-pass-rule.md`).
 
 ## 7. Verification checklist used after every phase

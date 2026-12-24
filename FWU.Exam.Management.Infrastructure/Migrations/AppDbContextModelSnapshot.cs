@@ -1240,11 +1240,39 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<bool?>("IsAppliedByStudent")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsBack")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsResultConfirmed")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsSupplementary")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsWithHeld")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LegacyDivision")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("LegacyExamRegistrationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LegacyExamScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LegacyPart")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("LegacyResultStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("LegacyYear")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<int?>("ProgramsId")
                         .HasColumnType("int");
@@ -1300,6 +1328,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.HasIndex("CollegeId");
 
                     b.HasIndex("ExamCenterId");
+
+                    b.HasIndex("LegacyExamRegistrationId")
+                        .HasFilter("[LegacyExamRegistrationId] IS NOT NULL");
 
                     b.HasIndex("ProgramsId");
 
@@ -1789,6 +1820,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("nvarchar(3)");
 
+                    b.Property<string>("GradeLetterInternal")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("GradeLetterPractical")
                         .HasMaxLength(5)
                         .HasColumnType("nvarchar(5)");
@@ -1802,6 +1837,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.Property<int>("InternalMarkStatus")
                         .HasColumnType("int");
+
+                    b.Property<float?>("InternalMarksDeviated")
+                        .HasColumnType("real");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1829,6 +1867,24 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.Property<DateTime?>("LastStatusSyncDateTime")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("LedgerRowIndex")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LegacyExamSubjectMarksId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LegacyGradePoint")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("LegacyRemark")
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
+
+                    b.Property<decimal?>("LegacyThreshold")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
 
                     b.Property<int>("MarkStatus")
                         .HasColumnType("int");
@@ -1881,6 +1937,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.HasIndex("ExamTypeId");
 
                     b.HasIndex("GradingSchemeId");
+
+                    b.HasIndex("LegacyExamSubjectMarksId")
+                        .HasFilter("[LegacyExamSubjectMarksId] IS NOT NULL");
 
                     b.HasIndex("SubjectOfferingId");
 

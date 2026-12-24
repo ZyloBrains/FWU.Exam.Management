@@ -26,8 +26,21 @@ The scripts in this folder move the remaining FWUEMIS data into the application 
 | `01_Reconciliation.sql` | 0 | Read-only comparison of `legacy.*` with the application tables: counts, fill rates, what is not yet carried over, orphans, a 25-student sample. |
 | `Run-Reconciliation.ps1` | 0 | Runs the reconciliation and writes it as Markdown to `Plan/import-runs/`. |
 | `03*_*.sql` | 3 | The student master: missing registrations and admissions, guardians, addresses, qualifications, remaining student and admission fields. |
+| `04a_ExamRegistrationMap.sql` | 4 | The exam form map and the key view `legacy.vExamRegistrationKey`: a legacy form to its workbook form by symbol, program, academic year, exam type and semester (`twin`), else to the placeholder form with its own id (`id`). |
+| `04b_DeactivateDuplicatePlaceholderForms.sql` | 4 | Deactivates the placeholder forms made redundant by a twin, when they carry no marks, hall ticket or retotal request; lists the rest (`legacy.ExamRegistrationDuplicate`). |
+| `04e_PlaceFormsInProgramSchedules.sql` | 4 | Moves the placeholder-only forms into the per-program, per-college schedule, creating semester instances and schedules only where none exists (`legacy.ExamRegistrationMove`). |
+| `04f_InsertMissingForms.sql` | 4 | Inserts the legacy forms that have no application form at all (`inserted`). |
+| `04c_FormSymbols.sql` | 4 | Fills `SymbolNumber` from `ExamRollNumber` where the unique index allows it. |
+| `04d_FormStudentLinksAndLegacyFields.sql` | 4 | Links every mapped form to its student and carries the FWUEMIS fields onto it (legacy ids, year and part, result status, back paper, SGPA, attendance, remarks). |
 
-Later phases (4 exam forms, 5 subject marks, 6 certificates and convocations) add their scripts here with the same numbering.
+| `05a_SubjectDetailMap.sql` | 5 | The subject map (legacy subject to the subject offering results already use for that program, semester and code; creates the 83 offerings and 40 catalog subjects that had none) and the parsed-marks view `legacy.vLegacyMarks`. |
+| `05b_MarksOnTwinForms.sql` | 5 | On the forms mapped to a workbook form: maps each legacy marks row to the existing result row of the same subject code, fills empty columns, records every differing value in `legacy.MarksDifference`, inserts the rows the workbook lacked. |
+| `05c_MarksOnPlaceholderAndInsertedForms.sql` | 5 | On the placeholder and inserted forms: inserts the subject result rows from the legacy marks, one transaction per academic year, resumable. |
+| `05d_ImportBatches.sql` | 5 | One result-import batch row per office and academic year for provenance (`FWUEMIS-DB-<year>-T<tenant>`); `legacy.MarksMap` is the row-level trail. |
+| `05e_LegacyFormStatusAndTokenStatuses.sql` | 5 | Sets the placeholder forms to Registered so publishing sees them, and gives token-graded rows (Abs, Exp, NQ, WH) left as Normal by the P1 migration their status. |
+| `05f_StampGradingSchemes.sql` | 5 | Gives the imported result rows the grading scheme assigned to their program and year, where `GradingSchemePrograms` has one (production received the schemes after the import; see `Migrations/Prod_SeedGradingSchemes.sql`). |
+
+Phase 4 runs in the order 04a, 04b, 04e, 04f, 04c, 04d; Phase 5 in the order 05a to 05f (05f after `Migrations/Prod_SeedGradingSchemes.sql` and `Prod_SeedDivisionRules.sql`), then the comparison and backfill tool (`dotnet run --project FWU.Exam.Management.Web -c Release -- --legacy-result-compare [--publish-missing]`, see `docs/fwuemis-import/Phase5-subject-marks.md`). Phase 6 (certificates and convocations) adds its scripts here with the same numbering.
 
 ## Conventions
 
