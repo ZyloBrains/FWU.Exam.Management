@@ -38,8 +38,9 @@ The scripts in this folder move the remaining FWUEMIS data into the application 
 | `05c_MarksOnPlaceholderAndInsertedForms.sql` | 5 | On the placeholder and inserted forms: inserts the subject result rows from the legacy marks, one transaction per academic year, resumable. |
 | `05d_ImportBatches.sql` | 5 | One result-import batch row per office and academic year for provenance (`FWUEMIS-DB-<year>-T<tenant>`); `legacy.MarksMap` is the row-level trail. |
 | `05e_LegacyFormStatusAndTokenStatuses.sql` | 5 | Sets the placeholder forms to Registered so publishing sees them, and gives token-graded rows (Abs, Exp, NQ, WH) left as Normal by the P1 migration their status. |
+| `05f_StampGradingSchemes.sql` | 5 | Gives the imported result rows the grading scheme assigned to their program and year, where `GradingSchemePrograms` has one (production received the schemes after the import; see `Migrations/Prod_SeedGradingSchemes.sql`). |
 
-Phase 4 runs in the order 04a, 04b, 04e, 04f, 04c, 04d; Phase 5 in the order 05a to 05e, then the comparison and backfill tool (`dotnet run --project FWU.Exam.Management.Web -c Release -- --legacy-result-compare [--publish-missing]`, see `docs/fwuemis-import/Phase5-subject-marks.md`). Phase 6 (certificates and convocations) adds its scripts here with the same numbering.
+Phase 4 runs in the order 04a, 04b, 04e, 04f, 04c, 04d; Phase 5 in the order 05a to 05f (05f after `Migrations/Prod_SeedGradingSchemes.sql` and `Prod_SeedDivisionRules.sql`), then the comparison and backfill tool (`dotnet run --project FWU.Exam.Management.Web -c Release -- --legacy-result-compare [--publish-missing]`, see `docs/fwuemis-import/Phase5-subject-marks.md`). Phase 6 (certificates and convocations) adds its scripts here with the same numbering.
 
 ## Conventions
 
