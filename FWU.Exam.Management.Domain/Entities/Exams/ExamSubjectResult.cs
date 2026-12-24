@@ -1,4 +1,4 @@
-using FWU.Exam.Management.Domain.Entities.Subjects;
+﻿using FWU.Exam.Management.Domain.Entities.Subjects;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using System.ComponentModel;
@@ -82,6 +82,40 @@ public class ExamSubjectResult : IAuditable, ITenantScoped
     [MaxLength(5)]
     [Display(Name = "Grade Letter Practical")]
     public string? GradeLetterPractical { get; set; }
+
+    // ---- Carried from FWUEMIS by the Phase 5 import (docs/fwuemis-import). History the
+    // application does not compute itself; the live grade and marks columns above are what
+    // grading and publishing read.
+
+    /// <summary>FWUEMIS ExamSubjectAndMarksRegistrationID of the row this result stands for; null for rows made here.</summary>
+    [Display(Name = "Legacy Marks Row Id")]
+    public int? LegacyExamSubjectMarksId { get; set; }
+
+    /// <summary>FWUEMIS internal-assessment grade letter (beside the theory and practical ones above).</summary>
+    [MaxLength(10)]
+    [Display(Name = "Internal Grade")]
+    public string? GradeLetterInternal { get; set; }
+
+    /// <summary>FWUEMIS grade point of the subject as recorded there.</summary>
+    [Display(Name = "Legacy Grade Point")]
+    public decimal? LegacyGradePoint { get; set; }
+
+    /// <summary>FWUEMIS Rem: INC (incomplete), * or ** (ledger footnotes).</summary>
+    [MaxLength(6)]
+    [Display(Name = "Legacy Remark")]
+    public string? LegacyRemark { get; set; }
+
+    /// <summary>FWUEMIS threshold moderation value on the subject, where the office applied one.</summary>
+    [Display(Name = "Legacy Threshold")]
+    public decimal? LegacyThreshold { get; set; }
+
+    /// <summary>FWUEMIS internal marks after deviation adjustment.</summary>
+    [Display(Name = "Internal Marks Deviated")]
+    public float? InternalMarksDeviated { get; set; }
+
+    /// <summary>FWUEMIS position of the subject in the ledger row.</summary>
+    [Display(Name = "Ledger Row Index")]
+    public int? LedgerRowIndex { get; set; }
 
     [MaxLength(255)]
     [Display(Name = "Remarks")]

@@ -190,7 +190,7 @@ Check: fill rates within 1% of FWUEMIS for every column; every student with a tr
 
 Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero forms without a student link among mapped rows, SGPA present on 190,756 or more forms.
 
-### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year)
+### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year) · **run on the local copy 24 Dec 2026**, see `docs/fwuemis-import/Phase5-subject-marks.md`
 
 1. Build `legacy.SubjectDetailMap`: SubjectDetailID → SubjectOfferingId choosing the offering whose curriculum version matches the student's batch; create offerings where none match (expect a few hundred). Report fan-out cases.
 2. For each academic year (14 runs of roughly 80,000 rows), set-based insert from `FWUEMIS.dbo.ExamSubjectAndMarksRegistration` into `ExamSubjectResults` through the two maps:

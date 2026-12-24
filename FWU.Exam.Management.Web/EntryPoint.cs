@@ -1,10 +1,11 @@
-using FWU.Exam.Management.Domain.Entities;
+﻿using FWU.Exam.Management.Domain.Entities;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure;
 using FWU.Exam.Management.Infrastructure.Services;
 using FWU.Exam.Management.Infrastructure.Services.Permissions;
 using FWU.Exam.Management.Application.Interfaces;
+using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Web.Data.Seeders;
 using FWU.Exam.Management.Web.Helpers;
 using FWU.Exam.Management.Web.Authorization;
@@ -47,6 +48,11 @@ public partial class EntryPoint
             .CreateLogger();
 
         var builder = WebApplication.CreateBuilder(args);
+
+        // Maintenance runs (--legacy-result-compare) may name another database on the command line.
+        var connectionOverride = ArgumentValue(args, "--connection");
+        if (!string.IsNullOrWhiteSpace(connectionOverride))
+            builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionOverride;
 
         builder.Host.UseSerilog();
 
@@ -363,7 +369,17 @@ public partial class EntryPoint
         builder.Services.AddScoped<ISubjectTriplicateService, SubjectTriplicateService>();
         builder.Services.AddScoped<IAttendanceSheetService, AttendanceSheetService>();
         builder.Services.AddScoped<IDuplicateRecordsReportService, DuplicateRecordsReportService>();
+        builder.Services.AddScoped<ILegacyResultComparisonService, LegacyResultComparisonService>();
         var app = builder.Build();
+
+        // FWUEMIS import, Phase 5 step 4 and 5: compare the computed results of the legacy forms
+        // with what FWUEMIS recorded and, with --publish-missing, publish the pairs that have no
+        // result record. Runs before the seeders and never starts the web server.
+        if (args.Contains("--legacy-result-compare", StringComparer.OrdinalIgnoreCase))
+        {
+            await RunLegacyResultCompareAsync(app.Services, args);
+            return;
+        }
 
         if (app.Environment.IsDevelopment())
         {
@@ -461,6 +477,90 @@ public partial class EntryPoint
         app.MapRazorPages();
 
         app.Run();
+    }
+
+    /// <summary>The value after a named argument, or null.</summary>
+    private static string? ArgumentValue(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        return null;
+    }
+
+    /// <summary>
+    /// Runs the legacy result comparison over every schedule and college that holds FWUEMIS
+    /// forms, under the central office's tenant context (as the seeders run), and writes two
+    /// CSV files under Plan/import-runs: the per-pair summaries and the per-form differences.
+    /// The files name no student. --publish-missing also publishes the pairs without records;
+    /// --published-by names the user recorded on them (default "fwuemis-import"); --limit N stops
+    /// after the first N pairs (a smoke run); --connection names another database.
+    /// </summary>
+    private static async Task RunLegacyResultCompareAsync(IServiceProvider appServices, string[] args)
+    {
+        var publishMissing = args.Contains("--publish-missing", StringComparer.OrdinalIgnoreCase);
+        var publishedBy = ArgumentValue(args, "--published-by") ?? "fwuemis-import";
+        int? limit = int.TryParse(ArgumentValue(args, "--limit"), out var parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
+
+        using var scope = appServices.CreateScope();
+        var serviceProvider = scope.ServiceProvider;
+        var tenantContext = serviceProvider.GetRequiredService<ITenantContext>();
+        tenantContext.SetTenant(1, "OCE", TenantType.Central);
+
+        var service = serviceProvider.GetRequiredService<ILegacyResultComparisonService>();
+        var started = DateTime.Now;
+        Console.WriteLine($"Legacy result comparison started {started:yyyy-MM-dd HH:mm}; publish missing: {publishMissing}.");
+
+        var run = await service.RunAllAsync(publishMissing, publishedBy, message => Console.WriteLine($"  {message}"), limit);
+
+        var runsDir = FindImportRunsDirectory();
+        var stamp = $"{started:yyyy-MM-dd-HHmm}-legacy-result-compare";
+        var summaryPath = Path.Combine(runsDir, $"{stamp}-summary.csv");
+        var differencesPath = Path.Combine(runsDir, $"{stamp}-differences.csv");
+
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var summary = new System.Text.StringBuilder();
+        summary.AppendLine("ExamScheduleId,CollegeId,ExamScheduleName,CollegeName,FormsCompared,SgpaEqual,SgpaDiffers,ResultEqual,ResultDiffers,WithoutLegacyValues,NotInPreview,WithoutMarks,ConfirmedCount,NotPublishedHereCount,HasPublishedRecords,PublishAttempted,Published,RecordsCreated,PublishMessage,Error");
+        foreach (var s in run.Summaries)
+            summary.AppendLine(string.Join(",", Csv(s.ExamScheduleId), Csv(s.CollegeId), Csv(s.ExamScheduleName), Csv(s.CollegeName),
+                Csv(s.FormsCompared), Csv(s.SgpaEqual), Csv(s.SgpaDiffers), Csv(s.ResultEqual), Csv(s.ResultDiffers), Csv(s.WithoutLegacyValues),
+                Csv(s.NotInPreview), Csv(s.WithoutMarks), Csv(s.ConfirmedCount), Csv(s.NotPublishedHereCount), Csv(s.HasPublishedRecords), Csv(s.PublishAttempted),
+                Csv(s.Published), Csv(s.RecordsCreated), Csv(s.PublishMessage), Csv(s.Error)));
+        await File.WriteAllTextAsync(summaryPath, summary.ToString());
+
+        var differences = new System.Text.StringBuilder();
+        differences.AppendLine("ExamRegistrationId,LegacyExamRegistrationId,ExamScheduleId,CollegeId,SymbolNumber,LegacySgpa,ComputedGpa,LegacyResultStatus,ComputedResult,Reason");
+        foreach (var d in run.Differences)
+            differences.AppendLine(string.Join(",", Csv(d.ExamRegistrationId), Csv(d.LegacyExamRegistrationId), Csv(d.ExamScheduleId), Csv(d.CollegeId),
+                Csv(d.SymbolNumber), Csv(d.LegacySgpa), Csv(d.ComputedGpa?.ToString("0.00", inv)), Csv(d.LegacyResultStatus), Csv(d.ComputedResult), Csv(d.Reason)));
+        await File.WriteAllTextAsync(differencesPath, differences.ToString());
+
+        Console.WriteLine($"Pairs: {run.Targets}; forms compared: {run.FormsCompared}; SGPA equal {run.SgpaEqual}, differs {run.SgpaDiffers}; " +
+                          $"status equal {run.ResultEqual}, differs {run.ResultDiffers}; without legacy values {run.WithoutLegacyValues}; " +
+                          $"not in preview {run.NotInPreview}; without marks {run.WithoutMarks}; errors {run.Errors}.");
+        if (publishMissing)
+            Console.WriteLine($"Published {run.Published} pair(s), {run.RecordsCreated} record(s); refused {run.PublishRefused}.");
+        Console.WriteLine($"Summary: {summaryPath}");
+        Console.WriteLine($"Differences: {differencesPath}");
+        Console.WriteLine($"Finished {DateTime.Now:yyyy-MM-dd HH:mm}, {(DateTime.Now - started).TotalMinutes:0.0} min.");
+
+        static string Csv(object? value)
+        {
+            if (value == null) return "";
+            var text = value is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : value.ToString() ?? "";
+            return text.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + text.Replace("\"", "\"\"") + "\"" : text;
+        }
+    }
+
+    /// <summary>Plan/import-runs of the repository, found by walking up from the working directory; created when missing.</summary>
+    private static string FindImportRunsDirectory()
+    {
+        var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "Plan")))
+            dir = dir.Parent;
+        var runs = Path.Combine((dir ?? new DirectoryInfo(Directory.GetCurrentDirectory())).FullName, "Plan", "import-runs");
+        Directory.CreateDirectory(runs);
+        return runs;
     }
 
     private static async Task RunSeederAsync(IServiceProvider appServices, Func<IServiceProvider, Task> seeder)

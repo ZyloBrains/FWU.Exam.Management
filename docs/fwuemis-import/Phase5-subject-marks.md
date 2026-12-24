@@ -1,0 +1,73 @@
+# Import phase 5 · Subject marks: the main import
+
+Phase 5 brings the FWUEMIS subject marks (`ExamSubjectAndMarksRegistration`, 1,136,240 rows) onto the application's exam forms as `ExamSubjectResults` rows, records every disagreement with what the workbook import had already written, gives the import its provenance on the Result Import page, and adds a tool that recomputes each legacy student's SGPA and pass/fail with the application's own publishing logic, compares them with the FWUEMIS values, and publishes `ResultRecords` where none exist. Run on the local copy of production on 24 December 2026; not yet run on production.
+
+The roadmap is [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md); the scripts and their README are in [Migrations/LegacyImport](../../Migrations/LegacyImport/README.md). Phase 4 is in [Phase4-exam-forms.md](Phase4-exam-forms.md).
+
+## What the analysis found
+
+- **The workbook forms already carry their marks.** On the 117,789 forms Phase 4 mapped to a workbook twin, FWUEMIS has 504,797 marks rows and the application 504,797 result rows; 503,832 pair up by subject code, and on those pairs only 2 theory marks and 31 grade letters disagree. For these forms Phase 5 ties rows together and fills gaps; it inserts almost nothing.
+- **The placeholder and inserted forms carry almost none.** 630,452 legacy rows against 27,037 existing. This is the import proper.
+- **Subject offerings are duplicated.** 21,777 offerings for 2,464 legacy subjects: the earlier import created the same offering 6 to 20 times for most subjects and 19,718 of them no result uses. 83 legacy subjects (12,657 marks rows) had no offering for their program and semester at all.
+- **Marks are text.** `07` beside `7`, the tokens `Abs`, `Exp`, `NQ`, one `Av`, and blanks; 283,008 rows graded F, 74,600 with no grade letter; `Rem` holds `INC` on 323,520 rows and the ledger footnotes `*` and `**`.
+- **Publishing cannot see the placeholders.** 82,373 legacy forms carried workflow status 0 or Pending, which the publish preview, and so the marksheet, skip. FWUEMIS has no verification flag at all (NULL on every form).
+- **The P1 migration left token-graded rows as Normal.** 27,102 existing rows have the grade letter `Abs`, `Exp` or `NQ` with no theory mark but `MarkStatus` Normal.
+
+## What changed
+
+**Schema.** Migration `20261224133148_AddLegacyMarksFields`: seven nullable columns on `ExamSubjectResults`: `LegacyExamSubjectMarksId`, `GradeLetterInternal`, `LegacyGradePoint`, `LegacyRemark`, `LegacyThreshold`, `InternalMarksDeviated`, `LedgerRowIndex`, and a filtered index on the first. No existing row changes.
+
+**Scripts**, in run order, each idempotent (the second pass on the local copy wrote nothing):
+
+| Script | What it did on the local copy |
+| --- | --- |
+| `05a_SubjectDetailMap.sql` | `legacy.SubjectDetailMap`: every one of the 2,464 legacy subjects mapped to an offering by program, semester (the Phase 4 rule) and code, preferring the offering results already use (1,240), else the lowest active id (856), else the single candidate (285). 40 catalog subjects and 83 offerings created for the subjects that had none. The view `legacy.vLegacyMarks` parses the text marks: numbers to numbers, `Abs`/`Ab`/`Av` to Absent, `Exp` to Expelled, `NQ` to Not Qualified, `WH` to Withheld, the `IsAbsent` and `IsNQ` bits folded in, blanks to null. |
+| `05b_MarksOnTwinForms.sql` | On the twin forms: 503,832 legacy rows tied to their existing result row (`legacy.MarksMap` 'existing'), empty columns filled (theory grade on 489,669, internal grade on 179,920, legacy grade point on 503,468, remark on 183,890, ledger index on 6,624, remarks on 360,617), 965 rows the workbooks lacked inserted, and 24,068 disagreements written to `legacy.MarksDifference`: 2 theory marks, 31 grade letters, 24,035 statuses (the token-graded rows below). The application's value always stays. |
+| `05c_MarksOnPlaceholderAndInsertedForms.sql` | On the other forms, one transaction per FWUEMIS academic year: 605,489 result rows inserted and 24,910 existing rows tied and filled; 5 duplicate-code pairs mapped to one row; 0 skipped for a confirmed form or a missing offering. Inserted rows by status: Normal 587,583, Absent 16,766, Expelled 908, Not Qualified 232. 47 seconds locally. |
+| `05d_ImportBatches.sql` | 27 `ExamResultImportBatches` rows, one per office and FWUEMIS academic year (`FWUEMIS-DB-2025-T1` and the like), so the Result Import page shows where the marks came from. No per-row import rows: `legacy.MarksMap` is the row-level trail. |
+| `05e_LegacyFormStatusAndTokenStatuses.sql` | 82,373 placeholder forms set to Registered, the status the workbook forms carry, so publishing sees them; 26,695 token-graded rows given the status their grade letter says. 1,274 token-graded rows keep Normal because they hold a numeric mark beside the token. |
+
+After the scripts the local copy holds 1,275,625 result rows (669,171 before); 1,135,201 of the 1,136,240 legacy rows are mapped. The 1,039 that are not cannot be: 948 belong to forms that do not exist in FWUEMIS itself and 91 to subjects that do not exist there. Every result row has an offering and an active form.
+
+**Comparison and backfill tool** (`LegacyResultComparisonService`, run with `dotnet run --project FWU.Exam.Management.Web -c Release -- --legacy-result-compare [--publish-missing] [--limit N] [--connection "<string>"]`). For every (schedule, college) pair that holds legacy forms it runs the publish preview, matches each legacy form, compares the computed GPA (rounded to two places) with the FWUEMIS SGPA and the computed Pass/Fail with the FWUEMIS result status, and writes two CSV files under `Plan/import-runs/` (gitignored): one line per pair and one line per differing form, with symbol numbers but no names. With `--publish-missing` it publishes the pairs that have no `ResultRecords` row at all, through `PublishResultsAsync`, so the confirmation lock and the double-entry check apply as they do in the UI. 8 tests in `LegacyResultComparisonTests`.
+
+## Why this way
+
+- **Tie, fill, never overwrite.** The workbook rows are what the office has been publishing from; FWUEMIS is the older record. Where both hold a value and disagree, the pair goes to `legacy.MarksDifference` for the office and nothing changes. Where the application is empty, FWUEMIS fills it.
+- **The offering results already use.** With up to 20 identical offerings per subject, choosing the one the form's schedule already uses keeps every form's marks on one offering, which is what grading, the ledger and publishing group by. Publishing only grades offerings of the schedule's program and semester, which the map key guarantees.
+- **One transaction per year.** 630,000 inserts in one transaction would hold a large log on the Standard tier; per year the log stays small and an interrupted run resumes where it stopped, because a legacy row in the map is skipped.
+- **Registered, not Pending.** FWUEMIS accepted every form it holds and has no verification column. Leaving the placeholders Pending would hide 82,373 students' results from publishing and the marksheet for no reason in the data.
+- **Statuses from tokens.** A row the office graded `Abs` with no mark was an absence in FWUEMIS; the P1 rules treat Absent as a fail with 0 points, which is what the office's own ledger showed. Only rows with no numeric mark and no status at all are changed.
+- **Comparison through the publish preview.** Recomputing SGPA in SQL would be a second implementation of the grading rules; the preview is the one the office publishes from, so a difference it reports is a real divergence between the systems' rules or data.
+
+## Decisions taken, for the office to confirm
+
+1. The application's value wins over FWUEMIS wherever both exist; the 33 mark and grade disagreements on the workbook forms are in `legacy.MarksDifference`.
+2. `Av` (1 row) is treated as Absent.
+3. The 3,590 legacy forms that have marks on both a placeholder and a workbook form keep both; the placeholder is inactive only when it carried nothing.
+4. Confirmation (`IsResultConfirmed`) is still not set from FWUEMIS; it follows the office's review of the comparison.
+5. Grade points are not recomputed into the stored rows; the application computes them from its grading schemes at publish time. 348,421 inserted rows have no stored grading scheme because no scheme is mapped to their program and year; grading falls back to the program-wide scheme.
+
+## How it was checked
+
+- Every script ran twice on the local copy; the second pass inserted, mapped and filled nothing (`legacy.ImportRun` rows 33 to 68).
+- Three workers developed on separate restored copies against provisional maps; the integration run above is on the main copy with the real maps.
+- The reconciliation gained three Phase 5 sections; the local after report is `Plan/import-runs/2026-12-24-1930-local-after-phase5.md`.
+- The solution builds in Release and the full suite passes: 944 tests.
+
+## Comparison of recomputed results with FWUEMIS
+
+Running on the local copy at the time of writing; the totals are added below when it finishes.
+
+## Running it on production
+
+1. Copy the database. Scale it above S0 for the run: 05c alone writes 605,000 rows.
+2. `FWU.Exam.Management.Infrastructure/Data/Migrations/20261224133148_AddLegacyMarksFields.sql`.
+3. The reconciliation for the baseline.
+4. `05a`, `05b`, `05c`, `05d`, `05e` in that order; `05c` can be re-run after an interruption.
+5. The reconciliation again; the Phase 5 sections should match the figures above.
+6. The comparison tool without `--publish-missing`, then the office reviews the differences; `--publish-missing` afterwards.
+
+## Left open
+
+The office's review of the differences; decisions 1 to 5 above; the DNS meaning (decision 8) now matters for the comparison, since DNS never equals the application's Pass or Fail. Phase 6 (certificates, convocations, coding, corrections) is next.
