@@ -1,0 +1,39 @@
+# FWUEMIS legacy import
+
+The scripts in this folder move the remaining FWUEMIS data into the application database by the phases of [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md). Everything runs inside the target database: production is Azure SQL Database, which cannot query another database, so the FWUEMIS tables are first copied into the target as `legacy.<Table>` staging tables, and every script reads only `legacy.*` and the application tables.
+
+## How it works
+
+1. **Stage.** `Load-LegacyStaging.ps1` copies the FWUEMIS tables into `legacy.*` in the target database (drop and recreate, same columns, bulk copy). Run it from any machine that can reach both the FWUEMIS server and the target.
+2. **Bookkeeping.** `00_CreateLegacyMaps.sql` creates `legacy.ImportRun` and the id map tables, and fills the reference maps that need no decision (districts, local levels, boards, previous levels, ethnic groups, genders, academic years per tenant).
+3. **Baseline.** `Run-Reconciliation.ps1` runs `01_Reconciliation.sql` and writes the report to `Plan/import-runs/`. Run it before and after every phase. The report names real students (the sample), so the folder ignores the reports in git; keep them with the office records of the run.
+4. **Import, in order.** The numbered scripts of each phase, each in one transaction, each idempotent: a script writes the legacy id and the new id of every row it creates or matches into its map table, and skips rows already mapped. Running a script twice changes nothing the second time.
+5. **Delta on the freeze date.** Restore the final FWUEMIS backup, run the loader again (fresh `legacy.*` copy), then run `00_` and every import script again: only rows that are new in FWUEMIS are added. Run the reconciliation and compare with the previous report.
+
+## Running against production (Azure SQL)
+
+- Restore the FWUEMIS backup on any SQL Server the operator's machine can reach (LocalDB is enough).
+- Run `Load-LegacyStaging.ps1` with `-SourceConnectionString` pointing at that server and `-TargetConnectionString` pointing at the Azure database. With Active Directory sign-in pass the access token as `-TargetAccessToken` (for example `az account get-access-token --resource https://database.windows.net/ --query accessToken -o tsv`); the account needs `db_ddladmin` and `db_datawriter`. About 1.6 million rows in 50 tables: on the Basic tier the 24 December 2026 run took about 50 minutes, most of it the subject-marks table.
+- Run the scripts in the order below, each in full. `sqlcmd -S <server> -d <database> -G -i <script> -I` works for an interactive sign-in; with a token, any client that splits on `GO` and runs the batches over one connection does (`Run-Reconciliation.ps1` takes the same `-TargetAccessToken`). Every script prints its counts at the end and writes a `legacy.ImportRun` row.
+- Take a database backup (or a copy) before the first import script of a phase. The scripts never delete or overwrite an application row, but a backup makes any phase reversible in one step.
+
+## Scripts
+
+| Script | Phase | What it does |
+| --- | --- | --- |
+| `Load-LegacyStaging.ps1` | 0 | Copies the 50 FWUEMIS source tables into `legacy.*` (drop and recreate, bulk copy). |
+| `00_CreateLegacyMaps.sql` | 0 | Creates `legacy.ImportRun`, the map tables and `legacy.vImportStatus`; fills the district, local level, board, previous level, ethnic group, gender and academic year maps; lists what did not match. |
+| `01_Reconciliation.sql` | 0 | Read-only comparison of `legacy.*` with the application tables: counts, fill rates, what is not yet carried over, orphans, a 25-student sample. |
+| `Run-Reconciliation.ps1` | 0 | Runs the reconciliation and writes it as Markdown to `Plan/import-runs/`. |
+| `03*_*.sql` | 3 | The student master: missing registrations and admissions, guardians, addresses, qualifications, remaining student and admission fields. |
+
+Later phases (4 exam forms, 5 subject marks, 6 certificates and convocations) add their scripts here with the same numbering.
+
+## Conventions
+
+- **Map tables** (`legacy.<Entity>Map`): `LegacyId` (the FWUEMIS primary key), `NewId` (the application id), `MatchedBy` (how the row was matched: `id`, `name`, `inserted`, and so on), `RunId`, `CreatedAt`. A script matches first, inserts only what has no match, and records both. `legacy.AcademicYearMap` is keyed by legacy id and tenant, because the application keeps academic years per office.
+- **Import runs** (`legacy.ImportRun`): one row per script execution with phase, script, start and finish, rows affected and notes. A script that finds nothing to do still writes a run.
+- **No deletes, no overwrites.** Scripts add rows and fill empty columns. A value already in the application is never replaced; differences are reported, not resolved, by the scripts.
+- **Ids.** Where the application already preserved FWUEMIS ids (student registrations, qualifications), new rows of the same entity are inserted with `IDENTITY_INSERT` and the same id. Elsewhere ids are generated and recorded in the map.
+- **Tenants.** A row goes to the office that owns it: the Engineering faculty's students, forms and marks to tenant 2, everything else to tenant 1, the same rule the existing data follows.
+- **Scope of a run.** Scripts carry no college or faculty filter; they import the whole staging. To import one faculty at a time, filter the staging copy when loading (`-Tables` plus a view) rather than editing the scripts.

@@ -3378,6 +3378,36 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.ToTable("Programs", (string)null);
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.ProgramGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameNepali")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProgramId", "Name");
+
+                    b.ToTable("ProgramGroups");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.ResultRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -3828,6 +3858,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<int?>("BatchId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("Cgpa")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
                     b.Property<int?>("CheckedBy")
                         .HasColumnType("int");
 
@@ -3837,6 +3871,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<string>("CollegeRollNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CompletionYear")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("ContactNumber")
                         .HasMaxLength(15)
@@ -3882,6 +3920,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int?>("LegacyStudentAdmissionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("MiddleName")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -3894,17 +3935,40 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("nvarchar(15)");
 
+                    b.Property<int?>("ProgramGroupId")
+                        .HasColumnType("int");
+
                     b.Property<int>("ProgramsId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Specialization")
+                        .HasMaxLength(510)
+                        .HasColumnType("nvarchar(510)");
+
+                    b.Property<string>("SpecializationNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ThesisTitle")
+                        .HasMaxLength(510)
+                        .HasColumnType("nvarchar(510)");
 
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("VivaDateBs")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("VivaSubmissionDateBs")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -3913,6 +3977,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.HasIndex("BatchId");
 
                     b.HasIndex("CollegeId");
+
+                    b.HasIndex("LegacyStudentAdmissionId");
+
+                    b.HasIndex("ProgramGroupId");
 
                     b.HasIndex("ProgramsId");
 
@@ -4234,6 +4302,9 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<int>("GenderId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("HasSubmittedMigration")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -4255,11 +4326,19 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("MigrationIssuedDateBs")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Nationality")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("NepaliName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OldRegistrationNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
@@ -4279,6 +4358,10 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Property<string>("Religion")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int?>("StudentAdmissionId")
                         .HasColumnType("int");
@@ -6094,6 +6177,17 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Navigation("Level");
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.ProgramGroup", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Program", "Program")
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Program");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.ResultRecord", b =>
                 {
                     b.HasOne("FWU.Exam.Management.Domain.Entities.AcademicYear", "AcademicYear")
@@ -6245,15 +6339,21 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                         .HasForeignKey("AppUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("FWU.Exam.Management.Domain.Entities.Batch", null)
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Batch", "Batch")
                         .WithMany("StudentAdmissions")
-                        .HasForeignKey("BatchId");
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Colleges.College", "College")
                         .WithMany("StudentAdmissions")
                         .HasForeignKey("CollegeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.ProgramGroup", "ProgramGroup")
+                        .WithMany()
+                        .HasForeignKey("ProgramGroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("FWU.Exam.Management.Domain.Entities.Program", "Program")
                         .WithMany("StudentAdmissions")
@@ -6269,9 +6369,13 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
 
                     b.Navigation("AcademicYear");
 
+                    b.Navigation("Batch");
+
                     b.Navigation("College");
 
                     b.Navigation("Program");
+
+                    b.Navigation("ProgramGroup");
 
                     b.Navigation("Tenant");
                 });
