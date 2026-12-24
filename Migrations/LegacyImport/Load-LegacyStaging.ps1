@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Copies the FWUEMIS source tables into the target database as legacy.<Table> staging tables.
 
@@ -16,6 +16,13 @@
     .\Load-LegacyStaging.ps1 `
         -SourceConnectionString "Server=(localdb)\MSSQLLocalDB;Database=FWUEMIS;Integrated Security=True;TrustServerCertificate=True" `
         -TargetConnectionString "Server=(localdb)\MSSQLLocalDB;Database=FUExamsDb;Integrated Security=True;TrustServerCertificate=True"
+
+.EXAMPLE
+    # Azure SQL target with an Entra ID token (for example from `az account get-access-token --resource https://database.windows.net/`)
+    .\Load-LegacyStaging.ps1 `
+        -SourceConnectionString "Server=(localdb)\MSSQLLocalDB;Database=FWUEMIS;Integrated Security=True;TrustServerCertificate=True" `
+        -TargetConnectionString "Server=tcp:appsoftdb.database.windows.net,1433;Database=FWU.Exams;Encrypt=True" `
+        -TargetAccessToken $token
 #>
 [CmdletBinding()]
 param(
@@ -33,7 +40,10 @@ param(
         'GradeGroupMapping', 'GradePointAll', 'ExamCenter', 'ExamCenterDetail', 'User', 'UserType'
     ),
     [string] $SourceSchema = 'dbo',
-    [string] $TargetSchema = 'legacy'
+    [string] $TargetSchema = 'legacy',
+    # An Entra ID access token for the target (Azure SQL with Active Directory sign-in); leave
+    # empty when the target connection string carries its own credentials.
+    [string] $TargetAccessToken
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +79,7 @@ function Get-ColumnDefinition {
 
 $source = New-Object System.Data.SqlClient.SqlConnection $SourceConnectionString
 $target = New-Object System.Data.SqlClient.SqlConnection $TargetConnectionString
+if ($TargetAccessToken) { $target.AccessToken = $TargetAccessToken }
 $source.Open()
 $target.Open()
 

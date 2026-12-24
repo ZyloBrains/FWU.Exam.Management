@@ -166,7 +166,7 @@ Each step names the source, the target, the matching key, the volume and the che
 
 Check: counts equal, every legacy ID present in the map.
 
-### Phase 3: complete the student master (1 week) · run on the local copy 24 Dec 2026, see `docs/fwuemis-import/Phase0-3-student-master.md`
+### Phase 3: complete the student master (1 week) · **run on production 24 Dec 2026** (after the local copy), see `docs/fwuemis-import/Phase0-3-student-master.md`
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |
