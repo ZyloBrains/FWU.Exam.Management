@@ -1,0 +1,259 @@
+@model ConvocationDetailsViewModel
+@using System.Globalization
+
+@{
+    var row = Model.Row;
+    var filter = Model.Filter;
+    ViewData["Title"] = $"Convocation No. {row.Number}";
+    string Date(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "-";
+    string DateInput(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+    string Cgpa(decimal? v) => v.HasValue ? v.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+}
+
+<div class="space-y-6">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <a asp-action="Index" asp-area="Exams" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back to the convocations">
+                <i class="fas fa-arrow-left text-gray-600"></i>
+            </a>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-gray-800">
+                    @row.Name
+                    @if (!row.IsActive)
+                    {
+                        <span class="ml-1 px-2 py-0.5 text-sm font-medium bg-gray-100 text-gray-600 rounded-full align-middle">Inactive</span>
+                    }
+                </h1>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    Convocation no. @row.Number · @Date(row.ConvocationDate)@(string.IsNullOrEmpty(row.ConvocationDateBs) ? "" : $" ({row.ConvocationDateBs} BS)") ·
+                    <span class="font-semibold text-gray-700">@row.GraduateCount.ToString("N0", CultureInfo.InvariantCulture)</span> graduate@(row.GraduateCount == 1 ? "" : "s")
+                    @if (row.TranscriptsFrom.HasValue || row.TranscriptsTo.HasValue)
+                    {
+                        <text>· transcripts issued @Date(row.TranscriptsFrom) to @Date(row.TranscriptsTo)</text>
+                    }
+                </p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a asp-action="Print" asp-area="Exams" asp-route-id="@row.Id" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                <i class="fas fa-print text-xs"></i> Print list
+            </a>
+            <a asp-action="Export" asp-area="Exams" asp-route-id="@row.Id" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-green-200 text-green-700 text-sm font-medium rounded-lg hover:bg-green-50 transition shadow-sm">
+                <i class="fas fa-file-csv text-xs"></i> Export CSV
+            </a>
+            @if (Model.CanManage)
+            {
+                <a asp-action="Edit" asp-area="Exams" asp-route-id="@row.Id" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition shadow-sm">
+                    <i class="fas fa-pen text-xs"></i> Edit
+                </a>
+            }
+        </div>
+    </div>
+
+    @if (Model.CanManage && row.IsActive)
+    {
+        <div class="bg-white rounded-xl shadow-sm border border-yellow-200 p-5">
+            <h2 class="text-base font-semibold text-gray-800 mb-1">Build the list from the transcripts issued</h2>
+            <p class="text-xs text-gray-500 mb-3">
+                Every active, not returned transcript issued in the window puts its student on this list with the next grace number
+                (next: <span class="font-semibold text-gray-700">@row.NextGraceNumber/@row.Number</span>), unless the student is already on a convocation list.
+                Preview first; Build adds the graduates and records the window on the convocation.
+            </p>
+            <form method="get" asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" class="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1" for="previewFrom">Issued from</label>
+                    <input type="date" id="previewFrom" name="previewFrom" value="@DateInput(Model.BuildFrom)" required class="py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1" for="previewTo">Issued to</label>
+                    <input type="date" id="previewTo" name="previewTo" value="@DateInput(Model.BuildTo)" required class="py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+                </div>
+                <button type="submit" class="px-4 py-2.5 bg-white border border-yellow-300 text-yellow-800 text-sm font-medium rounded-lg hover:bg-yellow-50 transition">
+                    <i class="fas fa-search mr-1"></i> Preview
+                </button>
+            </form>
+
+            @if (Model.Preview != null)
+            {
+                var p = Model.Preview;
+                <div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                    <p>
+                        Transcripts issued @Date(p.From) to @Date(p.To): <span class="font-semibold">@p.TranscriptsInWindow</span>.
+                        Students already on a list: <span class="font-semibold">@p.AlreadyListed</span>.
+                        Earlier transcripts of a student who has a later one in the window: <span class="font-semibold">@p.Superseded</span>.
+                        <span class="font-semibold text-gray-900">Build would add @p.Candidates graduate@(p.Candidates == 1 ? "" : "s")</span>, numbered @p.NextGraceNumber/@row.Number@(p.Candidates > 1 ? $" to {p.NextGraceNumber + p.Candidates - 1}/{row.Number}" : "").
+                    </p>
+                    @if (p.Sample.Count > 0)
+                    {
+                        <ul class="mt-2 list-disc list-inside text-xs text-gray-600">
+                            @foreach (var s in p.Sample)
+                            {
+                                <li>@s</li>
+                            }
+                            @if (p.Candidates > p.Sample.Count)
+                            {
+                                <li>and @(p.Candidates - p.Sample.Count) more</li>
+                            }
+                        </ul>
+                    }
+                    @if (p.Candidates > 0)
+                    {
+                        <form asp-action="Build" asp-area="Exams" asp-route-id="@row.Id" method="post" class="mt-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="from" value="@DateInput(p.From)" />
+                            <input type="hidden" name="to" value="@DateInput(p.To)" />
+                            <button type="submit" onclick="return confirm('Add @p.Candidates graduate(s) to convocation no. @row.Number with grace numbers from @p.NextGraceNumber/@row.Number?')"
+                                    class="px-4 py-2.5 bg-yellow-600 text-white text-sm font-medium rounded-lg hover:bg-yellow-700 transition shadow-sm">
+                                <i class="fas fa-user-graduate mr-1"></i> Build: add @p.Candidates graduate@(p.Candidates == 1 ? "" : "s")
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+
+            <details class="mt-4 text-sm">
+                <summary class="cursor-pointer text-gray-600 hover:text-gray-800">Add one graduate by transcript</summary>
+                <form asp-action="AddGraduate" asp-area="Exams" asp-route-id="@row.Id" method="post" class="mt-2 flex flex-col sm:flex-row sm:items-end gap-3">
+                    @Html.AntiForgeryToken()
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1" for="issuedDocumentId">Register id of the transcript</label>
+                        <input type="number" id="issuedDocumentId" name="issuedDocumentId" min="1" required placeholder="From the certificate register's Details page" class="w-72 py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+                    </div>
+                    <button type="submit" class="px-4 py-2.5 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">
+                        <i class="fas fa-plus mr-1"></i> Add as @row.NextGraceNumber/@row.Number
+                    </button>
+                </form>
+            </details>
+        </div>
+    }
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <form method="get" asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-gray-600 mb-1" for="Search">Graduate, registration no., symbol or grace no.</label>
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="Search" name="Search" value="@filter.Search" placeholder="Name, registration number, pass symbol or grace number"
+                           class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500" />
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1" for="ProgramId">Program</label>
+                <select id="ProgramId" name="ProgramId" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500">
+                    <option value="">All programs</option>
+                    @foreach (var p in Model.Programs)
+                    {
+                        <option value="@p.Key" selected="@(filter.ProgramId == p.Key)">@p.Value</option>
+                    }
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="flex-1 px-4 py-2.5 bg-yellow-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-yellow-700 transition-colors">Search</button>
+                <a asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" class="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs sm:text-sm text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200" title="Clear filters">
+                    <i class="fas fa-times text-xs"></i>
+                </a>
+            </div>
+            <input type="hidden" name="PageSize" value="@filter.PageSize" />
+        </form>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="table-stack w-full text-sm text-left">
+                <thead class="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Grace No.</th>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Graduate</th>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Program</th>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Pass year / symbol</th>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">CGPA / Division</th>
+                        <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Transcript</th>
+                        @if (Model.CanManage)
+                        {
+                            <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @foreach (var g in Model.Graduates)
+                    {
+                        <tr class="hover:bg-gray-50">
+                            <td data-label="Grace No." class="px-4 py-3 font-semibold text-gray-800">@g.GraceNumberText</td>
+                            <td data-label="Graduate" class="px-4 py-3">
+                                <div class="font-medium text-gray-800">@g.StudentName @(string.IsNullOrWhiteSpace(g.StudentNameNepali) ? "" : $"({g.StudentNameNepali})")</div>
+                                <div class="text-xs text-gray-500">@(g.RegistrationNumber ?? "-")</div>
+                                @if (!string.IsNullOrWhiteSpace(g.ThesisSubject))
+                                {
+                                    <div class="text-xs text-gray-500">Thesis: @g.ThesisSubject</div>
+                                }
+                            </td>
+                            <td data-label="Program" class="px-4 py-3 text-gray-600">@(g.ProgramName ?? "-")</td>
+                            <td data-label="Pass year / symbol" class="px-4 py-3 text-gray-600">
+                                <div>@(g.PassYear ?? "-")</div>
+                                <div class="text-xs text-gray-500">@(g.PassSymbolNumber ?? "")</div>
+                            </td>
+                            <td data-label="CGPA / Division" class="px-4 py-3 text-gray-600">
+                                <div>@Cgpa(g.Cgpa)</div>
+                                <div class="text-xs text-gray-500">@(g.Division ?? "-") @(string.IsNullOrWhiteSpace(g.DivisionNepali) ? "" : $"({g.DivisionNepali})")</div>
+                            </td>
+                            <td data-label="Transcript" class="px-4 py-3 text-gray-600">
+                                @if (g.IssuedDocumentId.HasValue)
+                                {
+                                    <a asp-controller="Certificates" asp-action="Details" asp-area="Exams" asp-route-id="@g.IssuedDocumentId" class="text-blue-600 hover:underline">No. @g.TranscriptIssueNumber</a>
+                                }
+                                else
+                                {
+                                    <span class="text-amber-700 text-xs" title="@g.Remarks">not in the register</span>
+                                }
+                            </td>
+                            @if (Model.CanManage)
+                            {
+                                <td data-label="Actions" class="px-4 py-3 text-right">
+                                    <form asp-action="RemoveGraduate" asp-area="Exams" asp-route-id="@row.Id" method="post" class="inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="graduateId" value="@g.Id" />
+                                        <button type="submit" onclick="return confirm('Remove @g.StudentName (@g.GraceNumberText) from the list? The grace number is not given out again.')"
+                                                class="p-1.5 text-red-600 hover:bg-red-50 rounded-md" title="Remove from the list">
+                                            <i class="fas fa-user-minus text-xs"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (Model.Graduates.Count == 0)
+            {
+                <div class="text-center py-12 text-gray-500">
+                    <i class="fas fa-user-graduate text-4xl mb-3 opacity-50"></i>
+                    <p>@(Model.TotalCount == 0 && string.IsNullOrEmpty(filter.Search) && !filter.ProgramId.HasValue ? "No graduate on this list yet." : "No graduate matches these filters.")</p>
+                </div>
+            }
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-gray-200 text-sm text-gray-600">
+                <div>Page @filter.Page of @Model.TotalPages · @Model.TotalCount.ToString("N0", CultureInfo.InvariantCulture) graduates</div>
+                <div class="flex items-center gap-1">
+                    @if (filter.Page > 1)
+                    {
+                        <a asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" asp-route-Search="@filter.Search" asp-route-ProgramId="@filter.ProgramId" asp-route-PageSize="@filter.PageSize" asp-route-Page="@(filter.Page - 1)" class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200">Previous</a>
+                    }
+                    @for (var p = Math.Max(1, filter.Page - 2); p <= Math.Min(Model.TotalPages, filter.Page + 2); p++)
+                    {
+                        <a asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" asp-route-Search="@filter.Search" asp-route-ProgramId="@filter.ProgramId" asp-route-PageSize="@filter.PageSize" asp-route-Page="@p"
+                           class="px-3 py-1.5 rounded-lg @(p == filter.Page ? "bg-yellow-600 text-white" : "bg-gray-100 hover:bg-gray-200")">@p</a>
+                    }
+                    @if (filter.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" asp-route-Search="@filter.Search" asp-route-ProgramId="@filter.ProgramId" asp-route-PageSize="@filter.PageSize" asp-route-Page="@(filter.Page + 1)" class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200">Next</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

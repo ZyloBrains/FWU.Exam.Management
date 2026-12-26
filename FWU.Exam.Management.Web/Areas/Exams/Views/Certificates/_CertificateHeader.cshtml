@@ -2,7 +2,7 @@
 @using System.Globalization
 @{
     var title = ViewData["CertificateTitle"] as string ?? IssuedDocumentTypeDisplay.Name(Model.DocumentType);
-    var logo = string.IsNullOrWhiteSpace(Model.LogoPath) ? Url.Content("~/images/download.png") : Url.Content(Model.LogoPath);
+    var logo = string.IsNullOrWhiteSpace(Model.LogoPath) ? Url.Content("~/images/fwu-logo.jpg") : Url.Content(Model.LogoPath);
 }
 @if (!Model.IsActive)
 {
@@ -20,7 +20,7 @@
         <div class="cert-address">@(Model.OfficeAddress ?? "Mahendranagar, Kanchanpur")</div>
         <div class="cert-title">@title</div>
     </div>
-    <div class="cert-logo"><img src="@logo" alt="University logo" /></div>
+    <div class="cert-logo"></div>
 </div>
 <div class="cert-meta">
     <span><span class="k">Issue No.:</span> @Model.IssueNumber @(string.IsNullOrWhiteSpace(Model.DocumentNumber) ? "" : $"· Form No. {Model.DocumentNumber}")</span>

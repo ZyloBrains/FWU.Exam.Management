@@ -37,7 +37,8 @@ param(
         'Faculty', 'Level', 'AcademicYear', 'Batch', 'District', 'LocalLevel', 'Zone', 'Board',
         'PreviousLevel', 'Gender', 'EthnicGroup', 'Nationality', 'Country', 'ExamType', 'Division',
         'FeeName', 'FeeDetail', 'FeePaidDetail', 'Organization', 'GlobalSetting', 'GradeGroup',
-        'GradeGroupMapping', 'GradePointAll', 'ExamCenter', 'ExamCenterDetail', 'User', 'UserType'
+        'GradeGroupMapping', 'GradePointAll', 'ExamCenter', 'ExamCenterDetail', 'User', 'UserType',
+        'NepaliDate'
     ),
     [string] $SourceSchema = 'dbo',
     [string] $TargetSchema = 'legacy',

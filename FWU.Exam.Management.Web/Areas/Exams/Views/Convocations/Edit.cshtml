@@ -1,0 +1,31 @@
+@model ConvocationEditDto
+
+@{
+    ViewData["Title"] = $"Edit Convocation No. {Model.Number}";
+}
+
+<div class="space-y-6 max-w-3xl">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex items-center gap-3">
+        <a asp-action="Details" asp-area="Exams" asp-route-id="@Model.Id" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back to the list">
+            <i class="fas fa-arrow-left text-gray-600"></i>
+        </a>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Edit Convocation No. @Model.Number</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">@Model.Name</p>
+        </div>
+    </div>
+
+    <form asp-action="Edit" asp-area="Exams" asp-route-id="@Model.Id" method="post" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 space-y-5">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        @await Html.PartialAsync("_Form", Model)
+        <div class="flex items-center gap-3 pt-2 border-t border-gray-100">
+            <button type="submit" class="px-4 py-2.5 bg-yellow-600 text-white text-sm font-medium rounded-lg hover:bg-yellow-700 transition-colors shadow-sm">
+                <i class="fas fa-save mr-1"></i> Save
+            </button>
+            <a asp-action="Details" asp-area="Exams" asp-route-id="@Model.Id" class="px-4 py-2.5 text-sm text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200">Cancel</a>
+        </div>
+    </form>
+</div>

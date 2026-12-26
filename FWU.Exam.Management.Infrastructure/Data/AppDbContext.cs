@@ -109,6 +109,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
     public DbSet<GradingSchemeProgram> GradingSchemePrograms { get; set; } = null!;
     public DbSet<DivisionRule> DivisionRules { get; set; } = null!;
     public DbSet<IssuedDocument> IssuedDocuments { get; set; } = null!;
+    public DbSet<ExamRollCoding> ExamRollCodings { get; set; } = null!;
+    public DbSet<Convocation> Convocations { get; set; } = null!;
+    public DbSet<ConvocationGraduate> ConvocationGraduates { get; set; } = null!;
     public DbSet<TenantSetting> TenantSettings { get; set; } = null!;
     public DbSet<ProgramGroup> ProgramGroups { get; set; } = null!;
     public DbSet<GradeGroup> GradeGroups { get; set; } = null!;
@@ -984,6 +987,45 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ILogger<AppDbC
             entity.HasIndex(d => new { d.StudentRegistrationId, d.DocumentType });
             entity.HasIndex(d => d.IssuedDate);
             entity.HasIndex(d => d.LegacyPrintedDocumentId);
+        });
+
+        builder.Entity<ExamRollCoding>(entity =>
+        {
+            entity.Property(c => c.EnteredMark).HasPrecision(6, 2);
+            entity.Property(c => c.ObtainedMark).HasPrecision(6, 2);
+            entity.HasOne(c => c.AcademicYear).WithMany().HasForeignKey(c => c.AcademicYearId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.ExamType).WithMany().HasForeignKey(c => c.ExamTypeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.SubjectOffering).WithMany().HasForeignKey(c => c.SubjectOfferingId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.ExamSchedule).WithMany().HasForeignKey(c => c.ExamScheduleId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.ExamRegistration).WithMany().HasForeignKey(c => c.ExamRegistrationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.ExamSubjectResult).WithMany().HasForeignKey(c => c.ExamSubjectResultId).OnDelete(DeleteBehavior.Restrict);
+            // A code is looked up within the subject of one exam; the office reused code numbers across subjects,
+            // and two FWUEMIS subjects can share one offering, so the index is not unique.
+            entity.HasIndex(c => new { c.TenantId, c.AcademicYearId, c.ExamTypeId, c.SubjectOfferingId, c.CodeRollNumber });
+            entity.HasIndex(c => c.ExamSubjectResultId);
+            entity.HasIndex(c => c.ExamRegistrationId);
+            entity.HasIndex(c => c.LegacyExamRollNoCodingId).HasFilter("[LegacyExamRollNoCodingId] IS NOT NULL");
+        });
+
+        builder.Entity<Convocation>(entity =>
+        {
+            // One ceremony per ordinal within an office (FWUEMIS GraceListId).
+            entity.HasIndex(c => new { c.TenantId, c.Number }).IsUnique();
+            entity.HasIndex(c => c.LegacyGraceListId);
+        });
+
+        builder.Entity<ConvocationGraduate>(entity =>
+        {
+            entity.Property(g => g.Cgpa).HasPrecision(5, 2);
+            entity.HasOne(g => g.Convocation).WithMany(c => c.Graduates).HasForeignKey(g => g.ConvocationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(g => g.StudentRegistration).WithMany().HasForeignKey(g => g.StudentRegistrationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(g => g.StudentAdmission).WithMany().HasForeignKey(g => g.StudentAdmissionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(g => g.Program).WithMany().HasForeignKey(g => g.ProgramId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(g => g.IssuedDocument).WithMany().HasForeignKey(g => g.IssuedDocumentId).OnDelete(DeleteBehavior.Restrict);
+            // One grace number per convocation (printed as "grace number / convocation number").
+            entity.HasIndex(g => new { g.ConvocationId, g.GraceNumber }).IsUnique();
+            entity.HasIndex(g => g.StudentRegistrationId);
+            entity.HasIndex(g => g.LegacyGraceListDetailId);
         });
 
         builder.Entity<DivisionRule>(entity =>

@@ -234,6 +234,187 @@ ELSE
     SELECT N'(05b has not run: no difference table)' AS ColumnName, 0 AS Rows;
 
 ------------------------------------------------------------------------------------------------
+-- Phase 6: the certificate issue register (06a). The map exists only once 06a has run.
+SELECT N'Phase 6: issued documents by type (legacy PrintedDocument beside IssuedDocuments)' AS __section;
+SELECT t.TypeName,
+       (SELECT COUNT(*) FROM legacy.PrintedDocument pd WHERE LTRIM(RTRIM(pd.DocumentTypeName)) = t.TypeName) AS Legacy,
+       (SELECT COUNT(*) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType) AS New,
+       (SELECT COUNT(*) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.LegacyPrintedDocumentId IS NOT NULL) AS NewFromLegacy,
+       (SELECT MAX(d.IssueNumber) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.TenantId = 1) AS MaxIssueNoOffice1,
+       (SELECT MAX(d.IssueNumber) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.TenantId = 2) AS MaxIssueNoOffice2
+FROM (VALUES (1, N'Transcript'), (2, N'Provisional'), (3, N'Migration'), (4, N'Original')) t(DocumentType, TypeName)
+ORDER BY t.DocumentType;
+
+SELECT N'Phase 6: document map by match (legacy.PrintedDocumentMap)' AS __section;
+IF OBJECT_ID('legacy.PrintedDocumentMap') IS NOT NULL
+    EXEC sys.sp_executesql N'
+SELECT m.MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN d.Id IS NULL THEN 1 ELSE 0 END) AS NewIdMissing,
+       SUM(CASE WHEN d.IsActive = 0 THEN 1 ELSE 0 END) AS Cancelled
+FROM legacy.PrintedDocumentMap m LEFT JOIN IssuedDocuments d ON d.Id = m.NewId
+GROUP BY m.MatchedBy ORDER BY m.MatchedBy';
+ELSE
+    SELECT N'(06a has not run: no document map)' AS MatchedBy, 0 AS Rows, 0 AS NewIdMissing, 0 AS Cancelled;
+
+SELECT N'Phase 6: issued documents' AS __section;
+DECLARE @p6 nvarchar(max) = N'
+SELECT N''Legacy documents without a map row'' AS Check_, COUNT(*) AS Rows
+FROM legacy.PrintedDocument pd WHERE NOT EXISTS (SELECT 1 FROM legacy.PrintedDocumentMap m WHERE m.LegacyId = pd.PrintedDocumentID)
+UNION ALL SELECT N''Legacy documents whose admission is missing in FWUEMIS itself (cannot be imported)'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE NOT EXISTS (SELECT 1 FROM legacy.StudentAdmission la WHERE la.StudentAdmissionID = pd.StudentAdmissionID)
+UNION ALL SELECT N''Legacy documents with no document type (cannot be imported)'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE LTRIM(RTRIM(pd.DocumentTypeName)) NOT IN (N''Transcript'', N''Provisional'', N''Migration'', N''Original'')
+UNION ALL SELECT N''Legacy documents whose FWUEMIS issue number is 0 or shared within its type'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE ISNULL(TRY_CONVERT(int, pd.IssueNo), 0) = 0
+   OR EXISTS (SELECT 1 FROM legacy.PrintedDocument o WHERE o.PrintedDocumentID <> pd.PrintedDocumentID AND o.DocumentTypeName = pd.DocumentTypeName AND TRY_CONVERT(int, o.IssueNo) = TRY_CONVERT(int, pd.IssueNo))
+UNION ALL SELECT N''Legacy return rows (PrintedDocumentReturn)'', COUNT(*) FROM legacy.PrintedDocumentReturn
+UNION ALL SELECT N''Legacy documents flagged returned or with a return row'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE pd.IsReturned = 1 OR EXISTS (SELECT 1 FROM legacy.PrintedDocumentReturn r WHERE r.PrintedDocumentID = pd.PrintedDocumentID)
+UNION ALL SELECT N''Issued documents from the import (LegacyPrintedDocumentId set)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import marked returned'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND IsReturned = 1
+UNION ALL SELECT N''Issued documents from the import with a reprint'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND ReprintCount > 0
+UNION ALL SELECT N''Issued documents from the import with a BS issue date'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND IssuedDateBs IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import with a CGPA'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Cgpa IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import with a CGPA above 4 (percentage as printed)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Cgpa > 4
+UNION ALL SELECT N''Issued documents from the import with a division'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Division IS NOT NULL
+UNION ALL SELECT N''Issued documents whose student is missing'', COUNT(*) FROM IssuedDocuments d WHERE NOT EXISTS (SELECT 1 FROM StudentRegistrations r WHERE r.Id = d.StudentRegistrationId)
+UNION ALL SELECT N''Issued documents whose admission is missing'', COUNT(*) FROM IssuedDocuments d WHERE d.StudentAdmissionId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM StudentAdmissions a WHERE a.Id = d.StudentAdmissionId)
+UNION ALL SELECT N''Issued documents whose office differs from the student''''s'', COUNT(*) FROM IssuedDocuments d JOIN StudentRegistrations r ON r.Id = d.StudentRegistrationId WHERE r.TenantId <> d.TenantId
+UNION ALL SELECT N''Issued documents without a program'', COUNT(*) FROM IssuedDocuments WHERE ProgramId IS NULL
+UNION ALL SELECT N''Issued documents made in the application (no legacy id)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NULL';
+IF OBJECT_ID('legacy.PrintedDocumentMap') IS NULL
+    SET @p6 = REPLACE(@p6, N'NOT EXISTS (SELECT 1 FROM legacy.PrintedDocumentMap m WHERE m.LegacyId = pd.PrintedDocumentID)', N'1 = 1');
+EXEC sys.sp_executesql @p6;
+
+-- Phase 6, steps 6.3 and 6.5, and Phase 2 step 2.1: convocations (06b), marks corrections (06c) and
+-- the Nepali date table (02a). The tables and maps exist only once the migration and scripts have run.
+SELECT N'Phase 6: convocations (legacy GraceList beside Convocations)' AS __section;
+IF OBJECT_ID('dbo.Convocations') IS NOT NULL AND OBJECT_ID('legacy.ConvocationMap') IS NOT NULL
+    EXEC sys.sp_executesql N'
+SELECT g.GraceListId AS LegacyListId, g.GraceListName AS LegacyName,
+       (SELECT COUNT(*) FROM legacy.GraceListDetail d WHERE d.GraceListId = g.GraceListId) AS LegacyGraduates,
+       c.Id AS NewId, c.Number AS NewNumber, c.Name AS NewName, c.ConvocationDate, c.ConvocationDateBs,
+       (SELECT COUNT(*) FROM ConvocationGraduates x WHERE x.ConvocationId = c.Id) AS NewGraduates,
+       (SELECT COUNT(*) FROM ConvocationGraduates x WHERE x.ConvocationId = c.Id AND x.LegacyGraceListDetailId IS NOT NULL) AS NewFromLegacy,
+       (SELECT COUNT(*) FROM ConvocationGraduates x WHERE x.ConvocationId = c.Id AND x.IssuedDocumentId IS NULL) AS WithoutTranscript,
+       (SELECT COUNT(*) FROM ConvocationGraduates x JOIN StudentRegistrations s ON s.Id = x.StudentRegistrationId WHERE x.ConvocationId = c.Id AND s.TenantId <> x.TenantId) AS OtherOfficeStudents,
+       (SELECT MAX(x.GraceNumber) FROM ConvocationGraduates x WHERE x.ConvocationId = c.Id) AS MaxGraceNumber
+FROM legacy.GraceList g
+LEFT JOIN legacy.ConvocationMap m ON m.LegacyId = g.GraceListId
+LEFT JOIN Convocations c ON c.Id = m.NewId
+ORDER BY g.GraceListId';
+ELSE
+    SELECT g.GraceListId AS LegacyListId, g.GraceListName AS LegacyName, COUNT(d.GraceListDetailId) AS LegacyGraduates,
+           NULL AS NewId, NULL AS NewNumber, N'(06b has not run)' AS NewName, NULL AS ConvocationDate, NULL AS ConvocationDateBs,
+           0 AS NewGraduates, 0 AS NewFromLegacy, 0 AS WithoutTranscript, 0 AS OtherOfficeStudents, NULL AS MaxGraceNumber
+    FROM legacy.GraceList g LEFT JOIN legacy.GraceListDetail d ON d.GraceListId = g.GraceListId
+    GROUP BY g.GraceListId, g.GraceListName ORDER BY g.GraceListId;
+
+SELECT N'Phase 6: convocations, marks corrections and Nepali dates' AS __section;
+DECLARE @p6b nvarchar(max) = N'
+SELECT N''Legacy convocation lists (GraceList)'' AS Check_, COUNT(*) AS Rows FROM legacy.GraceList
+UNION ALL SELECT N''Legacy graduates (GraceListDetail)'', COUNT(*) FROM legacy.GraceListDetail
+UNION ALL SELECT N''Legacy graduates whose admission is missing in FWUEMIS itself'', COUNT(*)
+FROM legacy.GraceListDetail d WHERE NOT EXISTS (SELECT 1 FROM legacy.StudentAdmission a WHERE a.StudentAdmissionID = d.StudentAdmissionId)
+UNION ALL SELECT N''Legacy graduates without a map row'', COUNT(*)
+FROM legacy.GraceListDetail d WHERE NOT EXISTS (SELECT 1 FROM legacy.GraceListDetailMap m WHERE m.LegacyId = d.GraceListDetailId)
+UNION ALL SELECT N''Convocation graduates from the import (LegacyGraceListDetailId set)'', COUNT(*) FROM ConvocationGraduates WHERE LegacyGraceListDetailId IS NOT NULL
+UNION ALL SELECT N''Convocation graduates made in the application'', COUNT(*) FROM ConvocationGraduates WHERE LegacyGraceListDetailId IS NULL
+UNION ALL SELECT N''Convocation graduates without a transcript in the register'', COUNT(*) FROM ConvocationGraduates WHERE IssuedDocumentId IS NULL
+UNION ALL SELECT N''Convocation graduates whose transcript belongs to another student'', COUNT(*)
+FROM ConvocationGraduates g JOIN IssuedDocuments i ON i.Id = g.IssuedDocumentId WHERE i.StudentRegistrationId <> g.StudentRegistrationId
+UNION ALL SELECT N''Convocation graduates whose student is missing'', COUNT(*)
+FROM ConvocationGraduates g WHERE NOT EXISTS (SELECT 1 FROM StudentRegistrations s WHERE s.Id = g.StudentRegistrationId)
+UNION ALL SELECT N''Convocation graduates with a CGPA above 4 (percentage as printed)'', COUNT(*) FROM ConvocationGraduates WHERE Cgpa > 4
+UNION ALL SELECT N''Convocation graduates without a division'', COUNT(*) FROM ConvocationGraduates WHERE Division IS NULL
+UNION ALL SELECT N''Students on more than one convocation list (a second degree)'', COUNT(*)
+FROM (SELECT StudentRegistrationId FROM ConvocationGraduates GROUP BY StudentRegistrationId HAVING COUNT(*) > 1) x
+UNION ALL SELECT N''Students listed more than once for the same program'', COUNT(*)
+FROM (SELECT StudentRegistrationId, ProgramId FROM ConvocationGraduates GROUP BY StudentRegistrationId, ProgramId HAVING COUNT(*) > 1) x
+UNION ALL SELECT N''Legacy marks corrections (ExamSubjectAndMarksCorrection)'', COUNT(*) FROM legacy.ExamSubjectAndMarksCorrection
+UNION ALL SELECT N''Legacy marks corrections without a map row'', COUNT(*)
+FROM legacy.ExamSubjectAndMarksCorrection c WHERE NOT EXISTS (SELECT 1 FROM legacy.MarksCorrectionMap m WHERE m.LegacyId = c.ExamSubjectAndMarksCorrectionID)
+UNION ALL SELECT N''Retotal requests from the import (in legacy.MarksCorrectionMap)'', COUNT(*)
+FROM RetotalRequests r WHERE EXISTS (SELECT 1 FROM legacy.MarksCorrectionMap m WHERE m.NewId = r.Id)
+UNION ALL SELECT N''Retotal requests from the import whose marks row is missing'', COUNT(*)
+FROM RetotalRequests r JOIN legacy.MarksCorrectionMap m ON m.NewId = r.Id WHERE NOT EXISTS (SELECT 1 FROM ExamSubjectResults x WHERE x.Id = r.ExamSubjectResultId)
+UNION ALL SELECT N''Retotal requests from the import not Completed'', COUNT(*)
+FROM RetotalRequests r JOIN legacy.MarksCorrectionMap m ON m.NewId = r.Id WHERE r.Status <> 5
+UNION ALL SELECT N''Retotal requests made in the application'', COUNT(*)
+FROM RetotalRequests r WHERE NOT EXISTS (SELECT 1 FROM legacy.MarksCorrectionMap m WHERE m.NewId = r.Id)
+UNION ALL SELECT N''Legacy Nepali dates (NepaliDate)'', COUNT(*) FROM legacy.NepaliDate
+UNION ALL SELECT N''Nepali dates in the application (NepaliDates)'', COUNT(*) FROM NepaliDates
+UNION ALL SELECT N''Nepali dates with no AD date'', COUNT(*) FROM NepaliDates WHERE GregorianDate IS NULL';
+IF OBJECT_ID('dbo.Convocations') IS NULL OR OBJECT_ID('legacy.GraceListDetailMap') IS NULL
+    SET @p6b = REPLACE(REPLACE(@p6b, N'FROM ConvocationGraduates', N'FROM (SELECT CAST(NULL AS int) AS Id, CAST(NULL AS int) AS StudentRegistrationId, CAST(NULL AS int) AS ProgramId, CAST(NULL AS int) AS IssuedDocumentId, CAST(NULL AS int) AS LegacyGraceListDetailId, CAST(NULL AS decimal(5,2)) AS Cgpa, CAST(NULL AS nvarchar(100)) AS Division WHERE 1 = 0) ConvocationGraduates'),
+                             N'NOT EXISTS (SELECT 1 FROM legacy.GraceListDetailMap m WHERE m.LegacyId = d.GraceListDetailId)', N'1 = 1');
+IF OBJECT_ID('legacy.MarksCorrectionMap') IS NULL
+    SET @p6b = REPLACE(REPLACE(@p6b, N'FROM legacy.MarksCorrectionMap m', N'FROM (SELECT CAST(NULL AS int) AS LegacyId, CAST(NULL AS int) AS NewId WHERE 1 = 0) m'),
+                             N'JOIN legacy.MarksCorrectionMap m', N'JOIN (SELECT CAST(NULL AS int) AS LegacyId, CAST(NULL AS int) AS NewId WHERE 1 = 0) m');
+IF OBJECT_ID('legacy.NepaliDate') IS NULL
+    SET @p6b = REPLACE(@p6b, N'FROM legacy.NepaliDate', N'FROM (SELECT 1 AS x WHERE 1 = 0) NepaliDate');
+EXEC sys.sp_executesql @p6b;
+
+-- Phase 6: the anonymised-marking register (06d). The map exists only once 06d has run.
+SELECT N'Phase 6: roll coding by academic year (legacy ExamRollNoCoding beside ExamRollCodings)' AS __section;
+IF OBJECT_ID('dbo.ExamRollCodings') IS NOT NULL
+    EXEC sys.sp_executesql N'
+SELECT ay.AcademicYearID AS LegacyYearId, ay.AcademicYearName,
+       (SELECT COUNT(*) FROM legacy.ExamRollNoCoding c WHERE c.AcademicYearID = ay.AcademicYearID) AS Legacy,
+       (SELECT COUNT(*) FROM legacy.ExamRollNoCoding c WHERE c.AcademicYearID = ay.AcademicYearID AND c.IsVerified = 1) AS LegacyVerified,
+       (SELECT COUNT(*) FROM ExamRollCodings x JOIN AcademicYears a ON a.Id = x.AcademicYearId WHERE a.AcademicYearName = ay.AcademicYearName) AS New,
+       (SELECT COUNT(*) FROM ExamRollCodings x JOIN AcademicYears a ON a.Id = x.AcademicYearId WHERE a.AcademicYearName = ay.AcademicYearName AND x.LegacyExamRollNoCodingId IS NOT NULL) AS NewFromLegacy,
+       (SELECT COUNT(*) FROM ExamRollCodings x JOIN AcademicYears a ON a.Id = x.AcademicYearId WHERE a.AcademicYearName = ay.AcademicYearName AND x.ExamSubjectResultId IS NOT NULL) AS NewLinkedToResult
+FROM legacy.AcademicYear ay
+WHERE EXISTS (SELECT 1 FROM legacy.ExamRollNoCoding c WHERE c.AcademicYearID = ay.AcademicYearID)
+ORDER BY ay.AcademicYearID';
+ELSE
+    SELECT ay.AcademicYearID AS LegacyYearId, ay.AcademicYearName, COUNT(c.ExamRollNoCodingID) AS Legacy, SUM(CASE WHEN c.IsVerified = 1 THEN 1 ELSE 0 END) AS LegacyVerified, 0 AS New, 0 AS NewFromLegacy, 0 AS NewLinkedToResult
+    FROM legacy.AcademicYear ay JOIN legacy.ExamRollNoCoding c ON c.AcademicYearID = ay.AcademicYearID
+    GROUP BY ay.AcademicYearID, ay.AcademicYearName ORDER BY ay.AcademicYearID;
+
+SELECT N'Phase 6: roll coding map by match (legacy.ExamRollNoCodingMap)' AS __section;
+IF OBJECT_ID('legacy.ExamRollNoCodingMap') IS NOT NULL AND OBJECT_ID('dbo.ExamRollCodings') IS NOT NULL
+    EXEC sys.sp_executesql N'
+SELECT m.MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN x.Id IS NULL THEN 1 ELSE 0 END) AS NewIdMissing,
+       SUM(CASE WHEN x.ExamSubjectResultId IS NOT NULL THEN 1 ELSE 0 END) AS LinkedToResult
+FROM legacy.ExamRollNoCodingMap m LEFT JOIN ExamRollCodings x ON x.Id = m.NewId
+GROUP BY m.MatchedBy ORDER BY m.MatchedBy';
+ELSE
+    SELECT N'(06d has not run: no roll coding map)' AS MatchedBy, 0 AS Rows, 0 AS NewIdMissing, 0 AS LinkedToResult;
+
+SELECT N'Phase 6: roll coding' AS __section;
+DECLARE @p6d nvarchar(max) = N'
+SELECT N''Legacy coding rows without a map row'' AS Check_, COUNT(*) AS Rows
+FROM legacy.ExamRollNoCoding c WHERE NOT EXISTS (SELECT 1 FROM legacy.ExamRollNoCodingMap m WHERE m.LegacyId = c.ExamRollNoCodingID)
+UNION ALL SELECT N''Legacy coding rows with no decoded symbol'', COUNT(*) FROM legacy.ExamRollNoCoding WHERE NULLIF(LTRIM(RTRIM(DcodeRollNo)), '''') IS NULL
+UNION ALL SELECT N''Legacy coding rows with no mark'', COUNT(*) FROM legacy.ExamRollNoCoding WHERE NULLIF(LTRIM(RTRIM(OM)), '''') IS NULL
+UNION ALL SELECT N''Legacy coding rows verified'', COUNT(*) FROM legacy.ExamRollNoCoding WHERE IsVerified = 1
+UNION ALL SELECT N''Legacy coding rows whose subject has no offering (legacy.SubjectDetailMap)'', COUNT(*) FROM legacy.ExamRollNoCoding c WHERE NOT EXISTS (SELECT 1 FROM legacy.SubjectDetailMap s WHERE s.LegacyId = c.SubjectDetailID)
+UNION ALL SELECT N''Coding rows from the import (LegacyExamRollNoCodingId set)'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL
+UNION ALL SELECT N''Coding rows from the import linked to a form'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND ExamRegistrationId IS NOT NULL
+UNION ALL SELECT N''Coding rows from the import linked to a result row'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND ExamSubjectResultId IS NOT NULL
+UNION ALL SELECT N''Coding rows from the import with a decoded symbol but no form'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND DecodedSymbolNumber IS NOT NULL AND ExamRegistrationId IS NULL
+UNION ALL SELECT N''Coding rows from the import with a mark'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND ObtainedMark IS NOT NULL
+UNION ALL SELECT N''Coding rows from the import whose mark was scaled (entered differs from obtained)'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND EnteredMark <> ObtainedMark
+UNION ALL SELECT N''Coding rows from the import verified'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NOT NULL AND IsVerified = 1
+UNION ALL SELECT N''Coding rows whose result row belongs to another form'', COUNT(*) FROM ExamRollCodings x JOIN ExamSubjectResults r ON r.Id = x.ExamSubjectResultId WHERE r.ExamRegistrationId <> x.ExamRegistrationId
+UNION ALL SELECT N''Coding rows whose result row sits on another offering'', COUNT(*) FROM ExamRollCodings x JOIN ExamSubjectResults r ON r.Id = x.ExamSubjectResultId WHERE r.SubjectOfferingId <> x.SubjectOfferingId
+UNION ALL SELECT N''Coding rows whose obtained mark differs from the result row''''s theory mark'', COUNT(*) FROM ExamRollCodings x JOIN ExamSubjectResults r ON r.Id = x.ExamSubjectResultId WHERE x.ObtainedMark IS NOT NULL AND r.ObtainedMarksTheory IS NOT NULL AND x.ObtainedMark <> CAST(r.ObtainedMarksTheory AS decimal(6,2))
+UNION ALL SELECT N''Coding rows whose office differs from the form''''s'', COUNT(*) FROM ExamRollCodings x JOIN ExamRegistrations f ON f.Id = x.ExamRegistrationId WHERE f.TenantId <> x.TenantId
+UNION ALL SELECT N''Coding rows whose academic year differs from the form''''s'', COUNT(*) FROM ExamRollCodings x JOIN ExamRegistrations f ON f.Id = x.ExamRegistrationId WHERE f.AcademicYearId <> x.AcademicYearId
+UNION ALL SELECT N''Coding rows whose exam type differs from the form''''s schedule (coded as one type, form of another)'', COUNT(*) FROM ExamRollCodings x JOIN ExamRegistrations f ON f.Id = x.ExamRegistrationId JOIN ExamSchedules s ON s.Id = f.ExamScheduleId WHERE s.ExamTypeId <> x.ExamTypeId
+UNION ALL SELECT N''Code numbers shared within one office, year, exam type and offering'', COUNT(*) FROM (SELECT 1 AS x FROM ExamRollCodings GROUP BY TenantId, AcademicYearId, ExamTypeId, SubjectOfferingId, CodeRollNumber HAVING COUNT(*) > 1) k
+UNION ALL SELECT N''Coding rows made in the application (no legacy id)'', COUNT(*) FROM ExamRollCodings WHERE LegacyExamRollNoCodingId IS NULL';
+IF OBJECT_ID('legacy.ExamRollNoCodingMap') IS NULL
+    SET @p6d = REPLACE(@p6d, N'NOT EXISTS (SELECT 1 FROM legacy.ExamRollNoCodingMap m WHERE m.LegacyId = c.ExamRollNoCodingID)', N'1 = 1');
+IF OBJECT_ID('dbo.ExamRollCodings') IS NOT NULL
+    EXEC sys.sp_executesql @p6d;
+ELSE
+    SELECT N'(dbo.ExamRollCodings is missing: apply migration 20261226091926_AddExamRollCodings)' AS Check_, 0 AS Rows;
+
+------------------------------------------------------------------------------------------------
 SELECT N'Import runs recorded so far' AS __section;
 SELECT RunId, Phase, Script, StartedAt, FinishedAt, RowsAffected, Notes FROM legacy.ImportRun ORDER BY RunId;
 

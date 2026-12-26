@@ -42,6 +42,9 @@ public partial class EntryPoint
             .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30)
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
+            // Keep the startup lines ("Now listening on: ...", "Application started"); dotnet watch
+            // and the VS Code serverReadyAction wait for them before opening the browser.
+            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", Serilog.Events.LogEventLevel.Information)
             .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
             .Enrich.FromLogContext()
@@ -356,6 +359,7 @@ public partial class EntryPoint
         builder.Services.AddScoped<IGradeCalculationService, GradeCalculationService>();
         builder.Services.AddScoped<IPublishResultsService, PublishResultsService>();
         builder.Services.AddScoped<ICertificateRegisterService, CertificateRegisterService>();
+        builder.Services.AddScoped<IConvocationService, ConvocationService>();
         builder.Services.AddScoped<IMarksLedgerReportService, MarksLedgerReportService>();
         builder.Services.AddScoped<IResultSummaryReportService, ResultSummaryReportService>();
         builder.Services.AddScoped<ITenantSettingsService, TenantSettingsService>();

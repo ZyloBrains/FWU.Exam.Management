@@ -36,12 +36,12 @@ This document replaces the assumptions in `FUEMISLegacyMigration.md`, which was 
 | ExamRegistration (exam form) | 259,524 | 394,845 (380,359 tenant 1) | 3,099 legacy forms missing; links and symbol column need repair |
 | ExamSubjectAndMarksRegistration (subject marks) | 1,136,240 | 669,171 (634,699 tenant 1) | Largest gap, see section 1 point 3 |
 | ResultRecords (published totals) | derived in FWUEMIS views | 151,100 | Keep; backfill after marks import |
-| ExamRollNoCoding | 79,590 (2022 to 2026) | no table | Missing |
+| ExamRollNoCoding | 79,590 (2022 to 2026) | `ExamRollCodings` since 26 Dec 2026 (migration `20261226091926_AddExamRollCodings`), filled by `06d_ExamRollCoding.sql` | Imported (local copy); history only, no page yet |
 | PrintedDocument / Return | 24,264 / 257 | no table | Missing |
-| GraceList / GraceListDetail | 9 / 7,846 | no table | Missing |
-| ExamSubjectAndMarksCorrection | 248 | no table; since 24 Dec 2026 an approved RetotalRequest writes the marks and recomputes the published record (`docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`) | Import as RetotalRequests (Phase 6) |
+| GraceList / GraceListDetail | 9 / 7,846 | `Convocations` and `ConvocationGraduates` since 26 Dec 2026 (migration `20261226093842_AddConvocations`), filled by `06b_Convocations.sql`; Convocation Lists pages | Imported (local copy), all 9 lists and 7,846 graduates |
+| ExamSubjectAndMarksCorrection | 248 | since 24 Dec 2026 an approved RetotalRequest writes the marks and recomputes the published record (`docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`); `06c_MarksCorrections.sql` imports the log as completed requests | Imported (local copy), all 248 |
 | Division (CGPA bands) | 26 | no table | Missing |
-| NepaliDate | 29,586 | `NepaliDates` exists but is empty | Import |
+| NepaliDate | 29,586 | `NepaliDates`, filled by `02a_NepaliDates.sql` (26 Dec 2026) | Imported (local copy) |
 | FeeName / FeeDetail / FeePaidDetail | 15 / 29 / 23 | ExamFees, BillTitles, payment logs | Fee catalogue for certificates missing |
 | Examiner, ExaminerSubject, AnswerSheetDispatch | 1 / 6 / 0 | none | Tiny, optional |
 | User, UserType, UserPrivilege | 15 / 9 / 273 | ASP.NET Identity with 4 roles and 231 permissions | Not needed; map staff by hand |
@@ -155,7 +155,7 @@ Each step names the source, the target, the matching key, the volume and the che
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |
-| 2.1 | NepaliDate → NepaliDates | NepDate | 29,586 |
+| 2.1 | NepaliDate → NepaliDates · **run on the local copy 26 Dec 2026**, `02a_NepaliDates.sql`, all 29,586 days (BS 2000-01-01 to 2080-12-30) | NepDate | 29,586 |
 | 2.2 | Division → DivisionRule | all columns | 26 |
 | 2.3 | ProgramGroup → ProgramGroup | ProgramGroupId | 85 |
 | 2.4 | ProgramYearPart → ProgramSemester display names and total full marks | ProgramID + Year + Part | 15 |
@@ -203,16 +203,16 @@ Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero 
 
 Check: subject-row count per form equals FWUEMIS for every mapped form (today 67,135 of 75,913 unambiguous forms have fewer rows); total rows for tenant 1 within 0.1% of 1,136,240 minus confirmed duplicates; no result row without an offering.
 
-### Phase 6: certificates, convocations, coding, corrections (1 week)
+### Phase 6: certificates, convocations, coding, corrections (1 week) · steps 6.1 and 6.2 **run on the local copy and on production 26 Dec 2026**, see `docs/fwuemis-import/Phase6-certificates.md` (24,240 of 24,264 documents; the return is a column set on the document, not a table; the FWUEMIS issue numbers were not unique and 2,882 documents were renumbered) · steps 6.3, 6.4 and 6.5 **run on the local copy 26 Dec 2026**, see `docs/fwuemis-import/Phase6-convocations-corrections.md` and `Phase6-roll-coding.md`; production pending
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |
 | 6.1 | PrintedDocument → IssuedDocument (needs `legacy.StudentAdmissionMap` and `legacy.ExamRegistrationMap`) | PrintedDocumentID | 24,264 |
 | 6.2 | PrintedDocumentReturn → IssuedDocumentReturn | PrintedDocumentID | 257 |
-| 6.3 | GraceList, GraceListDetail → Convocation, ConvocationGraduate | GraceListId, StudentAdmissionId | 9 / 7,846 |
-| 6.4 | ExamRollNoCoding → ExamRollCoding (via SubjectDetailMap and academic year) | ExamRollNoCodingID | 79,590 |
-| 6.5 | ExamSubjectAndMarksCorrection → MarksCorrection (via MarksMap) | ExamSubjectAndMarksRegistrationID | 248 |
-| 6.6 | FeePaidDetail → payment history, or skip | FeePaidID | 23 |
+| 6.3 | GraceList, GraceListDetail → Convocation, ConvocationGraduate · **run on the local copy 26 Dec 2026**, `06b_Convocations.sql`, all 9 lists and 7,846 graduates (7,843 linked to their transcript in the register, 402 are the Engineering office's students); the Convocation Lists pages build new lists from the transcripts issued | GraceListId, StudentAdmissionId | 9 / 7,846 |
+| 6.4 | ExamRollNoCoding → ExamRollCoding (via SubjectDetailMap and academic year) · **run on the local copy 26 Dec 2026**, `06d_ExamRollCoding.sql`, all 79,590 rows, 79,224 linked to their result row; see `docs/fwuemis-import/Phase6-roll-coding.md` | ExamRollNoCodingID | 79,590 |
+| 6.5 | ExamSubjectAndMarksCorrection → completed RetotalRequests (via MarksMap; no `MarksCorrection` entity, the request is the application's correction record) · **run on the local copy 26 Dec 2026**, `06c_MarksCorrections.sql`, all 248 | ExamSubjectAndMarksRegistrationID | 248 |
+| 6.6 | FeePaidDetail → payment history, or skip · **skipped** (decided 26 Dec 2026): 23 cash receipts from 2023 with no counterpart in the payment logs; kept in the `legacy.FeePaidDetail` staging table for reference | FeePaidID | 23 |
 
 Check: issue numbers unique per document type; every convocation graduate has a mapped admission and a transcript.
 

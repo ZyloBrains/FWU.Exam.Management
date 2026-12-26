@@ -1,0 +1,7 @@
+{
+  // `dotnet watch` launches the browser itself (launchSettings.json: launchBrowser = true).
+  // This makes it use Microsoft Edge when run from a VS Code terminal in this workspace.
+  "terminal.integrated.env.windows": {
+    "DOTNET_WATCH_BROWSER_PATH": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+  }
+}

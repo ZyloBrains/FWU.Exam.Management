@@ -1,0 +1,40 @@
+@model ConvocationEditDto
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+        <label asp-for="Number" class="block text-xs font-medium text-gray-600 mb-1">Convocation no.</label>
+        <input asp-for="Number" type="number" min="1" required class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+        <p class="text-xs text-gray-500 mt-1">Printed after every grace number (1234/@Model.Number). It cannot change once the list has graduates.</p>
+    </div>
+    <div>
+        <label asp-for="Name" class="block text-xs font-medium text-gray-600 mb-1">Name</label>
+        <input asp-for="Name" maxlength="100" required class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+    </div>
+    <div>
+        <label asp-for="ConvocationDate" class="block text-xs font-medium text-gray-600 mb-1">Convocation date (AD)</label>
+        <input asp-for="ConvocationDate" type="date" value="@(Model.ConvocationDate?.ToString("yyyy-MM-dd"))" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+    </div>
+    <div>
+        <label asp-for="ConvocationDateBs" class="block text-xs font-medium text-gray-600 mb-1">Convocation date (BS)</label>
+        <input asp-for="ConvocationDateBs" maxlength="20" placeholder="yyyy-mm-dd" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+    </div>
+    <div>
+        <label asp-for="TranscriptsFrom" class="block text-xs font-medium text-gray-600 mb-1">Transcripts issued from</label>
+        <input asp-for="TranscriptsFrom" type="date" value="@(Model.TranscriptsFrom?.ToString("yyyy-MM-dd"))" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+        <p class="text-xs text-gray-500 mt-1">The window the list is built from; Build on the list page sets it too.</p>
+    </div>
+    <div>
+        <label asp-for="TranscriptsTo" class="block text-xs font-medium text-gray-600 mb-1">Transcripts issued to</label>
+        <input asp-for="TranscriptsTo" type="date" value="@(Model.TranscriptsTo?.ToString("yyyy-MM-dd"))" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500" />
+    </div>
+    <div class="md:col-span-2">
+        <label asp-for="Remarks" class="block text-xs font-medium text-gray-600 mb-1">Remarks</label>
+        <textarea asp-for="Remarks" rows="2" maxlength="310" class="w-full py-2.5 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-yellow-500"></textarea>
+    </div>
+    <div class="md:col-span-2">
+        <label class="inline-flex items-center gap-2 text-sm text-gray-700">
+            <input asp-for="IsActive" type="checkbox" class="w-4 h-4 rounded" /> Active
+        </label>
+        <p class="text-xs text-gray-500 mt-1">Graduates can be added only to an active convocation.</p>
+    </div>
+</div>
