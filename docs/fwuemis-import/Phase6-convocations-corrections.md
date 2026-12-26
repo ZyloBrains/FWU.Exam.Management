@@ -1,5 +1,7 @@
 # Import phase 6 · Convocation lists, marks corrections and the Nepali date table
 
+> **Status, 26 December 2026.** The application publishes semester examination results only (scope decision, `WORKPLAN.md` section 0). The convocation pages described below are hidden: no menu entry, no role holds `convocations.*`, and the controller answers 404 unless `Features:CertificatesAndConvocations` is `true`. The entities, the import script and the imported history stay; `06b_Convocations.sql` is run on production only if the office wants the history in the new database. `06c_MarksCorrections.sql` and `02a_NepaliDates.sql` are unaffected.
+
 This run brings three more FWUEMIS tables into the application: the convocation (grace) lists (`GraceList`, 9 ceremonies, and `GraceListDetail`, 7,846 graduates: roadmap step 6.3), the marks correction log (`ExamSubjectAndMarksCorrection`, 248 rows: step 6.5) and the BS to AD calendar (`NepaliDate`, 29,586 days: step 2.1, left over from Phase 2). With the roll coding import of the same day ([Phase6-roll-coding.md](Phase6-roll-coding.md), step 6.4) this closes Phase 6 of [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md) except step 6.6, which is skipped (below). Run on the local copy of production on 26 December 2026, twice; not yet on production.
 
 The scripts and their README are in [Migrations/LegacyImport](../../Migrations/LegacyImport/README.md). The certificate import this builds on is [Phase6-certificates.md](Phase6-certificates.md).

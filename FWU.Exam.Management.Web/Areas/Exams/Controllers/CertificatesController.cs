@@ -17,6 +17,7 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 /// colleges and faculty.
 /// </summary>
 [Area("Exams")]
+[HiddenFeature(HiddenFeatures.CertificatesAndConvocations)]
 [RequirePermission("certificates.view")]
 public class CertificatesController(
     ICertificateRegisterService certificates,
