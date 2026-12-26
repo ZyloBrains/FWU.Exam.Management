@@ -1,0 +1,30 @@
+@model ConvocationEditDto
+
+@{
+    ViewData["Title"] = "New Convocation";
+}
+
+<div class="space-y-6 max-w-3xl">
+    @await Html.PartialAsync("_AlertMessages")
+
+    <div class="flex items-center gap-3">
+        <a asp-action="Index" asp-area="Exams" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" aria-label="Back to the convocations">
+            <i class="fas fa-arrow-left text-gray-600"></i>
+        </a>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">New Convocation</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Create the ceremony first; build its graduate list from the transcripts on the next page.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" asp-area="Exams" method="post" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 space-y-5">
+        @Html.AntiForgeryToken()
+        @await Html.PartialAsync("_Form", Model)
+        <div class="flex items-center gap-3 pt-2 border-t border-gray-100">
+            <button type="submit" class="px-4 py-2.5 bg-yellow-600 text-white text-sm font-medium rounded-lg hover:bg-yellow-700 transition-colors shadow-sm">
+                <i class="fas fa-save mr-1"></i> Create
+            </button>
+            <a asp-action="Index" asp-area="Exams" class="px-4 py-2.5 text-sm text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200">Cancel</a>
+        </div>
+    </form>
+</div>

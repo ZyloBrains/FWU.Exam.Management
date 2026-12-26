@@ -62,6 +62,11 @@ public static class ActivityTypes
     public const string CertificateReprinted = "certificate.reprinted";
     public const string CertificateReturned = "certificate.returned";
     public const string CertificateCancelled = "certificate.cancelled";
+    public const string ConvocationCreated = "convocation.created";
+    public const string ConvocationUpdated = "convocation.updated";
+    public const string ConvocationListBuilt = "convocation.list_built";
+    public const string ConvocationGraduateAdded = "convocation.graduate_added";
+    public const string ConvocationGraduateRemoved = "convocation.graduate_removed";
     public const string RetotalRequested = "retotal.requested";
     public const string RetotalUnderReview = "retotal.under_review";
     public const string RetotalApproved = "retotal.approved";
