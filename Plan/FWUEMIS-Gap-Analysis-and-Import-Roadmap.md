@@ -203,7 +203,7 @@ Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero 
 
 Check: subject-row count per form equals FWUEMIS for every mapped form (today 67,135 of 75,913 unambiguous forms have fewer rows); total rows for tenant 1 within 0.1% of 1,136,240 minus confirmed duplicates; no result row without an offering.
 
-### Phase 6: certificates, convocations, coding, corrections (1 week)
+### Phase 6: certificates, convocations, coding, corrections (1 week) · steps 6.1 and 6.2 **run on the local copy and on production 26 Dec 2026**, see `docs/fwuemis-import/Phase6-certificates.md` (24,240 of 24,264 documents; the return is a column set on the document, not a table; the FWUEMIS issue numbers were not unique and 2,882 documents were renumbered)
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |

@@ -234,6 +234,59 @@ ELSE
     SELECT N'(05b has not run: no difference table)' AS ColumnName, 0 AS Rows;
 
 ------------------------------------------------------------------------------------------------
+-- Phase 6: the certificate issue register (06a). The map exists only once 06a has run.
+SELECT N'Phase 6: issued documents by type (legacy PrintedDocument beside IssuedDocuments)' AS __section;
+SELECT t.TypeName,
+       (SELECT COUNT(*) FROM legacy.PrintedDocument pd WHERE LTRIM(RTRIM(pd.DocumentTypeName)) = t.TypeName) AS Legacy,
+       (SELECT COUNT(*) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType) AS New,
+       (SELECT COUNT(*) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.LegacyPrintedDocumentId IS NOT NULL) AS NewFromLegacy,
+       (SELECT MAX(d.IssueNumber) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.TenantId = 1) AS MaxIssueNoOffice1,
+       (SELECT MAX(d.IssueNumber) FROM IssuedDocuments d WHERE d.DocumentType = t.DocumentType AND d.TenantId = 2) AS MaxIssueNoOffice2
+FROM (VALUES (1, N'Transcript'), (2, N'Provisional'), (3, N'Migration'), (4, N'Original')) t(DocumentType, TypeName)
+ORDER BY t.DocumentType;
+
+SELECT N'Phase 6: document map by match (legacy.PrintedDocumentMap)' AS __section;
+IF OBJECT_ID('legacy.PrintedDocumentMap') IS NOT NULL
+    EXEC sys.sp_executesql N'
+SELECT m.MatchedBy, COUNT(*) AS Rows,
+       SUM(CASE WHEN d.Id IS NULL THEN 1 ELSE 0 END) AS NewIdMissing,
+       SUM(CASE WHEN d.IsActive = 0 THEN 1 ELSE 0 END) AS Cancelled
+FROM legacy.PrintedDocumentMap m LEFT JOIN IssuedDocuments d ON d.Id = m.NewId
+GROUP BY m.MatchedBy ORDER BY m.MatchedBy';
+ELSE
+    SELECT N'(06a has not run: no document map)' AS MatchedBy, 0 AS Rows, 0 AS NewIdMissing, 0 AS Cancelled;
+
+SELECT N'Phase 6: issued documents' AS __section;
+DECLARE @p6 nvarchar(max) = N'
+SELECT N''Legacy documents without a map row'' AS Check_, COUNT(*) AS Rows
+FROM legacy.PrintedDocument pd WHERE NOT EXISTS (SELECT 1 FROM legacy.PrintedDocumentMap m WHERE m.LegacyId = pd.PrintedDocumentID)
+UNION ALL SELECT N''Legacy documents whose admission is missing in FWUEMIS itself (cannot be imported)'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE NOT EXISTS (SELECT 1 FROM legacy.StudentAdmission la WHERE la.StudentAdmissionID = pd.StudentAdmissionID)
+UNION ALL SELECT N''Legacy documents with no document type (cannot be imported)'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE LTRIM(RTRIM(pd.DocumentTypeName)) NOT IN (N''Transcript'', N''Provisional'', N''Migration'', N''Original'')
+UNION ALL SELECT N''Legacy documents whose FWUEMIS issue number is 0 or shared within its type'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE ISNULL(TRY_CONVERT(int, pd.IssueNo), 0) = 0
+   OR EXISTS (SELECT 1 FROM legacy.PrintedDocument o WHERE o.PrintedDocumentID <> pd.PrintedDocumentID AND o.DocumentTypeName = pd.DocumentTypeName AND TRY_CONVERT(int, o.IssueNo) = TRY_CONVERT(int, pd.IssueNo))
+UNION ALL SELECT N''Legacy return rows (PrintedDocumentReturn)'', COUNT(*) FROM legacy.PrintedDocumentReturn
+UNION ALL SELECT N''Legacy documents flagged returned or with a return row'', COUNT(*)
+FROM legacy.PrintedDocument pd WHERE pd.IsReturned = 1 OR EXISTS (SELECT 1 FROM legacy.PrintedDocumentReturn r WHERE r.PrintedDocumentID = pd.PrintedDocumentID)
+UNION ALL SELECT N''Issued documents from the import (LegacyPrintedDocumentId set)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import marked returned'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND IsReturned = 1
+UNION ALL SELECT N''Issued documents from the import with a reprint'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND ReprintCount > 0
+UNION ALL SELECT N''Issued documents from the import with a BS issue date'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND IssuedDateBs IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import with a CGPA'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Cgpa IS NOT NULL
+UNION ALL SELECT N''Issued documents from the import with a CGPA above 4 (percentage as printed)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Cgpa > 4
+UNION ALL SELECT N''Issued documents from the import with a division'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NOT NULL AND Division IS NOT NULL
+UNION ALL SELECT N''Issued documents whose student is missing'', COUNT(*) FROM IssuedDocuments d WHERE NOT EXISTS (SELECT 1 FROM StudentRegistrations r WHERE r.Id = d.StudentRegistrationId)
+UNION ALL SELECT N''Issued documents whose admission is missing'', COUNT(*) FROM IssuedDocuments d WHERE d.StudentAdmissionId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM StudentAdmissions a WHERE a.Id = d.StudentAdmissionId)
+UNION ALL SELECT N''Issued documents whose office differs from the student''''s'', COUNT(*) FROM IssuedDocuments d JOIN StudentRegistrations r ON r.Id = d.StudentRegistrationId WHERE r.TenantId <> d.TenantId
+UNION ALL SELECT N''Issued documents without a program'', COUNT(*) FROM IssuedDocuments WHERE ProgramId IS NULL
+UNION ALL SELECT N''Issued documents made in the application (no legacy id)'', COUNT(*) FROM IssuedDocuments WHERE LegacyPrintedDocumentId IS NULL';
+IF OBJECT_ID('legacy.PrintedDocumentMap') IS NULL
+    SET @p6 = REPLACE(@p6, N'NOT EXISTS (SELECT 1 FROM legacy.PrintedDocumentMap m WHERE m.LegacyId = pd.PrintedDocumentID)', N'1 = 1');
+EXEC sys.sp_executesql @p6;
+
+------------------------------------------------------------------------------------------------
 SELECT N'Import runs recorded so far' AS __section;
 SELECT RunId, Phase, Script, StartedAt, FinishedAt, RowsAffected, Notes FROM legacy.ImportRun ORDER BY RunId;
 
