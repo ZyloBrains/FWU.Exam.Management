@@ -1,5 +1,5 @@
 -- P3 (FWUEMIS parity): the result confirmation lock. See the migration class
--- AddResultConfirmationLock and docs/fwuemis-parity/P3-result-confirmation-lock.md.
+-- AddResultConfirmationLock and the P3-result-confirmation-lock write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds three columns to ExamRegistrations (IsResultConfirmed bit NOT NULL default 0,
 -- ResultConfirmedByUsername nvarchar(100) NULL, ResultConfirmedDate datetime2 NULL) and one

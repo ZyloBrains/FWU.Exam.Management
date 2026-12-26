@@ -1,5 +1,5 @@
 -- P1 (FWUEMIS parity): mark statuses on subject results. See the migration class
--- AddMarkStatusToExamSubjectResults and docs/fwuemis-parity/P1-mark-status-tokens.md.
+-- AddMarkStatusToExamSubjectResults and the P1-mark-status-tokens write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds four int columns to ExamSubjectResults, each NOT NULL with default 0
 -- (0 = Normal, 1 = Absent, 2 = Expelled, 3 = NotQualified, 4 = Withheld), and one

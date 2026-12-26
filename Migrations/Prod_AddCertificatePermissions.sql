@@ -7,7 +7,7 @@
 -- nothing. Safe to run twice: a second run adds nothing. Signed-in users get the change
 -- within 10 minutes (the permission cache), or at an app restart.
 -- Run together with Data/Migrations/20261223202645_AddIssuedDocuments.sql.
--- See docs/fwuemis-parity/P5-certificate-register.md.
+-- See the P5-certificate-register write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

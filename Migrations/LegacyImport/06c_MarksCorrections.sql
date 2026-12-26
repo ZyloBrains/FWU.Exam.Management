@@ -2,7 +2,7 @@
 -- ExamSubjectAndMarksCorrection (248 rows, September 2023 to October 2026), so the office's
 -- corrections to published marks stay on record where the application keeps its own: since
 -- 24 December 2026 an approved re-total writes the marks and recomputes the result, and the
--- request row is the audit trail (docs/fwuemis-parity/G1-G3-retotal-portal-fees.md).
+-- request row is the audit trail (the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history)).
 -- Reads:  legacy.ExamSubjectAndMarksCorrection, legacy.ExamSubjectAndMarksRegistration,
 --         legacy.[User], legacy.MarksMap, dbo.ExamSubjectResults, dbo.ExamRegistrations.
 -- Writes: dbo.RetotalRequests (inserts only), legacy.MarksCorrectionMap, legacy.ImportRun.

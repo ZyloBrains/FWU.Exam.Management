@@ -11,7 +11,7 @@
 -- FWUEMIS kept the bands per level, faculty and regime (OLD/NEW) and never recorded which
 -- batches a regime applied to. The mapping of OLD and NEW onto the schemes below is inferred
 -- from the FWUEMIS grade groups ("From 2025" groups are NEW) and must be confirmed by the
--- Exam Controller Office. See docs/fwuemis-parity/P4-division-rules.md.
+-- Exam Controller Office. See the P4-division-rules write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

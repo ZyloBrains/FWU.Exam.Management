@@ -6,7 +6,7 @@
 -- nothing. Safe to run twice: a second run adds nothing. Signed-in users get the change
 -- within 10 minutes (the permission cache), or at an app restart.
 -- No table change goes with this script: both reports read existing tables.
--- See docs/fwuemis-parity/P6-ledger-and-result-summary.md.
+-- See the P6-ledger-and-result-summary write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
