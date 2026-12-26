@@ -83,7 +83,7 @@ public class ExamSubjectResult : IAuditable, ITenantScoped
     [Display(Name = "Grade Letter Practical")]
     public string? GradeLetterPractical { get; set; }
 
-    // ---- Carried from FWUEMIS by the Phase 5 import (docs/fwuemis-import). History the
+    // ---- Carried from FWUEMIS by the Phase 5 import (write-ups removed 27 Dec 2026; in git history). History the
     // application does not compute itself; the live grade and marks columns above are what
     // grading and publishing read.
 

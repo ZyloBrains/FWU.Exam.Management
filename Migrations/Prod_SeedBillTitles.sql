@@ -17,7 +17,7 @@
 -- BillTitle.Code and the three ExamSchedule.*BillTitleId links. Nothing is linked to a
 -- schedule by this script: the office links titles on the Exam Schedule form.
 --
--- Statements: 29 guarded INSERTs. See docs/fwuemis-parity/G1-G3-retotal-portal-fees.md.
+-- Statements: 29 guarded INSERTs. See the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history).
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
 GO

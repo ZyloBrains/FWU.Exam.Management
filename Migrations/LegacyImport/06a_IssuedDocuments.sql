@@ -25,7 +25,7 @@
 --              carries it (the lowest PrintedDocumentID wins a shared number), and no application
 --              row holds it yet. The rest are renumbered after the highest number of their office
 --              and type, in printed-date order; the FWUEMIS number is kept in Remarks and the map
---              says 'renumbered'. The office reviews these (docs/fwuemis-import/Phase6-certificates.md).
+--              says 'renumbered'. The office reviews these (the Phase6-certificates write-up (removed from the repo 27 Dec 2026; in git history)).
 --   Dates:     PrintedDate (never null) is the issue date; it is also the print date when IsPrinted.
 --              ReprintedDate (text, M/d/yyyy) gives one reprint: the application counts reprints,
 --              FWUEMIS kept only the last date, so the count is 1 where a date exists.

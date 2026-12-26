@@ -1,5 +1,5 @@
 -- Phase 6 step 6.4 (FWUEMIS import): the anonymised-marking register. See the migration class
--- AddExamRollCodings and docs/fwuemis-import/Phase6-roll-coding.md.
+-- AddExamRollCodings and the Phase6-roll-coding write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: creates the table ExamRollCodings (one row per coded answer sheet: FWUEMIS
 -- ExamRollNoCoding, the code number used in place of the symbol, the mark entered against it and

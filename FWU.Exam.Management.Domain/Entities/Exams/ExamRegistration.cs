@@ -123,7 +123,7 @@ public class ExamRegistration : ITenantScoped
     [Display(Name = "Is Supplementary")]
     public bool IsSupplementary { get; set; }
 
-    // ---- Carried from FWUEMIS by the Phase 4 import (docs/fwuemis-import). Read-only history:
+    // ---- Carried from FWUEMIS by the Phase 4 import (write-ups removed 27 Dec 2026; in git history). Read-only history:
     // the application keeps its own workflow status on the form and the published result in
     // ResultRecords; these columns say what the legacy system recorded for the same form.
 

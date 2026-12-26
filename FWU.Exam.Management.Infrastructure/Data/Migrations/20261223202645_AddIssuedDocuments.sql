@@ -1,5 +1,5 @@
 -- P5 (FWUEMIS parity): the certificate issue register. See the migration class
--- AddIssuedDocuments and docs/fwuemis-parity/P5-certificate-register.md.
+-- AddIssuedDocuments and the P5-certificate-register write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: creates the table IssuedDocuments (one row per transcript, provisional, migration
 -- or original certificate issued: FWUEMIS PrintedDocument) with its indexes, among them the

@@ -13,7 +13,7 @@
 -- Statements: 15 program names, 26 degree names, 4 levels, 7 faculties, 7 subjects
 -- (59 in all). Runs of spaces and line breaks inside the FWUEMIS values were collapsed
 -- to single spaces. FWUEMIS held Nepali names for only 7 subject codes; the rest are typed
--- on the Subject Catalogs page. See docs/fwuemis-parity/P7-nepali-names-and-office-settings.md.
+-- on the Subject Catalogs page. See the P7-nepali-names-and-office-settings write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

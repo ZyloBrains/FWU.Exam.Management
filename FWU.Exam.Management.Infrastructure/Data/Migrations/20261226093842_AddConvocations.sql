@@ -1,5 +1,5 @@
 -- Phase 6 step 6.3 (FWUEMIS import) and Phase 7 item 3 (parity): the convocation (grace) lists.
--- See the migration class AddConvocations and docs/fwuemis-import/Phase6-convocations-corrections.md.
+-- See the migration class AddConvocations and the Phase6-convocations-corrections write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: creates the tables Convocations (one row per ceremony: FWUEMIS GraceList, with its number,
 -- date, the transcript window the list was built from and the highest grace number given out) and

@@ -1,5 +1,5 @@
 -- P7 (FWUEMIS parity): Nepali names and the office settings. See the migration class
--- AddNepaliNamesAndTenantSettings and docs/fwuemis-parity/P7-nepali-names-and-office-settings.md.
+-- AddNepaliNamesAndTenantSettings and the P7-nepali-names-and-office-settings write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds five nullable nvarchar(200) columns, Programs.ProgramNameNepali and
 -- Programs.DegreeNameNepali, SubjectCatalogs.SubjectNameNepali, Levels.LevelNameNepali and

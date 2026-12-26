@@ -4,7 +4,7 @@ Date: 26 December 2026, `develop` at `0a1ff43d` (after pull request #365, import
 
 - `AUDIT-REMAINING-WORK.md`: the audit items (C, H, M, L, R) with their status, checked on 23 December.
 - `Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md`: the import roadmap, phases 0 to 8, and the open decisions.
-- `docs/fwuemis-import/`, `docs/fwuemis-parity/`, `docs/audit-fixes/`: one document per finished change.
+- The per-change write-ups (`docs/fwuemis-import/`, `docs/fwuemis-parity/`, `docs/audit-fixes/`) were removed from the repo on 27 December 2026 and stay in git history before that date.
 - `docs/UX-UI-AUDIT.md`: the 185 interface findings and their six-phase roadmap.
 
 ## 0. Scope decision, 26 December 2026
@@ -37,7 +37,7 @@ Nothing below can be settled by reading the code. Each blocks the items marked "
 **Exam Controller Office**
 
 1. **Freeze date for FWUEMIS** and who owns data entered there until then (roadmap decision 1). Blocks the Phase 8 delta and cut-over.
-2. **DNS**: what "DNS" means on the 1,250 FWUEMIS forms that carry it; 1,249 have graded subjects (roadmap decision 8, `docs/fwuemis-parity/P2-component-pass-rule.md`).
+2. **DNS**: what "DNS" means on the 1,250 FWUEMIS forms that carry it; 1,249 have graded subjects (roadmap decision 8, the P2-component-pass-rule write-up (removed from the repo 27 Dec 2026; in git history)).
 3. **Grading scheme for the programs and years with none** (B.Ed., BBS, B.A., BBA from 2020, about 40,000 forms; roadmap decision 10). Without it the application computes no SGPA for them.
 4. ~~**Roll coding**: does anonymised marking continue in the new application (roadmap decision 6)?~~ Closed 26 Dec by the scope decision (section 0): no workflow; the 79,590 rows are archive data (`06d`).
 5. ~~**Phase 6 renumbering**: the 126 shared issue numbers and the originals numbered 1 to 2,643 in printing order.~~ Closed 26 Dec (section 0): certificates are not issued from the application, so the imported register is history only.
@@ -60,7 +60,7 @@ Nothing below can be settled by reading the code. Each blocks the items marked "
 
 ## 3. Import track: finish Phase 6, then the delta
 
-In order. Every script is idempotent and follows `Migrations/LegacyImport/README.md`; each run gets a reconciliation report before and after, and a document in `docs/fwuemis-import/`.
+In order. Every script is idempotent and follows `Migrations/LegacyImport/README.md`; each run gets a reconciliation report before and after.
 
 | # | Item | Size | Waits on |
 | --- | --- | --- | --- |
@@ -120,11 +120,11 @@ Phase 0 quick wins still open, cheapest first: 7 (`Layout = null` on nine PrintP
 ## 9. This session (26 December 2026)
 
 - [x] This plan.
-- [x] A1 convocations: entities, migration `20261226093842_AddConvocations`, permissions, Convocation Lists pages, `06b_Convocations.sql`, reconciliation sections, `docs/fwuemis-import/Phase6-convocations-corrections.md`.
+- [x] A1 convocations: entities, migration `20261226093842_AddConvocations`, permissions, Convocation Lists pages, `06b_Convocations.sql`, reconciliation sections, the Phase6-convocations-corrections write-up (removed from the repo 27 Dec 2026; in git history).
 - [x] A2 marks corrections import (`06c_MarksCorrections.sql`, 248 completed re-total requests).
 - [x] A3 Nepali date table import (`02a_NepaliDates.sql`, 29,586 rows; `NepaliDate` added to the staging loader).
 - [x] A7 step 6.6 skipped and noted in the Phase 6 document.
 - [x] All three scripts run twice on the local copy (second pass inserts nothing); after reconciliation; Release build and the full suite green.
 - [x] Scope decision (section 0): certificate register and convocation lists hidden (menu, permissions, `HiddenFeatureAttribute`, `Prod_HideCertificatesAndConvocations.sql`, tests).
 - [ ] A8 run on production: the hide script, then `02a` and `06c` (needs the database copy and the staging of `NepaliDate` first).
-- A6 roll coding was taken by a parallel session the same day (`06d_ExamRollCoding.sql`, `docs/fwuemis-import/Phase6-roll-coding.md`): the history is imported on the local copy; the workflow is dropped (section 0).
+- A6 roll coding was taken by a parallel session the same day (`06d_ExamRollCoding.sql`, the Phase6-roll-coding write-up (removed from the repo 27 Dec 2026; in git history)): the history is imported on the local copy; the workflow is dropped (section 0).

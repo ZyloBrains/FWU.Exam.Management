@@ -1,6 +1,6 @@
 -- Phase 5 of the FWUEMIS import: the columns that carry what FWUEMIS recorded on a subject marks
 -- row. See the migration class AddLegacyMarksFields, Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md
--- (Phase 5) and docs/fwuemis-import/Phase5-subject-marks.md.
+-- (Phase 5) and the Phase5-subject-marks write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds seven nullable columns to ExamSubjectResults (LegacyExamSubjectMarksId,
 -- GradeLetterInternal, LegacyGradePoint decimal(5,2), LegacyRemark, LegacyThreshold decimal(8,2),

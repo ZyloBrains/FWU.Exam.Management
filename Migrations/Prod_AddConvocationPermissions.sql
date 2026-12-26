@@ -7,7 +7,7 @@
 -- Safe to run twice: a second run adds nothing. Signed-in users get the change within
 -- 10 minutes (the permission cache), or at an app restart.
 -- Run together with Data/Migrations/<timestamp>_AddConvocations.sql, before
--- Migrations/LegacyImport/06b_Convocations.sql. See docs/fwuemis-import/Phase6-convocations-corrections.md.
+-- Migrations/LegacyImport/06b_Convocations.sql. See the Phase6-convocations-corrections write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

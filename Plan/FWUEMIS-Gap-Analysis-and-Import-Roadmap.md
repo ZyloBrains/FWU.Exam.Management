@@ -4,7 +4,7 @@ Date: 23 December 2026
 Source: `FWUEMIS` on `(localdb)\MSSQLLocalDB` (legacy copy; last writes 15 Oct 2026 for exam forms and marks, 27 Oct 2026 for printed documents, 13 Aug 2026 for student registrations).
 Target: `FUExamsDb` on the same LocalDB instance. Its row counts (394,845 exam forms, 669,171 subject results, 151,100 result records) are the production counts recorded in `AUDIT-REMAINING-WORK.md` on the same day, so it is treated as a faithful copy of production.
 
-This document replaces the assumptions in `FUEMISLegacyMigration.md`, which was written before any data had been moved. It records what has already been imported, what is still missing, where the new application does not yet follow the FWUEMIS way of working, and the order in which the remaining data should be imported.
+This document replaces the July 2026 migration plan (`FUEMISLegacyMigration.md`, since removed), which was written before any data had been moved. It records what has already been imported, what is still missing, where the new application does not yet follow the FWUEMIS way of working, and the order in which the remaining data should be imported.
 
 ---
 
@@ -39,7 +39,7 @@ This document replaces the assumptions in `FUEMISLegacyMigration.md`, which was 
 | ExamRollNoCoding | 79,590 (2022 to 2026) | `ExamRollCodings` since 26 Dec 2026 (migration `20261226091926_AddExamRollCodings`), filled by `06d_ExamRollCoding.sql` | Imported (local copy); history only, no page yet |
 | PrintedDocument / Return | 24,264 / 257 | no table | Missing |
 | GraceList / GraceListDetail | 9 / 7,846 | `Convocations` and `ConvocationGraduates` since 26 Dec 2026 (migration `20261226093842_AddConvocations`), filled by `06b_Convocations.sql`; Convocation Lists pages | Imported (local copy), all 9 lists and 7,846 graduates |
-| ExamSubjectAndMarksCorrection | 248 | since 24 Dec 2026 an approved RetotalRequest writes the marks and recomputes the published record (`docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`); `06c_MarksCorrections.sql` imports the log as completed requests | Imported (local copy), all 248 |
+| ExamSubjectAndMarksCorrection | 248 | since 24 Dec 2026 an approved RetotalRequest writes the marks and recomputes the published record (the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history)); `06c_MarksCorrections.sql` imports the log as completed requests | Imported (local copy), all 248 |
 | Division (CGPA bands) | 26 | no table | Missing |
 | NepaliDate | 29,586 | `NepaliDates`, filled by `02a_NepaliDates.sql` (26 Dec 2026) | Imported (local copy) |
 | FeeName / FeeDetail / FeePaidDetail | 15 / 29 / 23 | ExamFees, BillTitles, payment logs | Fee catalogue for certificates missing |
@@ -64,7 +64,7 @@ Breakdown of the 3,099 missing exam forms: academic year 2026: 3,037; 2025: 62. 
 | ExamSubjectAndMarksCorrection | Office corrections to a published mark with old and new values, reason, verifier | 248 | `MarksCorrection` |
 | ProgramGroup | Subject-combination groups inside a program (ENG+JMC, BDS+SOC, Physics, Account); 18,319 admissions reference one | 85 | `ProgramGroup` |
 | ProgramYearPart | Year/part display names and total full marks per program | 15 | fold into `ProgramSemester` |
-| FeeName, FeeDetail | Fee catalogue with budget codes (transcript, provisional, migration, convocation, duplicate marksheet, retotal) | 15 / 29 | extend `BillTitle` (**done 24 Dec 2026**: `BillTitle.Code`, schedule fee links, the 29 titles seeded; `docs/fwuemis-parity/G1-G3-retotal-portal-fees.md`) |
+| FeeName, FeeDetail | Fee catalogue with budget codes (transcript, provisional, migration, convocation, duplicate marksheet, retotal) | 15 / 29 | extend `BillTitle` (**done 24 Dec 2026**: `BillTitle.Code`, schedule fee links, the 29 titles seeded; the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history)) |
 | NepaliDate, CalenderMonthInfo, CalenderYearInfo | BS to AD calendar | 29,586 / 1,008 / 165 | `NepaliDates` (exists, empty) |
 | Examiner, ExaminerSubject, Designation, IdentificationType, AnswerSheetDispatch(Detail) | Examiner register and answer-sheet dispatch | tiny | optional, later |
 | GlobalSetting | Office switches: double entry, Nepali labels per entity, registration and subject code lengths, full-mark check, previous-semester compulsory, max years to complete | 1 | tenant settings |
@@ -135,7 +135,7 @@ Online exam forms and payments (eSewa, Khalti, ConnectIPS), entrance application
 
 Each step names the source, the target, the matching key, the volume and the check that proves it worked. Every step writes to a map table in a `legacy` schema inside `FUExamsDb` so it can be re-run for the final delta without creating duplicates.
 
-### Phase 0: freeze, baseline, tooling (1 week) · tooling done 24 Dec 2026, see `docs/fwuemis-import/Phase0-3-student-master.md`; freeze date still open
+### Phase 0: freeze, baseline, tooling (1 week) · tooling done 24 Dec 2026, see the Phase0-3-student-master write-up (removed from the repo 27 Dec 2026; in git history); freeze date still open
 
 1. Agree a **freeze date** for FWUEMIS with the Exam Controller Office. Take a fresh backup of the production FWUEMIS on that date; the LocalDB copy is as of late October 2026.
 2. Create schema `legacy` in FUExamsDb with map tables: `legacy.StudentRegistrationMap`, `legacy.StudentAdmissionMap`, `legacy.ExamScheduleMap`, `legacy.ExamRegistrationMap`, `legacy.SubjectDetailMap` (SubjectDetailID → SubjectOfferingId per curriculum version), `legacy.MarksMap`, `legacy.PrintedDocumentMap`. Each row: legacy ID, new ID, matched-by, run ID.
@@ -166,21 +166,21 @@ Each step names the source, the target, the matching key, the volume and the che
 
 Check: counts equal, every legacy ID present in the map.
 
-### Phase 3: complete the student master (1 week) · **run on production 24 Dec 2026** (after the local copy), see `docs/fwuemis-import/Phase0-3-student-master.md`
+### Phase 3: complete the student master (1 week) · **run on production 24 Dec 2026** (after the local copy), see the Phase0-3-student-master write-up (removed from the repo 27 Dec 2026; in git history)
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |
 | 3.1 | 10 missing StudentRegistration rows, with IDENTITY_INSERT as before | StudentRegistrationID | 10 |
 | 3.2 | Build `legacy.StudentAdmissionMap`: legacy admission → new admission via StudentRegistrationID plus ProgramID; insert the 26 missing admissions; resolve the 2,233 admissions with no registration | StudentRegistrationID + ProgramID | 46,887 |
 | 3.3 | Father and mother names (English and Nepali) → StudentGuardians | StudentRegistrationID | about 44,500 |
-| 3.4 | DistrictID, LocalLevelID, WardNo, FullAddress → Addresses, set PermanentAddressId (district map is in `FUEMISLegacyMigration.md`) | StudentRegistrationID | 39,461 |
+| 3.4 | DistrictID, LocalLevelID, WardNo, FullAddress → Addresses, set PermanentAddressId (district map in `Migrations/LegacyImport/00_CreateLegacyMaps.sql`) | StudentRegistrationID | 39,461 |
 | 3.5 | 235 missing StudentQualification rows, then derive rows from the SLC, HSS, Bachelor and Master columns where no row exists for that level; boards matched by name (SLC, NEB, HSEB, and so on) | StudentRegistrationID + PreviousLevel | up to 20,859 students |
 | 3.6 | NepaliName (remaining 106), EthnicityId, Nationality, HasSubmittedMigration, MigrationIssuedDate, OldRegId, Remarks | StudentRegistrationID | 44,651 |
 | 3.7 | Admission extras: BatchId, thesis, viva, specialization, ProgramGroupId, EndYear, CGPA | via map | 46,887 |
 
 Check: fill rates within 1% of FWUEMIS for every column; every student with a transcript in FWUEMIS has father and mother names.
 
-### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks) · **run on the local copy and on production 24 Dec 2026**, see `docs/fwuemis-import/Phase4-exam-forms.md` (the plan below changed: two layers of forms existed here, program is part of the key, and the symbol column's unique index limits step 2)
+### Phase 4: exam forms, links and the 3,099 missing forms (1 to 2 weeks) · **run on the local copy and on production 24 Dec 2026**, see the Phase4-exam-forms write-up (removed from the repo 27 Dec 2026; in git history) (the plan below changed: two layers of forms existed here, program is part of the key, and the symbol column's unique index limits step 2)
 
 1. Build `legacy.ExamRegistrationMap`. Match on symbol number (either new column) plus academic year plus year/part (semester) plus exam type plus program. For the 42,396 symbols reused across years this is the only safe key. Report every legacy form with zero or more than one candidate.
 2. Normalise: copy `ExamRollNumber` into `SymbolNumber` where `SymbolNumber` is null (248,899 rows); list the 102 forms with neither.
@@ -190,7 +190,7 @@ Check: fill rates within 1% of FWUEMIS for every column; every student with a tr
 
 Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero forms without a student link among mapped rows, SGPA present on 190,756 or more forms.
 
-### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year) · **run on the local copy and on production 24 Dec 2026**, see `docs/fwuemis-import/Phase5-subject-marks.md`
+### Phase 5: subject marks, the main import (2 to 3 weeks, run per academic year) · **run on the local copy and on production 24 Dec 2026**, see the Phase5-subject-marks write-up (removed from the repo 27 Dec 2026; in git history)
 
 1. Build `legacy.SubjectDetailMap`: SubjectDetailID → SubjectOfferingId choosing the offering whose curriculum version matches the student's batch; create offerings where none match (expect a few hundred). Report fan-out cases.
 2. For each academic year (14 runs of roughly 80,000 rows), set-based insert from `FWUEMIS.dbo.ExamSubjectAndMarksRegistration` into `ExamSubjectResults` through the two maps:
@@ -203,14 +203,14 @@ Check: 259,524 legacy forms mapped (minus duplicates the office confirms), zero 
 
 Check: subject-row count per form equals FWUEMIS for every mapped form (today 67,135 of 75,913 unambiguous forms have fewer rows); total rows for tenant 1 within 0.1% of 1,136,240 minus confirmed duplicates; no result row without an offering.
 
-### Phase 6: certificates, convocations, coding, corrections (1 week) · steps 6.1 and 6.2 **run on the local copy and on production 26 Dec 2026**, see `docs/fwuemis-import/Phase6-certificates.md` (24,240 of 24,264 documents; the return is a column set on the document, not a table; the FWUEMIS issue numbers were not unique and 2,882 documents were renumbered) · steps 6.3, 6.4 and 6.5 **run on the local copy 26 Dec 2026**, see `docs/fwuemis-import/Phase6-convocations-corrections.md` and `Phase6-roll-coding.md`; production pending
+### Phase 6: certificates, convocations, coding, corrections (1 week) · steps 6.1 and 6.2 **run on the local copy and on production 26 Dec 2026**, see the Phase6-certificates write-up (removed from the repo 27 Dec 2026; in git history) (24,240 of 24,264 documents; the return is a column set on the document, not a table; the FWUEMIS issue numbers were not unique and 2,882 documents were renumbered) · steps 6.3, 6.4 and 6.5 **run on the local copy 26 Dec 2026**, see the Phase6-convocations-corrections write-up (removed from the repo 27 Dec 2026; in git history) and `Phase6-roll-coding.md`; production pending
 
 | Step | Source → target | Key | Rows |
 | --- | --- | --- | --- |
 | 6.1 | PrintedDocument → IssuedDocument (needs `legacy.StudentAdmissionMap` and `legacy.ExamRegistrationMap`) | PrintedDocumentID | 24,264 |
 | 6.2 | PrintedDocumentReturn → IssuedDocumentReturn | PrintedDocumentID | 257 |
 | 6.3 | GraceList, GraceListDetail → Convocation, ConvocationGraduate · **run on the local copy 26 Dec 2026**, `06b_Convocations.sql`, all 9 lists and 7,846 graduates (7,843 linked to their transcript in the register, 402 are the Engineering office's students); the Convocation Lists pages build new lists from the transcripts issued | GraceListId, StudentAdmissionId | 9 / 7,846 |
-| 6.4 | ExamRollNoCoding → ExamRollCoding (via SubjectDetailMap and academic year) · **run on the local copy 26 Dec 2026**, `06d_ExamRollCoding.sql`, all 79,590 rows, 79,224 linked to their result row; see `docs/fwuemis-import/Phase6-roll-coding.md` | ExamRollNoCodingID | 79,590 |
+| 6.4 | ExamRollNoCoding → ExamRollCoding (via SubjectDetailMap and academic year) · **run on the local copy 26 Dec 2026**, `06d_ExamRollCoding.sql`, all 79,590 rows, 79,224 linked to their result row; see the Phase6-roll-coding write-up (removed from the repo 27 Dec 2026; in git history) | ExamRollNoCodingID | 79,590 |
 | 6.5 | ExamSubjectAndMarksCorrection → completed RetotalRequests (via MarksMap; no `MarksCorrection` entity, the request is the application's correction record) · **run on the local copy 26 Dec 2026**, `06c_MarksCorrections.sql`, all 248 | ExamSubjectAndMarksRegistrationID | 248 |
 | 6.6 | FeePaidDetail → payment history, or skip · **skipped** (decided 26 Dec 2026): 23 cash receipts from 2023 with no counterpart in the payment logs; kept in the `legacy.FeePaidDetail` staging table for reference | FeePaidID | 23 |
 
@@ -220,14 +220,14 @@ Check: issue numbers unique per document type; every convocation graduate has a 
 
 In priority order, because the office cannot stop issuing documents:
 
-1. Certificate issue register with issue numbers, reprint and return (Transcript, Provisional, Migration, Original), printing in English and Nepali, division from `DivisionRule`. (**done 24 Dec 2026** except the Nepali templates: `docs/fwuemis-parity/P5-certificate-register.md`)
-2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see `docs/fwuemis-parity/P1-mark-status-tokens.md`); component-wise pass including internal marks (**done 24 Dec 2026**, `docs/fwuemis-parity/P2-component-pass-rule.md`); DNS result (**needs the office's definition first**, see the DNS section of that document); result confirmation lock (**done 24 Dec 2026**, `docs/fwuemis-parity/P3-result-confirmation-lock.md`).
+1. Certificate issue register with issue numbers, reprint and return (Transcript, Provisional, Migration, Original), printing in English and Nepali, division from `DivisionRule`. (**done 24 Dec 2026** except the Nepali templates: the P5-certificate-register write-up (removed from the repo 27 Dec 2026; in git history))
+2. Mark status tokens in marks entry, grading and publishing (**done 24 Dec 2026**, see the P1-mark-status-tokens write-up (removed from the repo 27 Dec 2026; in git history)); component-wise pass including internal marks (**done 24 Dec 2026**, the P2-component-pass-rule write-up (removed from the repo 27 Dec 2026; in git history)); DNS result (**needs the office's definition first**, see the DNS section of that document); result confirmation lock (**done 24 Dec 2026**, the P3-result-confirmation-lock write-up (removed from the repo 27 Dec 2026; in git history)).
 3. Convocation list generation from issued transcripts, with grace numbers.
-   (Division bands per grading scheme and the program CGPA on the student marksheet: **done 24 Dec 2026**, `docs/fwuemis-parity/P4-division-rules.md`; the OLD/NEW scheme mapping needs the office's confirmation.)
+   (Division bands per grading scheme and the program CGPA on the student marksheet: **done 24 Dec 2026**, the P4-division-rules write-up (removed from the repo 27 Dec 2026; in git history); the OLD/NEW scheme mapping needs the office's confirmation.)
 4. Roll coding and decoding workflow, if the office keeps anonymised marking.
-5. Reports still missing: 12-subject ledger in the FWUEMIS layout and result summary by college and program (**done 24 Dec 2026**, `docs/fwuemis-parity/P6-ledger-and-result-summary.md`); result for web, UGC data, question packeting, absentee entry.
+5. Reports still missing: 12-subject ledger in the FWUEMIS layout and result summary by college and program (**done 24 Dec 2026**, the P6-ledger-and-result-summary write-up (removed from the repo 27 Dec 2026; in git history)); result for web, UGC data, question packeting, absentee entry.
 6. Marginal pass policy, threshold moderation display for old Engineering results, examiner register: only if the office asks.
-7. Nepali names on Program, Subject, Level and Division, plus the tenant settings that FWUEMIS keeps in `GlobalSetting`. (**done 24 Dec 2026** for the names and the three switches the app acts on: `docs/fwuemis-parity/P7-nepali-names-and-office-settings.md`)
+7. Nepali names on Program, Subject, Level and Division, plus the tenant settings that FWUEMIS keeps in `GlobalSetting`. (**done 24 Dec 2026** for the names and the three switches the app acts on: the P7-nepali-names-and-office-settings write-up (removed from the repo 27 Dec 2026; in git history))
 
 ### Phase 8: cut-over (freeze date plus 1 week)
 
@@ -248,8 +248,8 @@ In priority order, because the office cannot stop issuing documents:
 6. Whether roll coding continues in the new application.
 7. Who confirms the SGPA and result-status differences found in Phase 5 step 4 before anything is published.
 9. Phase 4: whether the 1,081 active placeholder forms whose symbol differs from the FWUEMIS symbol are retired now that their legacy forms were inserted; whether the 3,697 forms sitting in the other office move; whether `SymbolNumber` stays globally unique (FWUEMIS reused 42,396 symbols across years; the code reads `ExamRollNumber` as the fallback).
-10. Phase 5: production carries none of the FWU grading schemes and program assignments that the development seeder built (`Migrations/Prod_SeedGradingSchemes.sql` carries them over; the office confirms before it runs, since it changes how every result is graded there). Then: the grading scheme for the programs and academic years that have no `GradingSchemePrograms` row (B.Ed., BBS, B.A., BBA from 2020 onward, about 40,000 legacy forms): without one the application computes no SGPA for them. The FWUEMIS grade points are on every imported row (`LegacyGradePoint`), so the scale per program and year can be read off the data; see `docs/fwuemis-import/Phase5-subject-marks.md`.
-8. What `DNS` means and when the office sets it: 1,249 of the 1,250 DNS forms have graded subjects and 1,017 carry an `INC` subject, so it is not "did not sit" (evidence in `docs/fwuemis-parity/P2-component-pass-rule.md`).
+10. Phase 5: production carries none of the FWU grading schemes and program assignments that the development seeder built (`Migrations/Prod_SeedGradingSchemes.sql` carries them over; the office confirms before it runs, since it changes how every result is graded there). Then: the grading scheme for the programs and academic years that have no `GradingSchemePrograms` row (B.Ed., BBS, B.A., BBA from 2020 onward, about 40,000 legacy forms): without one the application computes no SGPA for them. The FWUEMIS grade points are on every imported row (`LegacyGradePoint`), so the scale per program and year can be read off the data; see the Phase5-subject-marks write-up (removed from the repo 27 Dec 2026; in git history).
+8. What `DNS` means and when the office sets it: 1,249 of the 1,250 DNS forms have graded subjects and 1,017 carry an `INC` subject, so it is not "did not sit" (evidence in the P2-component-pass-rule write-up (removed from the repo 27 Dec 2026; in git history)).
 
 ## 7. Verification checklist used after every phase
 
