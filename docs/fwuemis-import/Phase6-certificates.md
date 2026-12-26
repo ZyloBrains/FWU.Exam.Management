@@ -1,5 +1,8 @@
 # Import phase 6 · Certificates: the issue register
 
+> **Status, 26 December 2026.** The application publishes semester examination results only (scope decision, `WORKPLAN.md` section 0). The certificate register pages described below are hidden: no menu entry, no role holds `certificates.*`, and the controller answers 404 unless `Features:CertificatesAndConvocations` is `true`. The `IssuedDocuments` table and the imported register stay as history; the renumbering decisions below are closed.
+
+
 Phase 6 brings the FWUEMIS certificate register (`PrintedDocument`, 24,264 rows: 9,199 transcripts, 6,198 migration certificates, 6,106 provisional certificates, 2,756 original certificates, 5 rows with no type) and its returns (`PrintedDocumentReturn`, 257 rows) onto the application's register, `IssuedDocuments`, which the P5 parity work built for it ([docs/fwuemis-parity/P5-certificate-register.md](../fwuemis-parity/P5-certificate-register.md)). This is roadmap steps 6.1 and 6.2; convocation (grace) lists, roll coding and marks corrections (6.3 to 6.5) are not part of this run. Run on the local copy of production on 26 December 2026, then on production the same day (see the last section).
 
 The roadmap is [Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md](../../Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md); the scripts and their README are in [Migrations/LegacyImport](../../Migrations/LegacyImport/README.md). Phase 5 is in [Phase5-subject-marks.md](Phase5-subject-marks.md).

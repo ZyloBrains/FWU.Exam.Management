@@ -674,15 +674,6 @@ public static class Permissions
         (ResultsExport, "Export Results", GroupResults, "Export subject results to Excel"),
         (ResultsUnconfirm, "Unlock Confirmed Results", GroupResults, "Unlock a confirmed (published) result so its marks can be corrected and republished"),
 
-        (CertificatesView, "View Certificate Register", GroupCertificates, "See the transcripts and certificates issued"),
-        (CertificatesIssue, "Issue Certificates", GroupCertificates, "Issue and print transcripts, provisional, migration and original certificates"),
-        (CertificatesReprint, "Reprint Certificates", GroupCertificates, "Reprint an issued certificate and count the reprint"),
-        (CertificatesReturn, "Record Certificate Returns", GroupCertificates, "Record a certificate returned to the office"),
-        (CertificatesCancel, "Cancel Certificates", GroupCertificates, "Cancel an issued certificate; its issue number is never reused"),
-
-        (ConvocationsView, "View Convocation Lists", GroupConvocations, "See the convocations and the graduates on each list"),
-        (ConvocationsManage, "Manage Convocation Lists", GroupConvocations, "Create a convocation, build its graduate list from the transcripts issued, add and remove graduates"),
-
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
         (ExamCentersEdit, "Edit Exam Centers", GroupExamCenters, "Edit existing exam centers"),
@@ -748,6 +739,25 @@ public static class Permissions
     ];
 
     // Permission set per role
+    /// <summary>
+    /// Permissions of features outside the application's scope, kept for the rows that already exist in the
+    /// database but seeded to no role: decided 26 December 2026, the application publishes semester examination
+    /// results only, so the certificate register (transcripts, provisional, migration, original) and the
+    /// convocation lists are hidden (<c>HiddenFeatureAttribute</c>, WORKPLAN.md section 0). Not in <see cref="All"/>:
+    /// the seeder grants none of them and revokes them from every role at start-up;
+    /// <c>Migrations/Prod_HideCertificatesAndConvocations.sql</c> does the same on production and deactivates them.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Name, string DisplayName, string Group, string Description)> Retired =
+    [
+        (CertificatesView, "View Certificate Register", GroupCertificates, "See the transcripts and certificates issued"),
+        (CertificatesIssue, "Issue Certificates", GroupCertificates, "Issue and print transcripts, provisional, migration and original certificates"),
+        (CertificatesReprint, "Reprint Certificates", GroupCertificates, "Reprint an issued certificate and count the reprint"),
+        (CertificatesReturn, "Record Certificate Returns", GroupCertificates, "Record a certificate returned to the office"),
+        (CertificatesCancel, "Cancel Certificates", GroupCertificates, "Cancel an issued certificate; its issue number is never reused"),
+        (ConvocationsView, "View Convocation Lists", GroupConvocations, "See the convocations and the graduates on each list"),
+        (ConvocationsManage, "Manage Convocation Lists", GroupConvocations, "Create a convocation, build its graduate list from the transcripts issued, add and remove graduates"),
+    ];
+
     public static readonly Dictionary<string, string[]> RolePermissions = new()
     {
         [Role.SuperAdmin] = All.Select(p => p.Name).ToArray(),
@@ -781,8 +791,6 @@ public static class Permissions
             ExamSubjectResultsView, ExamSubjectResultsCreate, ExamSubjectResultsEdit,
             ResultRecordsView, ResultRecordsManage,
             ResultsImport, ResultsExport, ResultsUnconfirm,
-            CertificatesView, CertificatesIssue, CertificatesReprint, CertificatesReturn, CertificatesCancel,
-            ConvocationsView, ConvocationsManage,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,
