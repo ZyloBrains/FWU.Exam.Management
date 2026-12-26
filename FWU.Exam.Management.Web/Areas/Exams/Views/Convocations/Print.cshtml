@@ -1,0 +1,90 @@
+@model ConvocationPrintViewModel
+@using System.Globalization
+
+@{
+    var row = Model.Row;
+    ViewData["Title"] = $"Convocation No. {row.Number}: graduate list";
+    string Date(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "-";
+    string Cgpa(decimal? v) => v.HasValue ? v.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+}
+
+<style>
+    @@media print {
+        .no-print, nav, aside, header, footer { display: none !important; }
+        body { background: #fff; }
+    }
+</style>
+
+<div class="no-print flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div class="flex items-center gap-3">
+        <a asp-action="Details" asp-area="Exams" asp-route-id="@row.Id" class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center hover:bg-gray-200 transition" title="Back to the list">
+            <i class="fas fa-arrow-left text-gray-600"></i>
+        </a>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">@row.Name</h1>
+            <p class="text-xs text-gray-500 mt-0.5">@Model.Graduates.Count.ToString("N0", CultureInfo.InvariantCulture) graduates in grace-number order</p>
+        </div>
+    </div>
+    <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+        <i class="fas fa-print text-xs"></i> Print
+    </button>
+</div>
+
+<div class="bg-white p-6 text-sm text-gray-900">
+    <div class="text-center mb-4">
+        <div class="text-lg font-bold">Far Western University</div>
+        <div class="text-base font-semibold">Office of the Controller of Examinations</div>
+        <div class="mt-2 text-base font-semibold">@row.Name: list of graduates</div>
+        <div class="text-xs text-gray-600">
+            Convocation date @Date(row.ConvocationDate)@(string.IsNullOrEmpty(row.ConvocationDateBs) ? "" : $" ({row.ConvocationDateBs} BS)")
+            @if (row.TranscriptsFrom.HasValue || row.TranscriptsTo.HasValue)
+            {
+                <text>· transcripts issued @Date(row.TranscriptsFrom) to @Date(row.TranscriptsTo)</text>
+            }
+        </div>
+    </div>
+
+    <table class="w-full border-collapse text-xs">
+        <thead>
+            <tr class="border-b-2 border-gray-800">
+                <th class="py-1 pr-2 text-left">Grace No.</th>
+                <th class="py-1 pr-2 text-left">Registration No.</th>
+                <th class="py-1 pr-2 text-left">Name</th>
+                <th class="py-1 pr-2 text-left">Program</th>
+                <th class="py-1 pr-2 text-left">Pass Year</th>
+                <th class="py-1 pr-2 text-left">Symbol No.</th>
+                <th class="py-1 pr-2 text-right">CGPA</th>
+                <th class="py-1 text-left">Division</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var g in Model.Graduates)
+            {
+                <tr class="border-b border-gray-200 align-top">
+                    <td class="py-1 pr-2 font-semibold">@g.GraceNumberText</td>
+                    <td class="py-1 pr-2">@(g.RegistrationNumber ?? "-")</td>
+                    <td class="py-1 pr-2">
+                        @g.StudentName
+                        @if (!string.IsNullOrWhiteSpace(g.StudentNameNepali))
+                        {
+                            <span class="text-gray-600">(@g.StudentNameNepali)</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(g.ThesisSubject))
+                        {
+                            <div class="text-gray-600">Thesis: @g.ThesisSubject</div>
+                        }
+                    </td>
+                    <td class="py-1 pr-2">@(g.ProgramName ?? "-")</td>
+                    <td class="py-1 pr-2">@(g.PassYear ?? "-")</td>
+                    <td class="py-1 pr-2">@(g.PassSymbolNumber ?? "-")</td>
+                    <td class="py-1 pr-2 text-right">@Cgpa(g.Cgpa)</td>
+                    <td class="py-1">@(g.Division ?? "-") @(string.IsNullOrWhiteSpace(g.DivisionNepali) ? "" : $"({g.DivisionNepali})")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Model.Graduates.Count == 0)
+    {
+        <p class="text-center text-gray-500 py-8">No graduate on this list.</p>
+    }
+</div>

@@ -53,6 +53,7 @@ public static class Permissions
     public const string GroupExamSubjectResults = "examsubjectresults";
     public const string GroupResultRecords = "resultrecords";
     public const string GroupCertificates = "certificates";
+    public const string GroupConvocations = "convocations";
     public const string GroupResults = "results";
     public const string GroupExamCenters = "examcenters";
     public const string GroupAdmitCards = "admitcards";
@@ -362,6 +363,10 @@ public static class Permissions
     public const string CertificatesReprint = "certificates.reprint";
     public const string CertificatesReturn = "certificates.return";
     public const string CertificatesCancel = "certificates.cancel";
+
+    // Convocation (grace) lists: the graduates of each convocation with their grace numbers
+    public const string ConvocationsView = "convocations.view";
+    public const string ConvocationsManage = "convocations.manage";
 
     // Exam Centers
     public const string ExamCentersView = "examcenters.view";
@@ -675,6 +680,9 @@ public static class Permissions
         (CertificatesReturn, "Record Certificate Returns", GroupCertificates, "Record a certificate returned to the office"),
         (CertificatesCancel, "Cancel Certificates", GroupCertificates, "Cancel an issued certificate; its issue number is never reused"),
 
+        (ConvocationsView, "View Convocation Lists", GroupConvocations, "See the convocations and the graduates on each list"),
+        (ConvocationsManage, "Manage Convocation Lists", GroupConvocations, "Create a convocation, build its graduate list from the transcripts issued, add and remove graduates"),
+
         (ExamCentersView, "View Exam Centers", GroupExamCenters, "View exam center list"),
         (ExamCentersCreate, "Create Exam Centers", GroupExamCenters, "Create new exam centers"),
         (ExamCentersEdit, "Edit Exam Centers", GroupExamCenters, "Edit existing exam centers"),
@@ -774,6 +782,7 @@ public static class Permissions
             ResultRecordsView, ResultRecordsManage,
             ResultsImport, ResultsExport, ResultsUnconfirm,
             CertificatesView, CertificatesIssue, CertificatesReprint, CertificatesReturn, CertificatesCancel,
+            ConvocationsView, ConvocationsManage,
 
             MarksEntryView, MarksEntrySubmit, MarksEntryImport, MarksEntryExport,
             TheoryMarksView, TheoryMarksSubmit,

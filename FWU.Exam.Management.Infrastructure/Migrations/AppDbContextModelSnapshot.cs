@@ -736,6 +736,172 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.ToTable("HallTickets", (string)null);
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.Convocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ConvocationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ConvocationDateBs")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("CreatedByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LastGraceNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LegacyGraceListId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(310)
+                        .HasColumnType("nvarchar(310)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TranscriptsFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("TranscriptsTo")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegacyGraceListId");
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("Convocations");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ConvocationGraduate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddedByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("AddedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Cgpa")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("ConvocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Division")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DivisionNepali")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("GraceNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IssuedDocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LegacyGraceListDetailId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PassSymbolNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PassYear")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("ProgramId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(310)
+                        .HasColumnType("nvarchar(310)");
+
+                    b.Property<int?>("StudentAdmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("StudentNameNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("StudentRegistrationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ThesisSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ThesisSubjectNepali")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedDocumentId");
+
+                    b.HasIndex("LegacyGraceListDetailId");
+
+                    b.HasIndex("ProgramId");
+
+                    b.HasIndex("StudentAdmissionId");
+
+                    b.HasIndex("StudentRegistrationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ConvocationId", "GraceNumber")
+                        .IsUnique();
+
+                    b.ToTable("ConvocationGraduates");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.EntranceExamApplication", b =>
                 {
                     b.Property<int>("Id")
@@ -1559,6 +1725,100 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.HasIndex("ExamScheduleId", "SubjectOfferingId");
 
                     b.ToTable("ExamResultImportRows", (string)null);
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ExamRollCoding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CodeRollNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CodedByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CodedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecodedSymbolNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("EnteredMark")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<int?>("ExamRegistrationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExamScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExamSubjectResultId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExamTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("LegacyExamRollNoCodingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LegacyPart")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("LegacyYear")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("MarkEnteredByUsername")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("MarkEnteredDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("ObtainedMark")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<int>("SubjectOfferingId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("ExamRegistrationId");
+
+                    b.HasIndex("ExamScheduleId");
+
+                    b.HasIndex("ExamSubjectResultId");
+
+                    b.HasIndex("ExamTypeId");
+
+                    b.HasIndex("LegacyExamRollNoCodingId")
+                        .HasFilter("[LegacyExamRollNoCodingId] IS NOT NULL");
+
+                    b.HasIndex("SubjectOfferingId");
+
+                    b.HasIndex("TenantId", "AcademicYearId", "ExamTypeId", "SubjectOfferingId", "CodeRollNumber");
+
+                    b.ToTable("ExamRollCodings");
                 });
 
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ExamRollNumberSetup", b =>
@@ -5393,6 +5653,65 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.Convocation", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ConvocationGraduate", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.Convocation", "Convocation")
+                        .WithMany("Graduates")
+                        .HasForeignKey("ConvocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.IssuedDocument", "IssuedDocument")
+                        .WithMany()
+                        .HasForeignKey("IssuedDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Program", "Program")
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Students.StudentAdmission", "StudentAdmission")
+                        .WithMany()
+                        .HasForeignKey("StudentAdmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Students.StudentRegistration", "StudentRegistration")
+                        .WithMany()
+                        .HasForeignKey("StudentRegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Convocation");
+
+                    b.Navigation("IssuedDocument");
+
+                    b.Navigation("Program");
+
+                    b.Navigation("StudentAdmission");
+
+                    b.Navigation("StudentRegistration");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.EntranceExamApplication", b =>
                 {
                     b.HasOne("FWU.Exam.Management.Domain.Entities.AcademicYear", "AcademicYear")
@@ -5718,6 +6037,62 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
                     b.Navigation("ExamResultImportBatch");
 
                     b.Navigation("ExamSubjectResult");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ExamRollCoding", b =>
+                {
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamRegistration", "ExamRegistration")
+                        .WithMany()
+                        .HasForeignKey("ExamRegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamSchedule", "ExamSchedule")
+                        .WithMany()
+                        .HasForeignKey("ExamScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamSubjectResult", "ExamSubjectResult")
+                        .WithMany()
+                        .HasForeignKey("ExamSubjectResultId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Exams.ExamType", "ExamType")
+                        .WithMany()
+                        .HasForeignKey("ExamTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Subjects.SubjectOffering", "SubjectOffering")
+                        .WithMany()
+                        .HasForeignKey("SubjectOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FWU.Exam.Management.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("ExamRegistration");
+
+                    b.Navigation("ExamSchedule");
+
+                    b.Navigation("ExamSubjectResult");
+
+                    b.Navigation("ExamType");
+
+                    b.Navigation("SubjectOffering");
 
                     b.Navigation("Tenant");
                 });
@@ -6903,6 +7278,11 @@ namespace FWU.Exam.Management.Infrastructure.Migrations
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Ethnicity", b =>
                 {
                     b.Navigation("StudentRegistrations");
+                });
+
+            modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.Convocation", b =>
+                {
+                    b.Navigation("Graduates");
                 });
 
             modelBuilder.Entity("FWU.Exam.Management.Domain.Entities.Exams.ExamCenter", b =>

@@ -35,8 +35,9 @@ DECLARE @maps TABLE (Name sysname);
 INSERT INTO @maps VALUES
     (N'StudentRegistrationMap'), (N'StudentAdmissionMap'), (N'StudentQualificationMap'),
     (N'ExamScheduleMap'), (N'ExamRegistrationMap'), (N'MarksMap'), (N'PrintedDocumentMap'),
-    (N'GraceListDetailMap'), (N'DistrictMap'), (N'LocalLevelMap'), (N'BoardMap'),
-    (N'PreviousLevelMap'), (N'EthnicGroupMap'), (N'GenderMap');
+    (N'GraceListDetailMap'), (N'ConvocationMap'), (N'MarksCorrectionMap'),
+    (N'DistrictMap'), (N'LocalLevelMap'), (N'BoardMap'),
+    (N'PreviousLevelMap'), (N'EthnicGroupMap'), (N'GenderMap'), (N'ExamRollNoCodingMap');
 
 DECLARE @name sysname, @sql nvarchar(max);
 DECLARE maps CURSOR LOCAL FAST_FORWARD FOR SELECT Name FROM @maps;
@@ -101,13 +102,16 @@ SELECT N'SubjectDetailMap',                  COUNT(*) FROM legacy.SubjectDetailM
 SELECT N'MarksMap',                          COUNT(*) FROM legacy.MarksMap                          UNION ALL
 SELECT N'PrintedDocumentMap',                COUNT(*) FROM legacy.PrintedDocumentMap                UNION ALL
 SELECT N'GraceListDetailMap',                COUNT(*) FROM legacy.GraceListDetailMap                UNION ALL
+SELECT N'ConvocationMap',                    COUNT(*) FROM legacy.ConvocationMap                    UNION ALL
+SELECT N'MarksCorrectionMap',                COUNT(*) FROM legacy.MarksCorrectionMap                UNION ALL
 SELECT N'AcademicYearMap',                   COUNT(*) FROM legacy.AcademicYearMap                   UNION ALL
 SELECT N'DistrictMap',                       COUNT(*) FROM legacy.DistrictMap                       UNION ALL
 SELECT N'LocalLevelMap',                     COUNT(*) FROM legacy.LocalLevelMap                     UNION ALL
 SELECT N'BoardMap',                          COUNT(*) FROM legacy.BoardMap                          UNION ALL
 SELECT N'PreviousLevelMap',                  COUNT(*) FROM legacy.PreviousLevelMap                  UNION ALL
 SELECT N'EthnicGroupMap',                    COUNT(*) FROM legacy.EthnicGroupMap                    UNION ALL
-SELECT N'GenderMap',                         COUNT(*) FROM legacy.GenderMap;
+SELECT N'GenderMap',                         COUNT(*) FROM legacy.GenderMap                         UNION ALL
+SELECT N'ExamRollNoCodingMap',               COUNT(*) FROM legacy.ExamRollNoCodingMap;
 GO
 
 ------------------------------------------------------------------------------------------------
