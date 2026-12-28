@@ -179,7 +179,8 @@ public class ResultImportsController(
 
     /// <summary>
     /// Every student's marks for one exam at one college: Excel in the result
-    /// import layout, or PDF as a ledger. Marks not entered are blank cells.
+    /// import layout, PDF as a ledger, or (format "core") Excel in the EMIS table
+    /// layout for the office's core system. Marks not entered are blank cells.
     /// </summary>
     [HttpGet]
     [RequirePermission(Permissions.ResultsExport)]
@@ -198,6 +199,14 @@ public class ResultImportsController(
                 var pdf = ExamMarksLedgerPdfExporter.Build(ledger);
                 return File(pdf, ExamMarksLedgerPdfExporter.ContentType,
                     $"{MarksPreviewExporter.SanitizeFileName(ledger.FileBaseName)}.pdf");
+            }
+
+            if (string.Equals(format, "core", StringComparison.OrdinalIgnoreCase))
+            {
+                var ledger = await resultImportService.GetExamMarksLedgerForCoreSystemAsync(
+                    examScheduleId, collegeId, cancellationToken);
+                return File(CoreSystemMarksExporter.Build(ledger), CoreSystemMarksExporter.ContentType,
+                    $"{MarksPreviewExporter.SanitizeFileName(CoreSystemMarksExporter.FileBaseName(ledger))}.xlsx");
             }
 
             var excel = await resultImportService.ExportExamMarksExcelAsync(

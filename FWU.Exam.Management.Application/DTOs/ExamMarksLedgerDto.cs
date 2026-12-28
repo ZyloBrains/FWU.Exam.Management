@@ -19,6 +19,15 @@ public class ExamMarksLedgerDto
     public string ProgramName { get; set; } = string.Empty;
     public string SemesterName { get; set; } = string.Empty;
 
+    /// <summary>The program's code (for example L092), which the core system shares.</summary>
+    public string? ProgramCode { get; set; }
+
+    /// <summary>The number of the exam's semester (1 to 10); null when the exam names none.</summary>
+    public int? SemesterNumber { get; set; }
+
+    public DateOnly? ExamStartDate { get; set; }
+    public DateOnly? ExamEndDate { get; set; }
+
     public int CollegeId { get; set; }
     public string CollegeName { get; set; } = string.Empty;
     public string? CollegeCode { get; set; }
@@ -121,6 +130,28 @@ public class ExamMarksLedgerStudentDto
     /// <summary>The SGPA of the published result record, as stored; null while unpublished.</summary>
     public string? PublishedSgpa { get; set; }
 
+    /// <summary>The exam has a published result record for this student.</summary>
+    public bool HasPublishedResult { get; set; }
+
+    // ---- The exam form's own fields, written to the core system file (CoreSystemMarksExporter).
+
+    /// <summary>The form was carried over from FWUEMIS: its dates are Nepal time as stored, not UTC.</summary>
+    public bool IsLegacyForm { get; set; }
+
+    /// <summary>The year (I to V) and part (I or II) FWUEMIS recorded on the form; null for forms made here.</summary>
+    public string? LegacyYear { get; set; }
+    public string? LegacyPart { get; set; }
+
+    /// <summary>The result FWUEMIS recorded on the form (Pass, Fail, DNS); null for forms made here.</summary>
+    public string? LegacyResultStatus { get; set; }
+
+    public bool IsBack { get; set; }
+    public bool IsWithHeld { get; set; }
+    public bool IsResultConfirmed { get; set; }
+    public DateTime? ResultConfirmedDate { get; set; }
+    public DateTime? RegistrationDate { get; set; }
+    public string? FormRemarks { get; set; }
+
     public ExamMarksLedgerMarksDto? For(string subjectCode) =>
         Subjects.FirstOrDefault(m => string.Equals(m.SubjectCode, subjectCode, StringComparison.OrdinalIgnoreCase));
 
@@ -180,6 +211,12 @@ public class ExamMarksLedgerMarksDto
 
     /// <summary>The grade point of <see cref="Grade"/> under the exam's grading scheme; 0 for F and the mark tokens.</summary>
     public decimal? GradePoint { get; set; }
+
+    /// <summary>
+    /// The grade point FWUEMIS recorded on a row carried over from it (its table grades
+    /// by the mark, so it is finer than the letter's point); null on rows made here.
+    /// </summary>
+    public decimal? LegacyGradePoint { get; set; }
 
     /// <summary>The subject's credit hours, from its catalogue entry.</summary>
     public float? CreditHours { get; set; }

@@ -303,6 +303,8 @@ public class ExamResultImportMarksExportTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => service.GetExamMarksLedgerForPdfAsync(ScheduleId, TestData.CollegeId));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => service.GetExamMarksLedgerForCoreSystemAsync(ScheduleId, TestData.CollegeId));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => service.GetCollegesForMarksExportAsync(ResultImportSeed.FacultyId));
         Assert.Empty(audit.Entries);
     }
@@ -422,6 +424,209 @@ public class ExamResultImportMarksExportTests
         Assert.Equal(subjects, panels.SelectMany(p => p));
         Assert.Single(ExamMarksLedgerPdfExporter.SplitIntoPanels([], room: 130));
     }
+
+    [Fact]
+    public async Task CoreSystemFile_ListsFormsAndSubjectMarks_InTheEmisLayout()
+    {
+        using var db = ExamResultImportTests.CreateDb(SeedMarks);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var audit = new TestAuditLogWriter();
+        var service = ExamResultImportTests.CreateService(db, cache, audit);
+
+        var ledger = await service.GetExamMarksLedgerForCoreSystemAsync(ScheduleId, TestData.CollegeId);
+        using var workbook = new XLWorkbook(new MemoryStream(CoreSystemMarksExporter.Build(ledger)));
+
+        Assert.Equal(
+            [CoreSystemMarksExporter.FormsSheetName, CoreSystemMarksExporter.MarksSheetName, CoreSystemMarksExporter.NotesSheetName],
+            workbook.Worksheets.Select(ws => ws.Name));
+
+        // One row per exam form, keyed by codes the core system shares.
+        var forms = workbook.Worksheet(CoreSystemMarksExporter.FormsSheetName);
+        Assert.Equal(CoreSystemMarksExporter.FormColumns, Headers(forms));
+        Assert.Equal(3, forms.LastRowUsed()!.RowNumber());
+        Assert.Equal("1", Cell(forms, 2, "SourceFormId").GetString());
+        Assert.Equal("REG1", Cell(forms, 2, "RegistrationNo").GetString());
+        Assert.Equal("Test Student", Cell(forms, 2, "StudentName").GetString());
+        Assert.Equal("BCA", Cell(forms, 2, "ProgramCode").GetString());
+        Assert.Equal(ExamResultImportTests.TestCollegeCode, Cell(forms, 2, "CollegeCode").GetString());
+        Assert.Equal("2081", Cell(forms, 2, "AcademicYear").GetString());
+        Assert.Equal("I", Cell(forms, 2, "Year").GetString());
+        Assert.Equal("I", Cell(forms, 2, "Part").GetString());
+        Assert.Equal("2", Cell(forms, 2, "ExamTypeID").GetString());
+        Assert.Equal("Partial", Cell(forms, 2, "ExamType").GetString());
+        Assert.Equal("R101", Cell(forms, 2, "ExamRollNo").GetString());
+        Assert.Equal("1", Cell(forms, 2, "IsBack").GetString());       // a partial exam is a back paper
+        Assert.Equal("0", Cell(forms, 2, "IsResultConfirm").GetString());
+        Assert.Equal("", Cell(forms, 2, "ResultStatus").GetString());  // nothing published
+        Assert.Equal("2", Cell(forms, 2, "SubjectCount").GetString());
+        Assert.Equal("R102", Cell(forms, 3, "ExamRollNo").GetString());
+        Assert.Equal("1", Cell(forms, 3, "SubjectCount").GetString());
+
+        // One row per form and subject; a mark not entered is a blank cell, never 0.
+        var marks = workbook.Worksheet(CoreSystemMarksExporter.MarksSheetName);
+        Assert.Equal(CoreSystemMarksExporter.MarksColumns, Headers(marks));
+        Assert.Equal(4, marks.LastRowUsed()!.RowNumber());
+        Assert.Equal("1", Cell(marks, 2, "SourceFormId").GetString());
+        Assert.Equal("REG1", Cell(marks, 2, "RegistrationNo").GetString());
+        Assert.Equal("R101", Cell(marks, 2, "ExamRollNo").GetString());
+        Assert.Equal("SUB1", Cell(marks, 2, "SubjectCode").GetString());
+        Assert.Equal("Subject 1", Cell(marks, 2, "SubjectName").GetString());
+        Assert.Equal("45", Cell(marks, 2, "ObtainedMarks").GetString());
+        Assert.Equal("18", Cell(marks, 2, "InternalMarks").GetString());
+        Assert.True(Cell(marks, 2, "PracticalMarks").IsEmpty());
+        Assert.Equal(XLDataType.Text, Cell(marks, 2, "ObtainedMarks").DataType);
+        Assert.Equal("S", Cell(marks, 2, "GradeLetter").GetString());
+        Assert.Equal("SUB2", Cell(marks, 3, "SubjectCode").GetString());
+        Assert.True(Cell(marks, 3, "ObtainedMarks").IsEmpty());
+        Assert.Equal("R102", Cell(marks, 4, "ExamRollNo").GetString());
+        Assert.Equal("SUB1", Cell(marks, 4, "SubjectCode").GetString());
+
+        var entry = Assert.Single(audit.Entries, e => e.ActivityType == ActivityTypes.ResultExported);
+        Assert.Contains("\"format\":\"Core system\"", entry.DetailsJson);
+        Assert.StartsWith("CoreSystemMarks_", CoreSystemMarksExporter.FileBaseName(ledger));
+        Assert.DoesNotContain("Marks_Marks_", CoreSystemMarksExporter.FileBaseName(ledger));
+    }
+
+    [Fact]
+    public void CoreSystemFile_WritesTokensResultsAndDates_AsTheEmisWritesThem()
+    {
+        var published = new ExamMarksLedgerStudentDto
+        {
+            ExamRegistrationId = 501,
+            RegistrationNo = "EG-2023-1-99-0001",
+            FullName = "Made Here",
+            ExamRollNo = "8240101",
+            HasPublishedResult = true,
+            PublishedSgpa = "3.2",
+            StudentResult = "Fail",
+            IsResultConfirmed = true,
+            ResultConfirmedDate = new DateTime(2026, 12, 1, 4, 30, 0, DateTimeKind.Utc),
+            Subjects =
+            [
+                new ExamMarksLedgerMarksDto
+                {
+                    SubjectCode = "CE 451", TheoryStatus = Domain.Enums.MarkStatus.Absent,
+                    Internal = 17.5f, Grade = "Abs", GradePoint = 0m
+                },
+                new ExamMarksLedgerMarksDto
+                {
+                    SubjectCode = "CE 452", Theory = 52, Practical = 7, PracticalStatus = Domain.Enums.MarkStatus.Normal,
+                    Grade = "B+", GradePoint = 3.3m
+                }
+            ]
+        };
+
+        // Carried over from the EMIS and not published here: its own year, part, result and time stand.
+        var carried = new ExamMarksLedgerStudentDto
+        {
+            ExamRegistrationId = 502,
+            RegistrationNo = "EG-2019-1-99-0002",
+            FullName = "Carried Over",
+            ExamRollNo = "8240102",
+            IsLegacyForm = true,
+            LegacyYear = "III",
+            LegacyPart = "II",
+            LegacyResultStatus = "Pass",
+            Sgpa = 3.456m,
+            StudentResult = "Fail",
+            IsBack = true,
+            ResultConfirmedDate = new DateTime(2025, 9, 3, 8, 45, 43),
+            Subjects =
+            [
+                // The EMIS grades by the mark: its own point stands over the letter's.
+                new ExamMarksLedgerMarksDto
+                {
+                    SubjectCode = "CE 451", Theory = 9, Internal = 12,
+                    Grade = "C-", GradePoint = 1.7m, LegacyGradePoint = 2.36m
+                }
+            ]
+        };
+
+        var ledger = new ExamMarksLedgerDto
+        {
+            ExamScheduleId = 13029,
+            ExamScheduleName = "UG BE(Civil) 8th Sem Regular exam 2026",
+            ExamTypeId = 1,
+            ExamTypeName = "Regular",
+            AcademicYearName = "2023",
+            ProgramCode = "L092",
+            SemesterNumber = 8,
+            CollegeCode = "SCH099",
+            Subjects =
+            [
+                new ExamMarksLedgerSubjectDto { SubjectCode = "CE 451", SubjectName = "Estimating" },
+                new ExamMarksLedgerSubjectDto { SubjectCode = "CE 452", SubjectName = "Hydropower" }
+            ],
+            Students = [published, carried]
+        };
+
+        using var workbook = new XLWorkbook(new MemoryStream(CoreSystemMarksExporter.Build(ledger)));
+        var forms = workbook.Worksheet(CoreSystemMarksExporter.FormsSheetName);
+        var marks = workbook.Worksheet(CoreSystemMarksExporter.MarksSheetName);
+
+        Assert.Equal("IV", Cell(forms, 2, "Year").GetString());
+        Assert.Equal("II", Cell(forms, 2, "Part").GetString());
+        Assert.Equal("0", Cell(forms, 2, "IsBack").GetString());
+        Assert.Equal("3.20", Cell(forms, 2, "SGPA").GetString());
+        Assert.Equal("Fail", Cell(forms, 2, "ResultStatus").GetString());
+        Assert.Equal("1", Cell(forms, 2, "IsResultConfirm").GetString());
+        Assert.Equal("12/01/2026 10:15:00 AM", Cell(forms, 2, "ResultConfirmDate").GetString()); // 04:30 UTC
+
+        Assert.Equal("III", Cell(forms, 3, "Year").GetString());
+        Assert.Equal("II", Cell(forms, 3, "Part").GetString());
+        Assert.Equal("1", Cell(forms, 3, "IsBack").GetString());
+        Assert.Equal("3.46", Cell(forms, 3, "SGPA").GetString());
+        Assert.Equal("Pass", Cell(forms, 3, "ResultStatus").GetString());
+        Assert.Equal("09/03/2025 8:45:43 AM", Cell(forms, 3, "ResultConfirmDate").GetString());
+        Assert.Equal("1", Cell(forms, 3, "SubjectCount").GetString());
+
+        Assert.Equal(4, marks.LastRowUsed()!.RowNumber());
+        Assert.Equal("Abs", Cell(marks, 2, "ObtainedMarks").GetString());
+        Assert.Equal("17.5", Cell(marks, 2, "InternalMarks").GetString());
+        Assert.Equal("Abs", Cell(marks, 2, "GradeLetter").GetString());
+        Assert.Equal("0.00", Cell(marks, 2, "GradePoint").GetString());
+        Assert.Equal("Estimating", Cell(marks, 2, "SubjectName").GetString());
+        Assert.Equal("52", Cell(marks, 3, "ObtainedMarks").GetString());
+        Assert.Equal("07", Cell(marks, 3, "PracticalMarks").GetString()); // a whole mark under 10 is two digits
+        Assert.Equal("3.30", Cell(marks, 3, "GradePoint").GetString());
+        Assert.Equal("IV", Cell(marks, 3, "Year").GetString());
+        Assert.Equal("L092", Cell(marks, 3, "ProgramCode").GetString());
+
+        Assert.Equal("8240102", Cell(marks, 4, "ExamRollNo").GetString());
+        Assert.Equal("III", Cell(marks, 4, "Year").GetString());
+        Assert.Equal("09", Cell(marks, 4, "ObtainedMarks").GetString());
+        Assert.Equal("12", Cell(marks, 4, "InternalMarks").GetString());
+        Assert.Equal("2.36", Cell(marks, 4, "GradePoint").GetString());
+    }
+
+    [Theory]
+    [InlineData(1, "I", "I")]
+    [InlineData(2, "I", "II")]
+    [InlineData(3, "II", "I")]
+    [InlineData(8, "IV", "II")]
+    [InlineData(9, "V", "I")]
+    [InlineData(null, "", "")]
+    [InlineData(0, "", "")]
+    public void CoreSystemFile_YearAndPart_ComeFromTheSemesterNumber(int? semester, string year, string part)
+    {
+        Assert.Equal((year, part), CoreSystemMarksExporter.YearPart(semester));
+    }
+
+    [Fact]
+    public void CoreSystemFile_IsBuilt_ForAnExamWithoutStudents()
+    {
+        var empty = new ExamMarksLedgerDto { ExamScheduleName = "Empty", CollegeName = "Test College" };
+
+        using var workbook = new XLWorkbook(new MemoryStream(CoreSystemMarksExporter.Build(empty)));
+
+        Assert.Equal(1, workbook.Worksheet(CoreSystemMarksExporter.FormsSheetName).LastRowUsed()!.RowNumber());
+        Assert.Equal(1, workbook.Worksheet(CoreSystemMarksExporter.MarksSheetName).LastRowUsed()!.RowNumber());
+    }
+
+    private static string[] Headers(IXLWorksheet ws) =>
+        Enumerable.Range(1, ws.LastColumnUsed()!.ColumnNumber())
+            .Select(column => ws.Cell(1, column).GetString())
+            .ToArray();
 
     [Theory]
     [InlineData("M.Ed. Sem 4 Regular 2025 (SCH016)", "SCH016", 16, "Marks_M.Ed. Sem 4 Regular 2025 (SCH016)")]

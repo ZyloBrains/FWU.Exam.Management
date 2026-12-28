@@ -133,6 +133,10 @@ internal static class ExamMarksLedgerBuilder
             LevelName = schedule.Program?.Level?.LevelName ?? "",
             ProgramName = schedule.Program?.ProgramName ?? "",
             SemesterName = schedule.SemesterInstance?.Semester?.Name ?? "",
+            ProgramCode = NullIfBlank(schedule.Program?.ProgramCode),
+            SemesterNumber = schedule.SemesterInstance?.Semester?.Number,
+            ExamStartDate = schedule.StartDate,
+            ExamEndDate = schedule.EndDate,
             CollegeId = collegeId,
             CollegeName = college?.Name ?? $"College {collegeId.ToString(CultureInfo.InvariantCulture)}",
             CollegeCode = college?.Code,
@@ -231,6 +235,7 @@ internal static class ExamMarksLedgerBuilder
                     PracticalStatus = group.Select(esr => esr.PracticalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
                     Grade = grade,
                     GradePoint = gradePointOf?.Invoke(grade),
+                    LegacyGradePoint = group.Select(esr => esr.LegacyGradePoint).FirstOrDefault(p => p.HasValue),
                     CreditHours = group.Select(esr => esr.SubjectOffering?.SubjectCatalog?.CreditHours).FirstOrDefault(c => c.HasValue),
                     Remark = group.Select(esr => NullIfBlank(esr.Remarks)).FirstOrDefault(r => r != null)
                 };
@@ -254,7 +259,18 @@ internal static class ExamMarksLedgerBuilder
             Remark = remark,
             Subjects = subjects,
             PublishedSgpa = hasRecord ? NullIfBlank(record.Gpa) : null,
-            StudentResult = hasRecord ? NullIfBlank(record.Result) ?? remark : remark
+            StudentResult = hasRecord ? NullIfBlank(record.Result) ?? remark : remark,
+            HasPublishedResult = hasRecord,
+            IsLegacyForm = registration.LegacyExamRegistrationId.HasValue,
+            LegacyYear = NullIfBlank(registration.LegacyYear),
+            LegacyPart = NullIfBlank(registration.LegacyPart),
+            LegacyResultStatus = NullIfBlank(registration.LegacyResultStatus),
+            IsBack = registration.IsBack,
+            IsWithHeld = registration.IsWithHeld,
+            IsResultConfirmed = registration.IsResultConfirmed,
+            ResultConfirmedDate = registration.ResultConfirmedDate,
+            RegistrationDate = registration.RegistrationDate,
+            FormRemarks = NullIfBlank(registration.Remarks)
         };
     }
 
