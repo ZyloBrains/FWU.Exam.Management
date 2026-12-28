@@ -54,11 +54,24 @@ internal static class ExamMarksLedgerBuilder
         var registrationIds = registrationQuery.Select(er => er.Id);
         var results = await context.ExamSubjectResults
             .AsNoTracking()
-            .Include(esr => esr.SubjectOffering).ThenInclude(so => so!.SubjectCatalog)
             .Where(esr => esr.ExamScheduleId == schedule.Id
                        && esr.IsActive
                        && registrationIds.Contains(esr.ExamRegistrationId))
             .ToListAsync(cancellationToken);
+
+        // The subjects are read past the office filter, and apart from the marks. The
+        // FWUEMIS import left the Engineering office's marks on subjects whose catalogue
+        // entry belongs to the Controller Office; joined under the filter, such a subject
+        // is hidden and takes its marks row out of the export with it.
+        var offeringIds = results.Select(esr => esr.SubjectOfferingId).Distinct().ToList();
+        var offerings = await context.SubjectOfferings
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(so => so.SubjectCatalog)
+            .Where(so => offeringIds.Contains(so.Id))
+            .ToDictionaryAsync(so => so.Id, cancellationToken);
+        foreach (var result in results)
+            result.SubjectOffering = offerings.GetValueOrDefault(result.SubjectOfferingId);
 
         var subjects = BuildSubjects(results);
         var subjectOrder = subjects

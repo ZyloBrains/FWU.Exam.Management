@@ -188,6 +188,44 @@ public class ExamResultImportMarksExportTests
     }
 
     [Fact]
+    public async Task Ledger_KeepsMarks_WhenTheSubjectsCatalogueEntryBelongsToAnotherOffice()
+    {
+        // The EMIS import left Engineering marks on subjects whose catalogue entry is the
+        // Controller Office's. The office filter hides that entry from the Engineering
+        // office; the marks, and the subject's code and name, must still be exported.
+        using var db = ExamResultImportTests.CreateDb(ctx =>
+        {
+            ctx.Tenants.Add(new Domain.Entities.Tenant
+            {
+                Id = 2,
+                Name = "Other Office",
+                OfficeCode = "OTH",
+                ContactNumber = "000",
+                Address = "Kathmandu",
+                Email = "o@o.com",
+                TenantType = Domain.Enums.TenantType.Standard,
+                IsActive = true
+            });
+            ResultImportSeed.AddSecondSubject(ctx);
+            ctx.SubjectCatalogs.Local.Single(c => c.Id == 2).TenantId = 2;
+
+            ctx.ExamSubjectResults.Add(ResultImportSeed.ExistingResult(id: 100, examRegistrationId: 1, theory: 45));
+            var otherOffice = ResultImportSeed.ExistingResult(id: 101, examRegistrationId: 1, theory: 33);
+            otherOffice.SubjectOfferingId = SecondOfferingId;
+            ctx.ExamSubjectResults.Add(otherOffice);
+        });
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = ExamResultImportTests.CreateService(db, cache, new TestAuditLogWriter());
+
+        var ledger = await service.GetExamMarksLedgerForPdfAsync(ScheduleId, TestData.CollegeId);
+
+        Assert.Equal(["SUB1", "SUB2"], ledger.Subjects.Select(s => s.SubjectCode));
+        Assert.Equal(ResultImportSeed.SecondSubjectName, ledger.Subjects[1].SubjectName);
+        Assert.Equal(33f, ledger.Students[0].For("SUB2")!.Theory);
+        Assert.Equal(2, ledger.SubjectEntries);
+    }
+
+    [Fact]
     public async Task AFinishedExam_IsListedAndExported()
     {
         // An exam stops being active when its application window closes, before
