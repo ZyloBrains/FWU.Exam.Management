@@ -152,6 +152,12 @@ public class ExamMarksLedgerStudentDto
     public DateTime? RegistrationDate { get; set; }
     public string? FormRemarks { get; set; }
 
+    /// <summary>The code of the exam centre the form is assigned to; null when it has none.</summary>
+    public string? CenterCode { get; set; }
+
+    /// <summary>The academic year the student was registered in (the core system's batch); null when unknown.</summary>
+    public string? IntakeYearName { get; set; }
+
     public ExamMarksLedgerMarksDto? For(string subjectCode) =>
         Subjects.FirstOrDefault(m => string.Equals(m.SubjectCode, subjectCode, StringComparison.OrdinalIgnoreCase));
 

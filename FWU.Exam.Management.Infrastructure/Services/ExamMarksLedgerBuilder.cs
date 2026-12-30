@@ -47,6 +47,7 @@ internal static class ExamMarksLedgerBuilder
                 .ThenInclude(sa => sa!.StudentRegistration)
             .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
             .Include(er => er.StudentRegistration)
+            .Include(er => er.ExamCenter).ThenInclude(ec => ec!.College)
             .ToListAsync(cancellationToken);
 
         // A form's subjects are its result rows on this exam: registering creates
@@ -86,6 +87,11 @@ internal static class ExamMarksLedgerBuilder
             .AsNoTracking()
             .ToDictionaryAsync(g => g.Id, g => g.GenderName, cancellationToken);
 
+        var yearNames = await context.AcademicYears
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .ToDictionaryAsync(y => y.Id, y => y.AcademicYearName, cancellationToken);
+
         // The published results of this exam and college, by registration number: they give
         // the ledger's Result and SGPA columns once a result is published.
         var published = (await context.ResultRecords
@@ -115,7 +121,8 @@ internal static class ExamMarksLedgerBuilder
                 subjectOrder,
                 genderNames,
                 GradePoint,
-                published))
+                published,
+                yearNames))
             .OrderBy(student => string.IsNullOrEmpty(student.ExamRollNo))
             .ThenBy(student => student.ExamRollNo?.Length ?? 0)
             .ThenBy(student => student.ExamRollNo, StringComparer.OrdinalIgnoreCase)
@@ -192,7 +199,8 @@ internal static class ExamMarksLedgerBuilder
         IReadOnlyDictionary<string, int> subjectOrder,
         IReadOnlyDictionary<int, string> genderNames,
         Func<string?, decimal?>? gradePointOf = null,
-        IReadOnlyDictionary<string, (string? Gpa, string? Result)>? published = null)
+        IReadOnlyDictionary<string, (string? Gpa, string? Result)>? published = null,
+        IReadOnlyDictionary<int, string>? yearNames = null)
     {
         var admission = registration.SemesterEnrollment?.StudentAdmission;
         var ownStudent = registration.StudentRegistration ?? registration.ApplicationVoucher?.StudentRegistration;
@@ -215,6 +223,8 @@ internal static class ExamMarksLedgerBuilder
                      ?? GenderNameOf(registration.ApplicationVoucher?.StudentRegistration?.GenderId, genderNames)
                      ?? GenderNameOf(admission?.StudentRegistration?.GenderId, genderNames)
                      ?? GenderNameOf(admission?.GenderId, genderNames);
+
+        var intakeYearId = (ownStudent ?? admission?.StudentRegistration)?.AcademicYearId;
 
         // One entry per subject code: marks stored on two rows of one subject
         // (for example theory and practical apart) are put together.
@@ -270,7 +280,9 @@ internal static class ExamMarksLedgerBuilder
             IsResultConfirmed = registration.IsResultConfirmed,
             ResultConfirmedDate = registration.ResultConfirmedDate,
             RegistrationDate = registration.RegistrationDate,
-            FormRemarks = NullIfBlank(registration.Remarks)
+            FormRemarks = NullIfBlank(registration.Remarks),
+            CenterCode = NullIfBlank(registration.ExamCenter?.College?.Code) ?? NullIfBlank(registration.ExamCenter?.Code),
+            IntakeYearName = intakeYearId.HasValue ? NullIfBlank(yearNames?.GetValueOrDefault(intakeYearId.Value)) : null
         };
     }
 

@@ -452,6 +452,66 @@ public class CollegeAdminMarksService(
         return await SaveMarksCoreAsync(bulkDto, effectiveCollege);
     }
 
+    public async Task<List<ExamMarksLedgerDto>> GetInternalMarksForCoreSystemAsync(
+        int examScheduleId,
+        int? collegeId,
+        CancellationToken cancellationToken = default)
+    {
+        // Only the exam offices may leave the college out; a college admin's is always their own.
+        var allColleges = collegeId is null && (userContext.IsSuperAdmin || userContext.IsFacultyAdmin);
+        var scheduleQuery = allColleges
+            ? OfficeScheduleQuery()
+            : ScopedScheduleQuery(GetEffectiveCollegeId(collegeId));
+
+        var schedule = await scheduleQuery
+            .Include(es => es.SemesterInstance).ThenInclude(si => si!.AcademicYear)
+            .Include(es => es.SemesterInstance).ThenInclude(si => si!.Semester)
+            .Include(es => es.Program).ThenInclude(p => p!.Level)
+            .Include(es => es.ExamType)
+            .FirstOrDefaultAsync(es => es.Id == examScheduleId, cancellationToken)
+            ?? throw new KeyNotFoundException("Exam schedule not found.");
+
+        // The same forms the internal marks grid lists.
+        var forms = context.ExamRegistrations
+            .Where(er => er.ExamScheduleId == schedule.Id
+                      && er.IsActive
+                      && er.Status != RegistrationStatus.Withheld
+                      && er.Status != RegistrationStatus.Rejected);
+
+        List<int> collegeIds;
+        if (allColleges)
+        {
+            collegeIds = await forms.Select(er => er.CollegeId).Distinct().ToListAsync(cancellationToken);
+            if (!userContext.IsSuperAdmin)
+                collegeIds = collegeIds.Where(id => userContext.FacultyCollegeIds.Contains(id)).ToList();
+        }
+        else
+        {
+            collegeIds = [GetEffectiveCollegeId(collegeId)];
+        }
+
+        // Grade points are not part of the internal marks file, so no grading scheme is resolved.
+        var ledgers = new List<ExamMarksLedgerDto>();
+        foreach (var id in collegeIds)
+        {
+            ledgers.Add(await ExamMarksLedgerBuilder.LoadAsync(
+                context, schedule, id, forms.Where(er => er.CollegeId == id), null,
+                gradeCalculationService.GetGradePointValue, cancellationToken));
+        }
+
+        ledgers = ledgers
+            .OrderBy(l => l.CollegeCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(l => l.CollegeId)
+            .ToList();
+
+        await auditLogWriter.LogAsync(ActivityTypes.ResultExported,
+            $"Exported the internal marks of exam {schedule.ExamScheduleName} for {(allColleges ? "all colleges" : ledgers[0].CollegeName)} (Core system).",
+            new { examScheduleId = schedule.Id, allColleges, collegeIds, format = "Core system internal marks", students = ledgers.Sum(l => l.Students.Count) },
+            entityName: nameof(ExamSchedule), entityId: schedule.Id.ToString(CultureInfo.InvariantCulture), actorUserId: userContext.UserId);
+
+        return ledgers;
+    }
+
     private async Task<Dictionary<int, string>> GetRegistrationNumbersForExamRegistrationsAsync(List<int> examRegistrationIds)
     {
         var result = new Dictionary<int, string>();
@@ -1345,6 +1405,18 @@ public class CollegeAdminMarksService(
             cell.Value = value.Value;
         else
             cell.Value = "";
+    }
+
+    /// <summary>Active exams an exam office may read without naming a college; a faculty admin only the faculty's.</summary>
+    private IQueryable<ExamSchedule> OfficeScheduleQuery()
+    {
+        var query = context.ExamSchedules.AsNoTracking().Where(es => es.IsActive);
+        if (userContext.IsSuperAdmin)
+            return query;
+
+        var facultyId = userContext.FacultyId
+            ?? throw new UnauthorizedAccessException("No faculty associated with your account.");
+        return query.Where(es => es.Program != null && es.Program.FacultyId == facultyId);
     }
 
     private IQueryable<ExamSchedule> ScopedScheduleQuery(int effectiveCollegeId)
