@@ -87,4 +87,13 @@ public interface IExamResultImportService
         int collegeId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The same marks as <see cref="ExportExamMarksExcelAsync"/>, as data for the
+    /// core system file (the EMIS table layout). Recorded in the audit log as a
+    /// core system export.
+    /// </summary>
+    Task<ExamMarksLedgerDto> GetExamMarksLedgerForCoreSystemAsync(
+        int examScheduleId,
+        int collegeId,
+        CancellationToken cancellationToken = default);
 }

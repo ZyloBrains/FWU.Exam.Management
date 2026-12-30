@@ -12,8 +12,9 @@ namespace FWU.Exam.Management.Infrastructure.Services;
 /// <summary>
 /// Exam marks export: every student's marks for one exam at one college, as an
 /// Excel file in the result import layout (so it can be filled in and imported
-/// again) or as the data for a PDF ledger. A mark that has not been entered is
-/// left blank. Exam offices only, like the import.
+/// again), as the data for a PDF ledger, or as the data for the core system file
+/// (the EMIS table layout, written by CoreSystemMarksExporter). A mark that has
+/// not been entered is left blank. Exam offices only, like the import.
 /// </summary>
 public partial class ExamResultImportService
 {
@@ -35,6 +36,16 @@ public partial class ExamResultImportService
     {
         var ledger = await LoadExamMarksLedgerAsync(examScheduleId, collegeId, cancellationToken);
         await LogExamMarksExportAsync(ledger, "PDF");
+        return ledger;
+    }
+
+    public async Task<ExamMarksLedgerDto> GetExamMarksLedgerForCoreSystemAsync(
+        int examScheduleId,
+        int collegeId,
+        CancellationToken cancellationToken = default)
+    {
+        var ledger = await LoadExamMarksLedgerAsync(examScheduleId, collegeId, cancellationToken);
+        await LogExamMarksExportAsync(ledger, "Core system");
         return ledger;
     }
 

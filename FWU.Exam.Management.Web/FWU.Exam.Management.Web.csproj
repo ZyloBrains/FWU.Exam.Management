@@ -24,6 +24,8 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <PackageReference Include="NepDate" Version="2.0.7" />
     <PackageReference Include="ClosedXML" Version="0.104.2" />
+    <!-- Writes .xls, the only format the core system reads. 2.7.5 is the last line under Apache-2.0; 2.8 has another licence. -->
+    <PackageReference Include="NPOI" Version="2.7.5" />
     <PackageReference Include="QuestPDF" Version="2026.7.3" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
@@ -35,6 +37,11 @@
     <ProjectReference Include="..\FWU.Exam.Management.Infrastructure\FWU.Exam.Management.Infrastructure.csproj" />
     <ProjectReference Include="..\FWU.Exam.Management.Domain\FWU.Exam.Management.Domain.csproj" />
     <ProjectReference Include="..\FWU.Exam.Management.Api\FWU.Exam.Management.Api.csproj" />
+  </ItemGroup>
+
+  <!-- NPOI brings ImageSharp for pictures in sheets. No export has any, and this version has known vulnerabilities. -->
+  <ItemGroup>
+    <PrunePackageReference Include="SixLabors.ImageSharp" Version="2.1.11" />
   </ItemGroup>
 
 </Project>

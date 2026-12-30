@@ -15,6 +15,14 @@ public interface ICollegeAdminMarksService
     Task<SubjectDetailDto> GetSubjectDetailAsync(int subjectOfferingId, int collegeId);
     Task<StudentInternalMarksViewModel> GetStudentsForInternalMarksAsync(int examScheduleId, int subjectOfferingId, int collegeId);
     Task<BulkSaveResult> SaveInternalMarksAsync(InternalMarksSaveDto dto);
+
+    /// <summary>
+    /// The saved marks of every student and subject of one exam, as data for the core
+    /// system's internal marks file: one ledger per college, in college code order. A null
+    /// <paramref name="collegeId"/> means every college the caller may see that has forms
+    /// for the exam; a college admin always gets only their own. Recorded in the audit log.
+    /// </summary>
+    Task<List<ExamMarksLedgerDto>> GetInternalMarksForCoreSystemAsync(int examScheduleId, int? collegeId, CancellationToken cancellationToken = default);
     Task<CollegeAdminDashboardDto> GetCollegeAdminDashboardAsync(string collegeAdminUserId);
     Task<MarksEntryViewModel> GetMarksEntryViewAsync(int subjectOfferingId, int examScheduleId, string collegeAdminUserId);
     Task<BulkSaveResult> SaveMarksBulkAsync(BulkMarksSaveDto dto, string collegeAdminUserId);

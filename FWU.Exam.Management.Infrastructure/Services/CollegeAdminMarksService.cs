@@ -233,7 +233,24 @@ public class CollegeAdminMarksService(
                     offerings.Add(ro);
             }
 
+            // Only subjects a student of this college registered for: the same rows the
+            // student list of the next step is drawn from.
+            var offeringsWithStudents = await context.ExamSubjectResults
+                .AsNoTracking()
+                .Where(esr => esr.ExamScheduleId == examScheduleId
+                           && esr.IsActive
+                           && (esr.IsTheoryRegistered != false || esr.IsPracticalRegistered != false)
+                           && esr.ExamRegistration!.ExamScheduleId == examScheduleId
+                           && esr.ExamRegistration.CollegeId == effectiveCollege
+                           && esr.ExamRegistration.IsActive
+                           && esr.ExamRegistration.Status != RegistrationStatus.Withheld
+                           && esr.ExamRegistration.Status != RegistrationStatus.Rejected)
+                .Select(esr => esr.SubjectOfferingId)
+                .Distinct()
+                .ToListAsync();
+
             offerings = offerings
+                .Where(o => offeringsWithStudents.Contains(o.Id))
                 .OrderByDescending(o => curriculumVersionId.HasValue && o.CurriculumVersionId == curriculumVersionId.Value)
                 .ThenBy(o => o.DisplayOrder)
                 .ThenBy(o => o.Id)
@@ -343,10 +360,28 @@ public class CollegeAdminMarksService(
             // Older cohorts pin their marks rows to a cohort-specific offering,
             // so the student list must be drawn from the rows actually registered
             // on this schedule rather than every registration on it.
-            existingResultsQuery = existingResultsQuery.Where(esr => erIds.Contains(esr.ExamRegistrationId));
+            existingResultsQuery = existingResultsQuery
+                .Where(esr => erIds.Contains(esr.ExamRegistrationId) && esr.IsActive);
         }
 
         var existingResults = await existingResultsQuery.ToListAsync();
+
+        // Internal marks are not sat again in a re-exam, so a row still without one offers the
+        // student's earlier mark. It is stored only when the college saves the page.
+        Dictionary<int, PreviousInternalMarkDto> previousInternals = [];
+        if (isReExam)
+        {
+            var confirmedIds = examRegistrations.Where(er => er.IsResultConfirmed).Select(er => er.Id).ToHashSet();
+            var blankIds = existingResults
+                .Where(esr => esr.ObtainedMarksTheoryInternal == null
+                           && esr.InternalMarkStatus == MarkStatus.Normal
+                           && !confirmedIds.Contains(esr.ExamRegistrationId))
+                .Select(esr => esr.ExamRegistrationId)
+                .Distinct()
+                .ToList();
+            previousInternals = await ExamRegistrationBinder.FindPreviousInternalMarksAsync(
+                context, schedule, subjectOffering, blankIds);
+        }
 
         var rows = examRegistrations
             .Select(er => new { er, existing = existingResults.FirstOrDefault(esr => esr.ExamRegistrationId == er.Id) })
@@ -373,7 +408,8 @@ public class CollegeAdminMarksService(
                 TheoryInternal = existing?.ObtainedMarksTheoryInternal,
                 PracticalInternal = existing?.ObtainedMarksPracticalInternal,
                 InternalStatus = existing?.InternalMarkStatus ?? MarkStatus.Normal,
-                IsSubmitted = existing?.IsSubmitted ?? false
+                IsSubmitted = existing?.IsSubmitted ?? false,
+                PreviousInternal = previousInternals.GetValueOrDefault(er.Id)
             };
         }).ToList();
 
@@ -408,11 +444,72 @@ public class CollegeAdminMarksService(
                     ExamSubjectResultId = s.ExamSubjectResultId,
                     TheoryInternal = s.TheoryInternal,
                     PracticalInternal = s.PracticalInternal,
+                    InternalStatus = s.InternalStatus,
                     IsSubmitted = s.IsSubmitted
                 }).ToList()
         };
 
         return await SaveMarksCoreAsync(bulkDto, effectiveCollege);
+    }
+
+    public async Task<List<ExamMarksLedgerDto>> GetInternalMarksForCoreSystemAsync(
+        int examScheduleId,
+        int? collegeId,
+        CancellationToken cancellationToken = default)
+    {
+        // Only the exam offices may leave the college out; a college admin's is always their own.
+        var allColleges = collegeId is null && (userContext.IsSuperAdmin || userContext.IsFacultyAdmin);
+        var scheduleQuery = allColleges
+            ? OfficeScheduleQuery()
+            : ScopedScheduleQuery(GetEffectiveCollegeId(collegeId));
+
+        var schedule = await scheduleQuery
+            .Include(es => es.SemesterInstance).ThenInclude(si => si!.AcademicYear)
+            .Include(es => es.SemesterInstance).ThenInclude(si => si!.Semester)
+            .Include(es => es.Program).ThenInclude(p => p!.Level)
+            .Include(es => es.ExamType)
+            .FirstOrDefaultAsync(es => es.Id == examScheduleId, cancellationToken)
+            ?? throw new KeyNotFoundException("Exam schedule not found.");
+
+        // The same forms the internal marks grid lists.
+        var forms = context.ExamRegistrations
+            .Where(er => er.ExamScheduleId == schedule.Id
+                      && er.IsActive
+                      && er.Status != RegistrationStatus.Withheld
+                      && er.Status != RegistrationStatus.Rejected);
+
+        List<int> collegeIds;
+        if (allColleges)
+        {
+            collegeIds = await forms.Select(er => er.CollegeId).Distinct().ToListAsync(cancellationToken);
+            if (!userContext.IsSuperAdmin)
+                collegeIds = collegeIds.Where(id => userContext.FacultyCollegeIds.Contains(id)).ToList();
+        }
+        else
+        {
+            collegeIds = [GetEffectiveCollegeId(collegeId)];
+        }
+
+        // Grade points are not part of the internal marks file, so no grading scheme is resolved.
+        var ledgers = new List<ExamMarksLedgerDto>();
+        foreach (var id in collegeIds)
+        {
+            ledgers.Add(await ExamMarksLedgerBuilder.LoadAsync(
+                context, schedule, id, forms.Where(er => er.CollegeId == id), null,
+                gradeCalculationService.GetGradePointValue, cancellationToken));
+        }
+
+        ledgers = ledgers
+            .OrderBy(l => l.CollegeCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(l => l.CollegeId)
+            .ToList();
+
+        await auditLogWriter.LogAsync(ActivityTypes.ResultExported,
+            $"Exported the internal marks of exam {schedule.ExamScheduleName} for {(allColleges ? "all colleges" : ledgers[0].CollegeName)} (Core system).",
+            new { examScheduleId = schedule.Id, allColleges, collegeIds, format = "Core system internal marks", students = ledgers.Sum(l => l.Students.Count) },
+            entityName: nameof(ExamSchedule), entityId: schedule.Id.ToString(CultureInfo.InvariantCulture), actorUserId: userContext.UserId);
+
+        return ledgers;
     }
 
     private async Task<Dictionary<int, string>> GetRegistrationNumbersForExamRegistrationsAsync(List<int> examRegistrationIds)
@@ -1308,6 +1405,18 @@ public class CollegeAdminMarksService(
             cell.Value = value.Value;
         else
             cell.Value = "";
+    }
+
+    /// <summary>Active exams an exam office may read without naming a college; a faculty admin only the faculty's.</summary>
+    private IQueryable<ExamSchedule> OfficeScheduleQuery()
+    {
+        var query = context.ExamSchedules.AsNoTracking().Where(es => es.IsActive);
+        if (userContext.IsSuperAdmin)
+            return query;
+
+        var facultyId = userContext.FacultyId
+            ?? throw new UnauthorizedAccessException("No faculty associated with your account.");
+        return query.Where(es => es.Program != null && es.Program.FacultyId == facultyId);
     }
 
     private IQueryable<ExamSchedule> ScopedScheduleQuery(int effectiveCollegeId)
