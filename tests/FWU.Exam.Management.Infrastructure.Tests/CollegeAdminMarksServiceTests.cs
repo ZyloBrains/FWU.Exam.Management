@@ -110,6 +110,11 @@ public class CollegeAdminMarksServiceTests
             MarksEntryTestSeed.AddOldTheoryOffering(ctx);
             MarksEntryTestSeed.AddOldPracticalOffering(ctx);
             MarksEntryTestSeed.AddPartialSchedule(ctx);
+            MarksEntryTestSeed.AddReExamStudents(ctx);
+            int[] offerings = [MarksEntryTestSeed.CurrentOfferingId, MarksEntryTestSeed.OldTheoryOfferingId, MarksEntryTestSeed.OldPracticalOfferingId];
+            for (var i = 0; i < offerings.Length; i++)
+                ctx.ExamSubjectResults.Add(MarksEntryTestSeed.PinnedResult(i + 1, 1, offerings[i],
+                    MarksEntryTestSeed.ScheduleId, TestData.Partial, theory: true, practical: true));
         });
 
         var subjects = await CreateService(db).GetSubjectsByScheduleAsync(
@@ -119,6 +124,37 @@ public class CollegeAdminMarksServiceTests
         // practical (402) offerings carry no internal marks and must not surface.
         Assert.Equal([MarksEntryTestSeed.CurrentOfferingId],
             subjects.Select(s => s.Id).ToArray());
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("rejected")]
+    [InlineData("inactive form")]
+    [InlineData("inactive row")]
+    [InlineData("no paper")]
+    [InlineData("other college")]
+    public async Task GetSubjects_OnPartialSchedule_LeavesOutSubjectsWithoutStudents(string reason)
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), ctx =>
+        {
+            SeedInternalReview(ctx);
+            var row = ctx.ExamSubjectResults.Local.Single(r => r.Id == 1);
+            var form = ctx.ExamRegistrations.Local.Single(r => r.Id == 1);
+            switch (reason)
+            {
+                case "none": ctx.ExamSubjectResults.Remove(row); break;
+                case "rejected": form.Status = RegistrationStatus.Rejected; break;
+                case "inactive form": form.IsActive = false; break;
+                case "inactive row": row.IsActive = false; break;
+                case "no paper": row.IsTheoryRegistered = row.IsPracticalRegistered = false; break;
+                case "other college":
+                    ctx.Colleges.Add(new College { Id = 77, Code = "OTH", Name = "Other College", Email = "o@c.com", PrincipalName = "P", PrincipalContactNumber = "000", CollegeTypeId = 1, IsActive = true });
+                    form.CollegeId = 77;
+                    break;
+            }
+        });
+
+        Assert.Empty(await CreateService(db).GetSubjectsByScheduleAsync(MarksEntryTestSeed.ScheduleId, TestData.CollegeId));
     }
 
     [Fact]

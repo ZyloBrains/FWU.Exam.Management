@@ -494,7 +494,9 @@
         function renderSubjectCards(data) {
             var container = $('#subjectCardsContainer').empty();
             if (!data.length) {
-                container.append('<p class="text-sm text-gray-500">No subjects found for this exam schedule.</p>');
+                container.append('<p class="text-sm text-gray-500">' + (config.mode === 'internal'
+                    ? 'No subjects to enter internal marks for in this exam at this college.'
+                    : 'No subjects found for this exam schedule.') + '</p>');
                 setNextEnabled(2, false);
                 return;
             }

@@ -233,7 +233,24 @@ public class CollegeAdminMarksService(
                     offerings.Add(ro);
             }
 
+            // Only subjects a student of this college registered for: the same rows the
+            // student list of the next step is drawn from.
+            var offeringsWithStudents = await context.ExamSubjectResults
+                .AsNoTracking()
+                .Where(esr => esr.ExamScheduleId == examScheduleId
+                           && esr.IsActive
+                           && (esr.IsTheoryRegistered != false || esr.IsPracticalRegistered != false)
+                           && esr.ExamRegistration!.ExamScheduleId == examScheduleId
+                           && esr.ExamRegistration.CollegeId == effectiveCollege
+                           && esr.ExamRegistration.IsActive
+                           && esr.ExamRegistration.Status != RegistrationStatus.Withheld
+                           && esr.ExamRegistration.Status != RegistrationStatus.Rejected)
+                .Select(esr => esr.SubjectOfferingId)
+                .Distinct()
+                .ToListAsync();
+
             offerings = offerings
+                .Where(o => offeringsWithStudents.Contains(o.Id))
                 .OrderByDescending(o => curriculumVersionId.HasValue && o.CurriculumVersionId == curriculumVersionId.Value)
                 .ThenBy(o => o.DisplayOrder)
                 .ThenBy(o => o.Id)
