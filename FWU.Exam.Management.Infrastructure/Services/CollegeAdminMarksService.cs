@@ -360,10 +360,28 @@ public class CollegeAdminMarksService(
             // Older cohorts pin their marks rows to a cohort-specific offering,
             // so the student list must be drawn from the rows actually registered
             // on this schedule rather than every registration on it.
-            existingResultsQuery = existingResultsQuery.Where(esr => erIds.Contains(esr.ExamRegistrationId));
+            existingResultsQuery = existingResultsQuery
+                .Where(esr => erIds.Contains(esr.ExamRegistrationId) && esr.IsActive);
         }
 
         var existingResults = await existingResultsQuery.ToListAsync();
+
+        // Internal marks are not sat again in a re-exam, so a row still without one offers the
+        // student's earlier mark. It is stored only when the college saves the page.
+        Dictionary<int, PreviousInternalMarkDto> previousInternals = [];
+        if (isReExam)
+        {
+            var confirmedIds = examRegistrations.Where(er => er.IsResultConfirmed).Select(er => er.Id).ToHashSet();
+            var blankIds = existingResults
+                .Where(esr => esr.ObtainedMarksTheoryInternal == null
+                           && esr.InternalMarkStatus == MarkStatus.Normal
+                           && !confirmedIds.Contains(esr.ExamRegistrationId))
+                .Select(esr => esr.ExamRegistrationId)
+                .Distinct()
+                .ToList();
+            previousInternals = await ExamRegistrationBinder.FindPreviousInternalMarksAsync(
+                context, schedule, subjectOffering, blankIds);
+        }
 
         var rows = examRegistrations
             .Select(er => new { er, existing = existingResults.FirstOrDefault(esr => esr.ExamRegistrationId == er.Id) })
@@ -390,7 +408,8 @@ public class CollegeAdminMarksService(
                 TheoryInternal = existing?.ObtainedMarksTheoryInternal,
                 PracticalInternal = existing?.ObtainedMarksPracticalInternal,
                 InternalStatus = existing?.InternalMarkStatus ?? MarkStatus.Normal,
-                IsSubmitted = existing?.IsSubmitted ?? false
+                IsSubmitted = existing?.IsSubmitted ?? false,
+                PreviousInternal = previousInternals.GetValueOrDefault(er.Id)
             };
         }).ToList();
 
@@ -425,6 +444,7 @@ public class CollegeAdminMarksService(
                     ExamSubjectResultId = s.ExamSubjectResultId,
                     TheoryInternal = s.TheoryInternal,
                     PracticalInternal = s.PracticalInternal,
+                    InternalStatus = s.InternalStatus,
                     IsSubmitted = s.IsSubmitted
                 }).ToList()
         };

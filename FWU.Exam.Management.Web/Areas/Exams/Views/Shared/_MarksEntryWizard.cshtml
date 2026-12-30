@@ -671,9 +671,20 @@
                 if (config.mode === 'practical') {
                     wrap.append(buildField('Practical', s.practical, practicalMax, 'practical', s.studentName, s.practicalStatus));
                 } else if (config.mode === 'internal') {
-                    wrap.append(buildField('Theory', s.theoryInternal, theoryMax, 'theory', s.studentName, s.internalStatus));
+                    // Partial exams: a blank mark starts with the one from the student's earlier exam.
+                    var prev = s.previousInternal;
+                    var usePrev = prev && prev.canFillIn;
+                    if (usePrev) filledIn++;
+                    var field = buildField('Theory', usePrev ? prev.mark : s.theoryInternal, theoryMax, 'theory', s.studentName, s.internalStatus);
+                    if (prev) {
+                        var note = 'Earlier mark: ' + prev.mark + (prev.fullMarks != null ? ' / ' + prev.fullMarks : '') + ' (' + prev.examName + ')';
+                        if (!usePrev) note += '. Full marks are different now, please enter the mark.';
+                        field.append('<span class="block text-xs mt-0.5 ' + (usePrev ? 'text-gray-600' : 'text-amber-800') + '">' + esc(note) + '</span>');
+                    }
+                    wrap.append(field);
                 } else {
                     wrap.append(buildField('Theory', s.theory, theoryMax, 'theory', s.studentName, s.theoryStatus));
+            var filledIn = 0;
                 }
                 td.append(wrap);
                 tr.append(td);
@@ -707,6 +718,10 @@
             } else {
                 $(el).removeClass('border-red-500').addClass('border-gray-300');
                 $(el).attr('data-invalid', 'false');
+
+            if (filledIn > 0) {
+                setSaveStatus('dirty', filledIn + ' mark(s) filled in from earlier exams. Check them, then save.');
+            }
             }
         }
 
