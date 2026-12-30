@@ -1,6 +1,6 @@
 # Audit: remaining work
 
-This file goes with `FWU Exam Management — Pre-Launch Engineering Audit.md`. The item numbers (C1, H11, M7 and so on) are the audit's. Each entry here says what is wrong and what to change in one or two lines; the audit section has the full reasoning and sample code. What each finished fix changed, and why, is in `docs/audit-fixes/` (start with its `README.md`). Interface findings (`UX-` ids) are in `docs/UX-UI-AUDIT.md`.
+This file goes with `FWU Exam Management — Pre-Launch Engineering Audit.md`. The item numbers (C1, H11, M7 and so on) are the audit's. Each entry here says what is wrong and what to change in one or two lines; the audit section has the full reasoning and sample code. The per-fix write-ups that were in `docs/audit-fixes/` were removed from the repo on 27 December 2026; they stay in git history before that date. Interface findings (`UX-` ids) are in `docs/UX-UI-AUDIT.md`.
 
 Last updated: 23 December 2026, `develop` at `2f3e94ee` (after pull request #317, "perf/week1-speed-and-safety"). Every tick below was checked against the code on `develop` or against a read-only check of production on the date given; an item is left open when it could not be verified.
 
@@ -155,7 +155,7 @@ Small gaps that were left on purpose or found on the way. Each is a short task.
 
 ## Result integrity (product review, 3 December 2026)
 
-These are not audit items. The product review of 3 December 2026 found them in the path from marks entry to a published result. R1, R2, R8, R9 and R10 are merged (#297) and documented in `docs/audit-fixes/`.
+These are not audit items. The product review of 3 December 2026 found them in the path from marks entry to a published result. R1, R2, R8, R9 and R10 are merged (#297); their write-ups were removed from the repo on 27 December 2026 and stay in git history.
 
 - [x] **R1** · Marks show only for published results. Left open: re-exam forms still work out failed subjects from unpublished marks.
 - [x] **R2** · One rule, `RegistrationStatusRules`, decides which forms get symbol numbers, admit cards, marks and published results. Left open: confirm what "Withheld" means, and decide whether marks may be saved for pending re-exam forms (the grids list them but the save skips them).

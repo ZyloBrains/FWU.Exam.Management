@@ -1,5 +1,5 @@
 -- H10: unique indexes for rows added after this script runs. See the migration class
--- AddUniqueIndexesForNewRows and docs/audit-fixes/H10-stop-new-duplicates.md.
+-- AddUniqueIndexesForNewRows and the H10-stop-new-duplicates write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: creates four indexes and one __EFMigrationsHistory row. No table row is inserted,
 -- updated or deleted. Each index is filtered to Id above the highest Id at the moment it is

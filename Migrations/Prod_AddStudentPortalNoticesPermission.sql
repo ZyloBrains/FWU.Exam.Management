@@ -7,7 +7,7 @@
 -- production role lacks one of those, this script does not add it: check with
 --   SELECT p.Name FROM RolePermissions rp JOIN Permissions p ON p.Id = rp.PermissionId
 --   JOIN Roles r ON r.Id = rp.RoleId WHERE r.Name = N'Student' ORDER BY p.Name;
--- See docs/fwuemis-parity/G1-G3-retotal-portal-fees.md.
+-- See the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

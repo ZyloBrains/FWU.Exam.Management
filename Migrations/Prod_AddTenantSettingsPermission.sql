@@ -9,7 +9,7 @@
 -- permission cache), or at an app restart.
 -- Goes with Data/Migrations/20261223210755_AddNepaliNamesAndTenantSettings.sql, which creates
 -- the TenantSettings table this page edits.
--- See docs/fwuemis-parity/P7-nepali-names-and-office-settings.md.
+-- See the P7-nepali-names-and-office-settings write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

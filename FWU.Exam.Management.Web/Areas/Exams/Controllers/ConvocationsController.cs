@@ -19,6 +19,7 @@ namespace FWU.Exam.Management.Web.Areas.Exams.Controllers;
 /// service scopes them to the signed-in office.
 /// </summary>
 [Area("Exams")]
+[HiddenFeature(HiddenFeatures.CertificatesAndConvocations)]
 [RequirePermission("convocations.view")]
 public class ConvocationsController(
     IConvocationService convocations,

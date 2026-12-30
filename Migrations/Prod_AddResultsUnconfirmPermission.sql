@@ -4,7 +4,7 @@
 -- unlock a result the office has confirmed. Changes and deletes nothing. Safe to run twice:
 -- a second run adds nothing. Signed-in users get the change within 10 minutes (the
 -- permission cache), or at an app restart.
--- See docs/fwuemis-parity/P3-result-confirmation-lock.md.
+-- See the P3-result-confirmation-lock write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

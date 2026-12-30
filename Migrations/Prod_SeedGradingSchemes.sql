@@ -3,7 +3,7 @@
 -- FWUEMIS grade groups: 12 schemes, 91 grade bands, 86 program assignments. Production
 -- holds only the three early schemes and no program assignment, so the application computes no
 -- grade point or GPA there; the Phase 5 comparison on production found no SGPA it could compute
--- (docs/fwuemis-import/Phase5-subject-marks.md).
+-- (the Phase5-subject-marks write-up (removed from the repo 27 Dec 2026; in git history)).
 --
 -- Inserts only: a scheme is added when no scheme of that name exists; its bands only when the scheme
 -- has none; an assignment only when the scheme has none for that program (the table's key is scheme and

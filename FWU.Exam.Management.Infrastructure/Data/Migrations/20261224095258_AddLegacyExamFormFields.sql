@@ -1,6 +1,6 @@
 -- Phase 4 of the FWUEMIS import: the columns that carry what FWUEMIS recorded on an exam form.
 -- See the migration class AddLegacyExamFormFields, Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md
--- (Phase 4) and docs/fwuemis-import/Phase4-exam-forms.md.
+-- (Phase 4) and the Phase4-exam-forms write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds eight columns to ExamRegistrations, all nullable except two bits that default to 0:
 -- LegacyExamRegistrationId, LegacyExamScheduleId, LegacyYear, LegacyPart, LegacyResultStatus,

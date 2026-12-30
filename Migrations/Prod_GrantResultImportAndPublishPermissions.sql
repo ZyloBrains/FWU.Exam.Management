@@ -8,7 +8,7 @@
 -- Rows it adds, at most: 3 in Permissions (only the permissions that are missing) and 5 in
 -- RolePermissions (only the grants that are missing). Safe to run twice: a second run adds nothing.
 -- Signed-in users get the change within 10 minutes (the permission cache), or at an app restart.
--- See docs/audit-fixes/I5-production-scripts-for-results.md.
+-- See the I5-production-scripts-for-results write-up (removed from the repo 27 Dec 2026; in git history).
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

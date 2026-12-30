@@ -4,8 +4,17 @@ Date: 26 December 2026, `develop` at `0a1ff43d` (after pull request #365, import
 
 - `AUDIT-REMAINING-WORK.md`: the audit items (C, H, M, L, R) with their status, checked on 23 December.
 - `Plan/FWUEMIS-Gap-Analysis-and-Import-Roadmap.md`: the import roadmap, phases 0 to 8, and the open decisions.
-- `docs/fwuemis-import/`, `docs/fwuemis-parity/`, `docs/audit-fixes/`: one document per finished change.
+- The per-change write-ups (`docs/fwuemis-import/`, `docs/fwuemis-parity/`, `docs/audit-fixes/`) were removed from the repo on 27 December 2026 and stay in git history before that date.
 - `docs/UX-UI-AUDIT.md`: the 185 interface findings and their six-phase roadmap.
+
+## 0. Scope decision, 26 December 2026
+
+**The application publishes semester examination results only.** No transcripts, provisional, migration or original certificates, and no convocation lists are issued from it; those stay with the office's existing process. Consequences, applied the same day:
+
+- The Certificate Register and Convocation Lists pages are **hidden, not deleted**: no menu entry, their seven permissions (`certificates.*`, `convocations.*`) are seeded to no role and deactivated on production by `Migrations/Prod_HideCertificatesAndConvocations.sql`, and the two controllers answer 404 unless `Features:CertificatesAndConvocations` is `true` (`HiddenFeatureAttribute`). The tables (`IssuedDocuments`, `Convocations`, `ConvocationGraduates`) and the imported history stay.
+- Dropped from this plan: A4 (students see their certificates), A5 (Nepali certificate templates), A6 (roll coding workflow), the Phase 7 convocation and transcript parity items; decisions 4, 5 and 10 no longer need an answer.
+- The production import (A8) shrinks to the Nepali date table (`02a`) and the marks corrections (`06c`). The convocation lists (`06b`) and the roll coding history (`06d`) are archive data: run them only if the office wants the history queryable in the new database.
+- The marksheet stays: it is the semester result document.
 
 Sizes: **S** under two hours, **M** up to a day, **L** several days. "Decision" marks work that cannot start until the Exam Controller Office or the team answers a question listed in section 2.
 
@@ -13,8 +22,8 @@ Sizes: **S** under two hours, **M** up to a day, **L** several days. "Decision" 
 
 | Track | Done | Left |
 | --- | --- | --- |
-| FWUEMIS import (roadmap phases) | 0, 1, 3, 4, 5, 6.1, 6.2 on production (24 and 26 Dec) | 6.3 convocations, 6.4 roll coding (decision), 6.5 marks corrections, 2.1 Nepali date table, freeze-date delta and cut-over (Phase 8) |
-| Rule parity (Phase 7) | P1 to P7, G1 to G3 | Nepali certificate templates, convocation list generation, roll coding workflow (decision), DNS result (decision), students seeing their own certificates |
+| FWUEMIS import (roadmap phases) | 0, 1, 3, 4, 5, 6.1, 6.2 on production (24 and 26 Dec); 2.1, 6.3, 6.4 (history), 6.5 on the local copy (26 Dec) | A8: 2.1 and 6.5 on production (6.3 and 6.4 optional, section 0), freeze-date delta and cut-over (Phase 8) |
+| Rule parity (Phase 7) | P1 to P7, G1 to G3 | DNS result (decision); the certificate, convocation and roll coding items are out of scope (section 0) |
 | Audit: Critical | C1 to C11 | the batched "Download All" part of C11 |
 | Audit: High | 10 of 24 in full, 4 in part | H2, H10, H12, H16, H18, H20, H21, H23, H24 and the rest of H4, H11, H13, H15, H17 |
 | Audit: Medium and Low | M1, M18, M19, M25, most of M2, half of M12, most of L1 | 24 Medium items, L2 to L8 |
@@ -28,15 +37,15 @@ Nothing below can be settled by reading the code. Each blocks the items marked "
 **Exam Controller Office**
 
 1. **Freeze date for FWUEMIS** and who owns data entered there until then (roadmap decision 1). Blocks the Phase 8 delta and cut-over.
-2. **DNS**: what "DNS" means on the 1,250 FWUEMIS forms that carry it; 1,249 have graded subjects (roadmap decision 8, `docs/fwuemis-parity/P2-component-pass-rule.md`).
+2. **DNS**: what "DNS" means on the 1,250 FWUEMIS forms that carry it; 1,249 have graded subjects (roadmap decision 8, the P2-component-pass-rule write-up (removed from the repo 27 Dec 2026; in git history)).
 3. **Grading scheme for the programs and years with none** (B.Ed., BBS, B.A., BBA from 2020, about 40,000 forms; roadmap decision 10). Without it the application computes no SGPA for them.
-4. **Roll coding**: does anonymised marking continue in the new application (roadmap decision 6)? Decides whether `ExamRollNoCoding` (79,590 rows) is imported and a workflow built, or the rows are archived.
-5. **Phase 6 renumbering**: the 126 shared issue numbers and the originals numbered 1 to 2,643 in printing order (`docs/fwuemis-import/Phase6-certificates.md`, decisions 1 to 4).
+4. ~~**Roll coding**: does anonymised marking continue in the new application (roadmap decision 6)?~~ Closed 26 Dec by the scope decision (section 0): no workflow; the 79,590 rows are archive data (`06d`).
+5. ~~**Phase 6 renumbering**: the 126 shared issue numbers and the originals numbered 1 to 2,643 in printing order.~~ Closed 26 Dec (section 0): certificates are not issued from the application, so the imported register is history only.
 6. **Phase 4 and 5 leftovers**: the 1,081 active placeholder forms whose symbol differs from FWUEMIS, the 3,697 forms in the other office, the SGPA and result-status differences from the Phase 5 comparison, the OLD/NEW division-rule mapping (P4).
 7. **First passwords for students (H2)**: random one-time password by SMS or email, or a set-password link.
 8. **Pass rules (R6)**: absent as Fail at 0, theory and practical pass marks on re-exams only, grade denominator without practical-internal marks.
 9. **Marginal pass and threshold moderation**: history only, or implement (roadmap decision 5).
-10. **Convocation ownership**: the nine FWUEMIS lists include 402 Engineering graduates; this plan treats a convocation as the Exam Controller Office's (tenant 1) and lists graduates of both offices in it. Confirm.
+10. ~~**Convocation ownership**: the nine FWUEMIS lists include 402 Engineering graduates.~~ Closed 26 Dec (section 0): convocation lists are not produced from the application.
 
 **Team**
 
@@ -51,18 +60,18 @@ Nothing below can be settled by reading the code. Each blocks the items marked "
 
 ## 3. Import track: finish Phase 6, then the delta
 
-In order. Every script is idempotent and follows `Migrations/LegacyImport/README.md`; each run gets a reconciliation report before and after, and a document in `docs/fwuemis-import/`.
+In order. Every script is idempotent and follows `Migrations/LegacyImport/README.md`; each run gets a reconciliation report before and after.
 
 | # | Item | Size | Waits on |
 | --- | --- | --- | --- |
-| A1 | **6.3 Convocations.** Entities `Convocation` and `ConvocationGraduate`, migration and `Prod_*` script, permissions, a Convocations page (list, details, create, build the graduate list from transcripts issued in a date window, export), import script `06b_Convocations.sql` for the 9 lists and 7,846 graduates, reconciliation sections, document. | L | nothing (decision 10 to confirm afterwards) |
+| A1 | **6.3 Convocations.** Done 26 Dec and then hidden the same day (section 0): entities, migration, permissions, pages, `06b_Convocations.sql`, reconciliation, document. The pages are reachable only with `Features:CertificatesAndConvocations`. | done | |
 | A2 | **6.5 Marks corrections.** `06c_MarksCorrections.sql`: the 248 FWUEMIS corrections as completed `RetotalRequests` through `legacy.MarksMap`, marks untouched (they already carry the corrected values). | S | nothing |
 | A3 | **2.1 Nepali date table.** Add `NepaliDate` to the staging loader; `02a_NepaliDates.sql` fills the empty `NepaliDates` table (29,586 rows, BS 2000-01-01 to 2080-12-30). | S | nothing |
-| A4 | **Students see their certificates.** A "My documents" list on the student portal from `IssuedDocuments`. | S | nothing |
-| A5 | **Nepali certificate templates** (Phase 7 item 7, P5 left open). | M | wording from the office |
-| A6 | **6.4 Roll coding**: entity, import of 79,590 rows, and the coding and decoding workflow. | L | decision 4 |
+| A4 | ~~**Students see their certificates.**~~ Dropped (section 0). | | |
+| A5 | ~~**Nepali certificate templates.**~~ Dropped (section 0). | | |
+| A6 | **6.4 Roll coding**: history imported on the local copy (`06d_ExamRollCoding.sql`); ~~the coding and decoding workflow~~ dropped (section 0). | done (history) | |
 | A7 | **6.6 FeePaidDetail** (23 rows): skip; note in the Phase 6 document. | S | nothing |
-| A8 | **Run A1 to A3 on production** after the local copy proves them twice: copy the database, stage the new tables, run, reconcile. | S | A1 to A3 reviewed |
+| A8 | **Run on production**: `Migrations/Prod_HideCertificatesAndConvocations.sql`, then `02a_NepaliDates.sql` and `06c_MarksCorrections.sql` after a database copy and the staging of `NepaliDate`; reconcile. `06b` and `06d` only if the office wants the history (section 0). | S | nothing |
 | A9 | **Phase 8 cut-over**: freeze, final FWUEMIS backup, loader, scripts 00 to 06 as a delta, reconciliation, sign-off on the 25 sample students, FWUEMIS read-only. | M | decision 1 |
 
 ## 4. Production operations (no code)
@@ -98,8 +107,8 @@ Phase 0 quick wins still open, cheapest first: 7 (`Layout = null` on nine PrintP
 
 ## 7. Sequence
 
-1. **Now**: A1, A2, A3, A7 (this branch), then A8 on production. B1 to B6 in parallel, by whoever holds production access.
-2. **Next**: 5.1 in one branch; A4; UX quick wins 7, 19, 3, 4, 11, 13.
+1. **Now**: A8 on production (the hide script, then `02a` and `06c`). B1 to B6 in parallel, by whoever holds production access.
+2. **Next**: 5.1 in one branch; UX quick wins 7, 19, 3, 4, 11, 13.
 3. **Then**: 5.2 (H10 first, the duplicates are a cut-over risk), 5.3 (H17 and C11 first, they hit at peak).
 4. **Before cut-over**: 5.4 (H18, M26, H23, M10 and H20), A9 once decision 1 is taken.
 5. **After launch**: 5.5 as decisions arrive, 5.6, UX Phases 1 to 5.
@@ -111,10 +120,11 @@ Phase 0 quick wins still open, cheapest first: 7 (`Layout = null` on nine PrintP
 ## 9. This session (26 December 2026)
 
 - [x] This plan.
-- [x] A1 convocations: entities, migration `20261226093842_AddConvocations`, permissions, Convocation Lists pages, `06b_Convocations.sql`, reconciliation sections, `docs/fwuemis-import/Phase6-convocations-corrections.md`.
+- [x] A1 convocations: entities, migration `20261226093842_AddConvocations`, permissions, Convocation Lists pages, `06b_Convocations.sql`, reconciliation sections, the Phase6-convocations-corrections write-up (removed from the repo 27 Dec 2026; in git history).
 - [x] A2 marks corrections import (`06c_MarksCorrections.sql`, 248 completed re-total requests).
 - [x] A3 Nepali date table import (`02a_NepaliDates.sql`, 29,586 rows; `NepaliDate` added to the staging loader).
 - [x] A7 step 6.6 skipped and noted in the Phase 6 document.
 - [x] All three scripts run twice on the local copy (second pass inserts nothing); after reconciliation; Release build and the full suite green.
-- [ ] A8 run on production (needs the database copy and the staging of `NepaliDate` first).
-- A6 roll coding was taken by a parallel session the same day (`06d_ExamRollCoding.sql`, `docs/fwuemis-import/Phase6-roll-coding.md`): the history is imported, the workflow still waits on decision 4.
+- [x] Scope decision (section 0): certificate register and convocation lists hidden (menu, permissions, `HiddenFeatureAttribute`, `Prod_HideCertificatesAndConvocations.sql`, tests).
+- [ ] A8 run on production: the hide script, then `02a` and `06c` (needs the database copy and the staging of `NepaliDate` first).
+- A6 roll coding was taken by a parallel session the same day (`06d_ExamRollCoding.sql`, the Phase6-roll-coding write-up (removed from the repo 27 Dec 2026; in git history)): the history is imported on the local copy; the workflow is dropped (section 0).

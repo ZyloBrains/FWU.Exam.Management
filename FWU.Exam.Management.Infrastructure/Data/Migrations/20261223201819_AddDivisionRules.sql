@@ -1,5 +1,5 @@
 -- P4 (FWUEMIS parity): division bands per grading scheme. See the migration class
--- AddDivisionRules and docs/fwuemis-parity/P4-division-rules.md.
+-- AddDivisionRules and the P4-division-rules write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: creates the table DivisionRules (one CGPA band per row, owned by a grading scheme,
 -- deleted with it) with one index, and one __EFMigrationsHistory row. No existing table or

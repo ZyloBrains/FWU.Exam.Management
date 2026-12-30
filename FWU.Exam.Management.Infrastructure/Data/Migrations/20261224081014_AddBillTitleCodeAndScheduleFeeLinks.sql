@@ -1,6 +1,6 @@
 -- G3 (fee catalogue): links an exam schedule to the bill titles its exam, practical and late
 -- fees are charged under, and gives bill titles a stable code the fee lookup uses. See the
--- migration class AddBillTitleCodeAndScheduleFeeLinks and docs/fwuemis-parity/G1-G3-retotal-portal-fees.md.
+-- migration class AddBillTitleCodeAndScheduleFeeLinks and the G1-G3-retotal-portal-fees write-up (removed from the repo 27 Dec 2026; in git history).
 --
 -- Data: adds three nullable int columns to ExamSchedules (ExamFeeBillTitleId,
 -- PracticalFeeBillTitleId, LateFeeBillTitleId) with one index each and a NO ACTION foreign key
