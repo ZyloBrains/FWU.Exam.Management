@@ -301,6 +301,8 @@ public partial class EntryPoint
         builder.Services.AddScoped<ILocalLevelService, LocalLevelService>();
         builder.Services.AddScoped<IEntranceExamApplicationService, EntranceExamApplicationService>();
         builder.Services.AddScoped<IFileUploadHelper, FileUploadHelper>();
+        // Readiness audit (PERF-5): the cached page-header lookup that _Layout.cshtml uses.
+        builder.Services.AddScoped<ILayoutHeaderProvider, LayoutHeaderProvider>();
         builder.Services.AddSingleton<IEntranceVoucherAccess, EntranceVoucherAccess>();
         builder.Services.AddSingleton<Ganss.Xss.IHtmlSanitizer>(_ => NoticeHtml.CreateSanitizer());
         builder.Services.AddScoped<IFacultyResolver, FacultyResolver>();

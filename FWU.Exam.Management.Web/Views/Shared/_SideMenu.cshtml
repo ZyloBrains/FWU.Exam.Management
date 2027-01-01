@@ -3,8 +3,7 @@
 @using Microsoft.AspNetCore.Identity
 @using FWU.Exam.Management.Application.Interfaces
 @using FWU.Exam.Management.Web.Navigation
-@inject SignInManager<AppUser> SignInManager
-@inject UserManager<AppUser> UserManager
+@inject FWU.Exam.Management.Domain.Interfaces.IUserContext CurrentUser
 @inject IPermissionService PermissionService
 
 @{
@@ -42,16 +41,20 @@
         : "flex items-center gap-3 px-4 py-2.5 rounded-lg text-blue-200 hover:bg-white/[0.07] hover:text-white hover:ring-1 hover:ring-white/[0.06] text-sm transition-all duration-200";
 
     // Get user and permissions
-    var sideMenuUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
-    var isSuperAdmin = sideMenuUser != null && await UserManager.IsInRoleAsync(sideMenuUser, Role.SuperAdmin);
+    // Readiness audit (PERF-5): the user's id and roles come from the request's user
+    // context, which the user-context middleware has already loaded (and caches). Asking
+    // Identity here cost three extra queries on every page: the role by name, the
+    // user-role row, and the role list.
+    var sideMenuUserId = CurrentUser.IsAuthenticated ? CurrentUser.UserId : null;
+    var isSuperAdmin = sideMenuUserId != null && CurrentUser.IsSuperAdmin;
 
     // Get permissions for the current user
-    var sideMenuPermissions = sideMenuUser != null
-        ? await PermissionService.GetUserPermissionsAsync(sideMenuUser.Id)
+    var sideMenuPermissions = sideMenuUserId != null
+        ? await PermissionService.GetUserPermissionsAsync(sideMenuUserId)
         : new List<string>();
     bool HasPerm(string permission) => isSuperAdmin || sideMenuPermissions.Contains(permission);
 
-    var sideMenuRoles = sideMenuUser != null ? await UserManager.GetRolesAsync(sideMenuUser) : new List<string>();
+    var sideMenuRoles = CurrentUser.Roles;
 
     bool ItemVisible(MenuItem item) => item.Permissions.Length == 0 || item.Permissions.Any(HasPerm);
     // Active state detection for sections
