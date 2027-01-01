@@ -33,6 +33,10 @@ using QuestPDF.Infrastructure;
 
 public partial class EntryPoint
 {
+    // Readiness audit (PERF-11): longest wait for the SMS, email and payment gateways before
+    // the call is given up.
+    private static readonly TimeSpan OutboundHttpTimeout = TimeSpan.FromSeconds(30);
+
     private static async Task Main(string[] args)
     {
         QuestPDF.Settings.License = LicenseType.Community;
@@ -274,9 +278,12 @@ public partial class EntryPoint
         builder.Services.AddScoped<ISmtpConfigurationService, SmtpConfigurationService>();
         builder.Services.AddScoped<IEmailService, EmailService>();
         builder.Services.AddScoped<ISmsConfigurationService, SmsConfigurationService>();
-        builder.Services.AddHttpClient<ISmsService, SmsService>();
+        // Readiness audit (PERF-11): outbound calls get a bounded wait. The HttpClient default
+        // is 100 seconds, which a slow gateway turns into a request held for that long
+        // (twice, on a retry).
+        builder.Services.AddHttpClient<ISmsService, SmsService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<IGumpNowEmailConfigurationService, GumpNowEmailConfigurationService>();
-        builder.Services.AddHttpClient<IGumpNowEmailService, GumpNowEmailService>();
+        builder.Services.AddHttpClient<IGumpNowEmailService, GumpNowEmailService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
         builder.Services.AddScoped<INotificationService, NotificationService>();
 
@@ -315,9 +322,11 @@ public partial class EntryPoint
         builder.Services.AddScoped<IPaymentTypeService, PaymentTypeService>();
         builder.Services.AddScoped<IBillTitleService, BillTitleService>();
         builder.Services.AddScoped<IStudentDashboardService, StudentDashboardService>();
-        builder.Services.AddScoped<IESewaService, ESewaService>();
-        builder.Services.AddHttpClient<IESewaService, ESewaService>();
-        builder.Services.AddHttpClient<IKhaltiService, KhaltiService>();
+        // Readiness audit (PERF-11): the same limit for the two payment gateways. The line
+        // AddScoped<IESewaService, ESewaService>() that stood here was removed: the
+        // typed-client registration below came after it and already took its place.
+        builder.Services.AddHttpClient<IESewaService, ESewaService>(client => client.Timeout = OutboundHttpTimeout);
+        builder.Services.AddHttpClient<IKhaltiService, KhaltiService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<IPaymentStateTokenService, PaymentStateTokenService>();
         builder.Services.AddScoped<IKhaltiLookupVerificationService, KhaltiLookupVerificationService>();
         builder.Services.AddScoped<IESewaVerificationService, ESewaVerificationService>();
