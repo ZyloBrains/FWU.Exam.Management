@@ -5,6 +5,9 @@ using FWU.Exam.Management.Domain.Entities.Students;
 using FWU.Exam.Management.Domain.Enums;
 using FWU.Exam.Management.Domain.Interfaces;
 using FWU.Exam.Management.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace FWU.Exam.Management.Infrastructure.Tests;
@@ -257,6 +260,56 @@ public class SemesterEnrollmentServiceTests
         Assert.Equal(0, skipped);
         Assert.All(db.Context.SemesterEnrollments!.Where(se => se.SemesterInstanceId == 2), se =>
             Assert.Equal(EnrollmentType.PartTime, se.EnrollmentType));
+    }
+
+    // Readiness audit (DATA-1): the rule "one enrolment per student per semester" is a
+    // unique index in the database (H10). When a second request enrols a student between
+    // this request's check and its save, the database refuses the whole batch. The students
+    // who are still missing must be enrolled anyway, and nobody may end up enrolled twice.
+    [Fact]
+    public async Task BulkCreateEnrollmentsAsync_EnrolsTheRest_WhenAnotherRequestEnrolledAStudentFirst()
+    {
+        using var db = new TestDb(TestTenantContext.Central(), ctx =>
+        {
+            TestData.SeedBase(ctx);
+            SeedPromotionBase(ctx);
+            ctx.StudentAdmissions.Add(TestData.Admission(1, UserId));
+            ctx.StudentAdmissions.Add(TestData.Admission(2, UserId));
+            ctx.StudentAdmissions.Add(TestData.Admission(3, UserId));
+        }, new CompetingEnrollment(admissionId: 2, semesterInstanceId: 2));
+        db.Context.Database.ExecuteSqlRaw(
+            "CREATE UNIQUE INDEX UX_Test_SemesterEnrollments ON SemesterEnrollments (StudentAdmissionId, SemesterInstanceId)");
+        var service = CreateService(db);
+
+        var (created, skipped) = await service.BulkCreateEnrollmentsAsync([1, 2, 3], 2);
+
+        Assert.Equal(2, created);
+        Assert.Equal(1, skipped);
+        var enrolled = db.Context.SemesterEnrollments!.AsNoTracking()
+            .Where(se => se.SemesterInstanceId == 2).Select(se => se.StudentAdmissionId).ToList();
+        Assert.Equal([1, 2, 3], enrolled.OrderBy(id => id));
+    }
+
+    // Stands in for the second request: just before the first save of new enrolments
+    // reaches the database, it enrols one of the same students on the same connection.
+    private sealed class CompetingEnrollment(int admissionId, int semesterInstanceId) : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var context = eventData.Context!;
+            if (!_done && context.ChangeTracker.Entries<SemesterEnrollment>().Any(entry => entry.State == EntityState.Added))
+            {
+                _done = true;
+                var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(context.Database.GetDbConnection()).Options;
+                using var other = new AppDbContext(options, NullLogger<AppDbContext>.Instance, TestTenantContext.Central());
+                other.SemesterEnrollments.Add(TestData.Enrollment(900, admissionId, semesterInstanceId));
+                other.SaveChanges();
+            }
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Fact]

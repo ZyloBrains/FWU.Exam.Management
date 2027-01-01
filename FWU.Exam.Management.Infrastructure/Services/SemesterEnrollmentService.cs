@@ -237,30 +237,75 @@ public class SemesterEnrollmentService(AppDbContext context, IUserContext userCo
         var skipped = admissionIds.Count - toCreate.Count;
         var resolvedType = enrollmentType ?? EnrollmentType.FullTime;
 
-        foreach (var admission in toCreate)
+        // Readiness audit (DATA-1): from here to the end of the method was rewritten so that
+        // two requests enrolling the same students at the same moment no longer fail each
+        // other. It relies on the unique index on (StudentAdmissionId, SemesterInstanceId)
+        // from migration AddUniqueIndexesForNewRows. Until that index is in the database
+        // nothing refuses a duplicate, and the one-by-one retry below never runs.
+        if (toCreate.Count == 0)
+            return (0, skipped);
+
+        SemesterEnrollment NewEnrollment(StudentAdmission admission) => new()
         {
-            context.SemesterEnrollments.Add(new SemesterEnrollment
-            {
-                TenantId = admission.TenantId,
-                StudentAdmissionId = admission.Id,
-                SemesterInstanceId = semesterInstanceId,
-                EnrollmentStatus = StudentEnrollmentStatus.Active,
-                EnrollmentType = resolvedType,
-                PaymentStatus = PaymentStatus.Pending,
-                ResultStatus = ResultStatus.Incomplete,
-                EnrolledDate = DateTime.UtcNow,
-                TotalCredits = 0,
-                GradePoints = 0,
-                TotalFee = 0,
-                PaidAmount = 0,
-                Deficiency = false
-            });
+            TenantId = admission.TenantId,
+            StudentAdmissionId = admission.Id,
+            SemesterInstanceId = semesterInstanceId,
+            EnrollmentStatus = StudentEnrollmentStatus.Active,
+            EnrollmentType = resolvedType,
+            PaymentStatus = PaymentStatus.Pending,
+            ResultStatus = ResultStatus.Incomplete,
+            EnrolledDate = DateTime.UtcNow,
+            TotalCredits = 0,
+            GradePoints = 0,
+            TotalFee = 0,
+            PaidAmount = 0,
+            Deficiency = false
+        };
+
+        context.SemesterEnrollments.AddRange(toCreate.Select(NewEnrollment));
+        try
+        {
+            await context.SaveChangesAsync();
+            return (toCreate.Count, skipped);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Readiness audit (DATA-1): another request enrolled some of these students
+            // between the check above and this save (H10). The database refused the whole
+            // batch, so nothing was written.
+            DiscardPendingEnrollments();
         }
 
-        if (toCreate.Count > 0)
-            await context.SaveChangesAsync();
+        // Save one student at a time: those still missing are enrolled, those the other
+        // request enrolled count as already enrolled, and the request does not fail.
+        var created = 0;
+        foreach (var admission in toCreate)
+        {
+            context.SemesterEnrollments.Add(NewEnrollment(admission));
+            try
+            {
+                await context.SaveChangesAsync();
+                created++;
+            }
+            catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+            {
+                DiscardPendingEnrollments();
+            }
+        }
 
-        return (toCreate.Count, skipped);
+        return (created, admissionIds.Count - created);
+    }
+
+    // Readiness audit (DATA-1): used by BulkCreateEnrollmentsAsync above.
+    // After a refused save the new rows, and the audit entries queued for them, are still
+    // waiting on the context. Drop them so that the next save does not retry or record them.
+    private void DiscardPendingEnrollments()
+    {
+        var pending = context.ChangeTracker.Entries()
+            .Where(entry => entry.State == EntityState.Added && entry.Entity is SemesterEnrollment or Domain.Entities.AuditLog)
+            .ToList();
+        foreach (var entry in pending)
+            entry.State = EntityState.Detached;
     }
 
     public async Task<bool> EnrollInFirstSemesterAsync(int admissionId)
