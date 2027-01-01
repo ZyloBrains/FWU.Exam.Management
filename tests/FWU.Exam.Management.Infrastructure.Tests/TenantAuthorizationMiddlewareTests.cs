@@ -98,6 +98,65 @@ public class TenantAuthorizationMiddlewareTests
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
     }
 
+    // Readiness audit (SEC-1): the next three tests and the helper that follows them.
+    // A URL that only ends like a static file is still a controller action when routing
+    // matched one: the conventional route takes the last segment as {id}. Ending the URL
+    // in ".js" used to skip the tenant check altogether.
+    [Theory]
+    [InlineData("/Core/Notices/Index/x.js")]
+    [InlineData("/Core/AuditLog/Index/logo.png")]
+    [InlineData("/Core/TenantSettings/Index/site.CSS")]
+    public async Task Student_GetOnOtherTenant_ThroughAnActionUrlEndingLikeAFile_IsRedirectedToOwnTenant(string path)
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTenantData);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var context = CreateContext(StudentId, path);
+        MarkAsControllerAction(context);
+        var nextCalled = false;
+
+        await InvokeAsync(context, db, cache, OtherTenantContext(), () => nextCalled = true);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status302Found, context.Response.StatusCode);
+        Assert.Equal($"/tenant/{OwnTenantCode}{path}", context.Response.Headers.Location.ToString());
+    }
+
+    [Fact]
+    public async Task Student_PostOnOtherTenant_ThroughAnActionUrlEndingLikeAFile_IsForbidden()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTenantData);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var context = CreateContext(StudentId, "/Core/Notices/Create/x.js", HttpMethods.Post);
+        MarkAsControllerAction(context);
+        var nextCalled = false;
+
+        await InvokeAsync(context, db, cache, OtherTenantContext(), () => nextCalled = true);
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RealStaticFile_NeedsNoTenantCheck()
+    {
+        using var db = new TestDb(TestTenantContext.Standard(), SeedTenantData);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        // No controller action matched: this is what a file request looks like.
+        var context = CreateContext(StudentId, "/css/site.css");
+        var nextCalled = false;
+
+        await InvokeAsync(context, db, cache, OtherTenantContext(), () => nextCalled = true);
+
+        Assert.True(nextCalled);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    private static void MarkAsControllerAction(HttpContext context) =>
+        context.SetEndpoint(new Endpoint(
+            _ => Task.CompletedTask,
+            new EndpointMetadataCollection(new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor()),
+            "test action"));
+
     [Fact]
     public async Task AllowedTenants_AreReloadedAfterFiveMinutes_EvenWhileTheUserKeepsWorking()
     {
