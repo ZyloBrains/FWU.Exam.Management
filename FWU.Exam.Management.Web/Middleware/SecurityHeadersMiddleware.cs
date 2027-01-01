@@ -23,6 +23,10 @@ public class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment
                     "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
                     "img-src 'self' data: https:; " +
                     "connect-src 'self' https://*.applicationinsights.azure.com https://*.livediagnostics.monitor.azure.com; " +
+                    // Readiness audit (SEC-16): no plugins, and no <base> tag pointing relative
+                    // URLs at another site.
+                    "object-src 'none'; " +
+                    "base-uri 'self'; " +
                     "frame-ancestors 'none'");
             }
         }
