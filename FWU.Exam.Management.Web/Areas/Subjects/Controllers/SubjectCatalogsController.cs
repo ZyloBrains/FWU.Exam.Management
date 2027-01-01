@@ -17,6 +17,10 @@ namespace FWU.Exam.Management.Web.Areas.Subjects.Controllers;
 [RequirePermission("subjects.view")]
 public class SubjectCatalogsController : Controller
 {
+    // Readiness audit (SEC-12): limits for the Excel import: 10 MB and 5,000 rows.
+    private const long ImportMaxUploadBytes = 10 * 1024 * 1024;
+    public const int ImportMaxRows = 5000;
+
     private readonly ISubjectCatalogService _subjectCatalogService;
 
     public SubjectCatalogsController(ISubjectCatalogService subjectCatalogService)
@@ -41,11 +45,19 @@ public class SubjectCatalogsController : Controller
 
     [HttpPost]
     [RequirePermission("subjects.create")]
+    [RequestSizeLimit(ImportMaxUploadBytes + (1024 * 1024))]
     public async Task<IActionResult> ImportExcel(IFormFile file)
     {
         if (file == null || file.Length == 0)
         {
             TempData["ErrorMessage"] = "No file uploaded";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Readiness audit (SEC-12): file size limit, with a message the office can act on.
+        if (file.Length > ImportMaxUploadBytes)
+        {
+            TempData["ErrorMessage"] = "The file is larger than 10 MB. Split it into smaller files and import them one at a time.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -71,6 +83,13 @@ public class SubjectCatalogsController : Controller
                     if (rowCount < 2)
                     {
                         TempData["ErrorMessage"] = "Excel file is empty";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    // Readiness audit (SEC-12): row limit. Row 1 is the heading.
+                    if (rowCount - 1 > ImportMaxRows)
+                    {
+                        TempData["ErrorMessage"] = $"The file has {rowCount - 1:N0} rows. At most {ImportMaxRows:N0} subjects can be imported at a time; split the file and import the parts one after another.";
                         return RedirectToAction(nameof(Index));
                     }
 

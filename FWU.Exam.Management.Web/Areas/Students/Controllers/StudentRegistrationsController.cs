@@ -27,6 +27,13 @@ namespace FWU.Exam.Management.Web.Areas.Students.Controllers;
 [MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class StudentRegistrationsController(IStudentRegistrationService studentRegistrationService, UserManager<AppUser> userManager, AppDbContext context, IFileUploadHelper fileUploadHelper, IUserContext userContext, ITenantContext tenantContext) : Controller
 {
+    // Readiness audit (SEC-12, PERF-6): limits for the Excel import. Each row is created one
+    // at a time (about thirty database calls, an account, an email and an SMS), so a very
+    // large sheet cannot finish inside one request; the office splits it instead.
+    private const long ImportMaxUploadBytes = 10 * 1024 * 1024;
+    public const int ImportMaxRows = 2000;
+    private const int ImportMaxErrorsShown = 30;
+
     /// <summary>
     /// Resolves the AppUser for a student whose UserName (or legacy Email) equals the
     /// registration number. Photo and signature live on the AppUser row and are edited
@@ -334,11 +341,21 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("students.create")]
+    // Readiness audit (SEC-12): a request above 11 MB (the 10 MB file limit plus room for
+    // the other form fields) is refused by the server.
+    [RequestSizeLimit(ImportMaxUploadBytes + (1024 * 1024))]
     public async Task<IActionResult> ImportExcel(IFormFile file)
     {
         if (file == null || file.Length == 0)
         {
             TempData["ErrorMessage"] = "No file uploaded";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Readiness audit (SEC-12): file size limit, with a message the office can act on.
+        if (file.Length > ImportMaxUploadBytes)
+        {
+            TempData["ErrorMessage"] = "The file is larger than 10 MB. Split it into smaller files and import them one at a time.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -364,6 +381,14 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                     if (rowCount < 2)
                     {
                         TempData["ErrorMessage"] = "Excel file is empty";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    // Readiness audit (SEC-12, PERF-6): row limit. Row 1 is the heading, so the
+                    // sheet holds rowCount - 1 students.
+                    if (rowCount - 1 > ImportMaxRows)
+                    {
+                        TempData["ErrorMessage"] = $"The file has {rowCount - 1:N0} rows. At most {ImportMaxRows:N0} students can be imported at a time; split the file and import the parts one after another.";
                         return RedirectToAction(nameof(Index));
                     }
 
@@ -614,7 +639,11 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
                     if (errors.Count > 0)
                     {
-                        TempData["ErrorMessage"] = string.Join(Environment.NewLine, errors);
+                        // Readiness audit (SEC-12): only the first errors are shown. TempData travels
+                        // in a cookie; thousands of row errors made the cookie larger than a browser
+                        // or the server accepts, which broke the next page.
+                        TempData["ErrorMessage"] = string.Join(Environment.NewLine, errors.Take(ImportMaxErrorsShown)) +
+                            (errors.Count > ImportMaxErrorsShown ? $"{Environment.NewLine}... and {errors.Count - ImportMaxErrorsShown} more error(s)" : "");
                     }
 
                     return RedirectToAction(nameof(Index));
