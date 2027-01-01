@@ -616,9 +616,11 @@ public class UserController(
         return View(user);
     }
 
-    [RequirePermission("users.delete")]
     // Deletes a user the caller may manage. Returns null when the user was deleted, or
     // the message to show when it was not, so a refused delete is never reported as done.
+    // Readiness audit (SEC-4): [RequirePermission("users.delete")] used to sit on this
+    // private method, where it is never evaluated. Each action that calls this now
+    // carries the attribute itself.
     private async Task<string?> DeleteUserAsync(string id)
     {
         var user = await LoadScopedUserAsync(id);
@@ -650,8 +652,10 @@ public class UserController(
         return null;
     }
 
+    // Readiness audit (SEC-4): the delete permission is checked here, on the action that runs.
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [RequirePermission("users.delete")]
     public async Task<IActionResult> DeleteConfirmed(string id)
     {
         try
