@@ -880,11 +880,18 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         var collegeIds = userContext.FacultyCollegeIds.ToList();
         var (data, totalCount) = await studentRegistrationService.GetPagedDataAsync(searchTerm, 1, 99999, collegeIds.Count > 0 ? collegeIds : null);
 
+        // Readiness audit (SEC-9): every exported value goes through EscapeCsv.
+        static string Csv(object? value) => value?.ToString().EscapeCsv() ?? "";
+
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("Reg No,Student Name,Academic Year,Faculty,Contact,Email,Status");
         foreach (var r in data)
         {
-            sb.AppendLine($"\"{r.RegistrationNumber}\",\"{r.FullName}\",\"{r.AcademicYear}\",\"{r.Faculty}\",\"{r.ContactNumber}\",\"{r.Email}\",\"{r.Status}\"");
+            // Readiness audit (SEC-9): EscapeCsv doubles embedded quotes and neutralises
+            // spreadsheet formulas; the hand-built quoting it replaces did neither.
+            sb.AppendLine(string.Join(",",
+                Csv(r.RegistrationNumber), Csv(r.FullName), Csv(r.AcademicYear), Csv(r.Faculty),
+                Csv(r.ContactNumber), Csv(r.Email), Csv(r.Status)));
         }
         var csvBytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
         return File(csvBytes, "text/csv", $"StudentRegistrations_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
