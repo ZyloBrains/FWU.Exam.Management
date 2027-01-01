@@ -1102,8 +1102,11 @@ public class UserController(
         return Json(new { data, totalCount });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required. Views/User/Create.cshtml
+    // sends it in the RequestVerificationToken header.
     [RequirePermission("users.create")]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUsersFromRegistrations([FromBody] List<int> registrationIds)
     {
         if (registrationIds == null || registrationIds.Count == 0)
@@ -1121,8 +1124,11 @@ public class UserController(
         });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required. Views/User/Create.cshtml
+    // sends it in the RequestVerificationToken header.
     [RequirePermission("users.create")]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUsersFromFilters([FromBody] FilterModel filters)
     {
         var userId = userManager.GetUserId(User) ?? "unknown";

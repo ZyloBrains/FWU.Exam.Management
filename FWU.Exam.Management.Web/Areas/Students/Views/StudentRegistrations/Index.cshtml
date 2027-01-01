@@ -215,7 +215,9 @@
     </div>
 </div>
 
+@* Readiness audit (SEC-5): the token below is sent with the delete and status requests of this page. *@
 @section Scripts {
+    @Html.AntiForgeryToken()
     <link href="~/lib/select2/css/select2.min.css" asp-append-version="true" rel="stylesheet" />
     <script src="~/lib/select2/js/select2.min.js" asp-append-version="true"></script>
     <style>
@@ -478,12 +480,15 @@
                 window.location.href = `${base}/Students/StudentRegistrations/ExportToCsv?searchTerm=${encodeURIComponent(searchBox.value.trim())}`;
             };
 
+            @* Readiness audit (SEC-5): DeleteAjax and UpdateStatus now check the antiforgery token. *@
+            const requestToken = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
             window.deleteStudentRegistration = async (id) => {
                 if (!confirm('Are you sure you want to delete this registration?')) return;
                 try {
                     const response = await fetch(`${base}/Students/StudentRegistrations/DeleteAjax?id=${id}`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': requestToken() }
                     });
                     const result = await response.json();
                     if (result.success) {
@@ -503,7 +508,7 @@
                 try {
                     const response = await fetch(`${base}/Students/StudentRegistrations/UpdateStatus?id=${id}&status=${status}`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': requestToken() }
                     });
 
                     if (response.ok) {

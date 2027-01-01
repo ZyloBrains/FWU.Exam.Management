@@ -330,7 +330,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return Json(new { data, totalCount });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Index.cshtml sends it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
@@ -1092,7 +1094,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return Json(programs);
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Index.cshtml sends it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.delete")]
     public async Task<IActionResult> DeleteAjax(int id)
     {
@@ -1111,7 +1115,10 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         }
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Details.cshtml and
+    // Edit.cshtml send it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
     public async Task<IActionResult> GenerateRegistrationNumber(int id)
     {

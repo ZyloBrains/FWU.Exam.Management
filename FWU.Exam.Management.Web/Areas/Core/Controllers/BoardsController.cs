@@ -241,8 +241,10 @@ public class BoardsController(IBoardService boardService, ICountryService countr
         return Json(countries.Select(c => new { id = c.Id, text = c.CountryName }));
     }
 
+    // Readiness audit (SEC-5): was [IgnoreAntiforgeryToken]. The Create and Edit views send
+    // the token in the RequestVerificationToken header.
     [HttpPost]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateCountry([FromBody] CountryCreateRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))

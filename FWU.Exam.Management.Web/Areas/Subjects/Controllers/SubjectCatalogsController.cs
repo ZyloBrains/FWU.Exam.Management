@@ -43,7 +43,11 @@ public class SubjectCatalogsController : Controller
         return View(items);
     }
 
+    // Readiness audit (SEC-5, SEC-12): the import form already posts an antiforgery token;
+    // the action did not check it. The request size is limited as well (11 MB: the 10 MB
+    // file limit plus room for the other form fields).
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("subjects.create")]
     [RequestSizeLimit(ImportMaxUploadBytes + (1024 * 1024))]
     public async Task<IActionResult> ImportExcel(IFormFile file)
