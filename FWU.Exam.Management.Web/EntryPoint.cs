@@ -271,6 +271,11 @@ public partial class EntryPoint
         });
         builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+        // Readiness audit (OPS-3): /healthz/live and /healthz/ready (mapped below, ahead of the
+        // tenant and sign-in middleware).
+        builder.Services.AddHealthChecks()
+            .AddCheck<FWU.Exam.Management.Web.Health.DatabaseHealthCheck>("database", tags: ["ready"]);
+
         builder.Services.AddScoped<ISemesterEnrollmentService, SemesterEnrollmentService>();
         builder.Services.AddHostedService<SemesterPromotionBackgroundService>();
         builder.Services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
@@ -446,6 +451,15 @@ public partial class EntryPoint
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
+
+        // Readiness audit (OPS-3): health probes for the hosting platform, the deploy workflow
+        // and uptime monitors.
+        // They answer here, before the tenant, sign-in and rate-limit middleware, so a probe
+        // is never redirected to the login page. The body is only "Healthy" or "Unhealthy".
+        //   /healthz/live   the process is up; nothing else is checked
+        //   /healthz/ready  the process can also reach its database
+        app.UseHealthChecks("/healthz/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+        app.UseHealthChecks("/healthz/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 
         app.UseMiddleware<TenantResolutionMiddleware>();
 
