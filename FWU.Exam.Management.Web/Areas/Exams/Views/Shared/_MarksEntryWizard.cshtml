@@ -144,6 +144,27 @@
                         <dd id="schExamType" class="font-medium text-gray-800">-</dd>
                     </div>
                 </dl>
+                @if (isInternal)
+                {
+                    <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-gray-100">
+                        <p class="text-xs text-gray-500">
+                            Saved internal marks of all subjects of this exam, one row per student, as an .xls file for EMIS Marks Import (Multiple Subject).
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="btnExportCoreSystem"
+                                    class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fas fa-file-excel text-xs text-emerald-600"></i> Export for core system
+                            </button>
+                            @if (Model.IsSuperAdmin || Model.IsFacultyAdmin)
+                            {
+                                <button type="button" id="btnExportCoreSystemAll"
+                                        class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <i class="fas fa-file-excel text-xs text-emerald-600"></i> Export all colleges
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
         </div>
     </section>
@@ -494,7 +515,9 @@
         function renderSubjectCards(data) {
             var container = $('#subjectCardsContainer').empty();
             if (!data.length) {
-                container.append('<p class="text-sm text-gray-500">No subjects found for this exam schedule.</p>');
+                container.append('<p class="text-sm text-gray-500">' + (config.mode === 'internal'
+                    ? 'No subjects to enter internal marks for in this exam at this college.'
+                    : 'No subjects found for this exam schedule.') + '</p>');
                 setNextEnabled(2, false);
                 return;
             }
@@ -651,6 +674,7 @@
                 : config.mode === 'practical' ? 'Practical Marks' : 'Theory Marks');
             $('#wizardStudentCount').text(data.students.length + ' student(s)');
             state.dirty = false;
+            var filledIn = 0;
 
             $.each(data.students, function (i, s) {
                 var tr = $('<tr class="hover:bg-gray-50"></tr>');
@@ -669,7 +693,17 @@
                 if (config.mode === 'practical') {
                     wrap.append(buildField('Practical', s.practical, practicalMax, 'practical', s.studentName, s.practicalStatus));
                 } else if (config.mode === 'internal') {
-                    wrap.append(buildField('Theory', s.theoryInternal, theoryMax, 'theory', s.studentName, s.internalStatus));
+                    // Partial exams: a blank mark starts with the one from the student's earlier exam.
+                    var prev = s.previousInternal;
+                    var usePrev = prev && prev.canFillIn;
+                    if (usePrev) filledIn++;
+                    var field = buildField('Theory', usePrev ? prev.mark : s.theoryInternal, theoryMax, 'theory', s.studentName, s.internalStatus);
+                    if (prev) {
+                        var note = 'Earlier mark: ' + prev.mark + (prev.fullMarks != null ? ' / ' + prev.fullMarks : '') + ' (' + prev.examName + ')';
+                        if (!usePrev) note += '. Full marks are different now, please enter the mark.';
+                        field.append('<span class="block text-xs mt-0.5 ' + (usePrev ? 'text-gray-600' : 'text-amber-800') + '">' + esc(note) + '</span>');
+                    }
+                    wrap.append(field);
                 } else {
                     wrap.append(buildField('Theory', s.theory, theoryMax, 'theory', s.studentName, s.theoryStatus));
                 }
@@ -684,6 +718,10 @@
 
                 tbody.append(tr);
             });
+
+            if (filledIn > 0) {
+                setSaveStatus('dirty', filledIn + ' mark(s) filled in from earlier exams. Check them, then save.');
+            }
         }
 
         function nextMarksField(current) {
@@ -865,6 +903,34 @@
                 URL.revokeObjectURL(url);
             }).catch(function () {
                 appToast.error('Download failed. Please try again.');
+            }).finally(function () {
+                $btn.prop('disabled', false);
+            });
+        }
+
+        // Internal marks only: the whole exam from the saved marks, not the grid on the page.
+        function downloadCoreSystemFile(allColleges) {
+            if (!state.scheduleId || !getCollegeId()) return;
+            var $btn = $('#btnExportCoreSystem, #btnExportCoreSystemAll').prop('disabled', true);
+            var query = $.param({ examScheduleId: state.scheduleId, collegeId: getCollegeId(), allColleges: allColleges });
+            var name = 'InternalMarks_' + ((state.schedule && state.schedule.name) || 'Exam').replace(/[^A-Za-z0-9\-_ ().]+/g, '').trim() + (allColleges ? '_AllColleges' : '') + '.xls';
+
+            fetch(tenant(config.baseUrl + '/ExportInternalMarksForCoreSystem') + '?' + query).then(function (res) {
+                var type = res.headers.get('Content-Type') || '';
+                if (res.ok && type.indexOf('ms-excel') !== -1) return res.blob();
+                if (res.status !== 400) throw new Error('');
+                return res.text().then(function (text) { throw new Error(text); });
+            }).then(function (blob) {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }).catch(function (err) {
+                appToast.error((err && err.message) || 'Export failed. Please try again.');
             }).finally(function () {
                 $btn.prop('disabled', false);
             });
@@ -1126,6 +1192,8 @@
             $('#btnPreview').on('click', function () { openPreview(); });
             $('#btnPreviewDownloadExcel').on('click', function () { downloadPreview('excel'); });
             $('#btnPreviewDownloadPdf').on('click', function () { downloadPreview('pdf'); });
+            $('#btnExportCoreSystem').on('click', function () { downloadCoreSystemFile(false); });
+            $('#btnExportCoreSystemAll').on('click', function () { downloadCoreSystemFile(true); });
             $('#btnPreviewSubmit').on('click', function () {
                 $('#marksPreviewModal').addClass('hidden');
                 submitSave(true);

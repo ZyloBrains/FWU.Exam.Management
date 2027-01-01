@@ -30,4 +30,9 @@
     <ProjectReference Include="..\..\FWU.Exam.Management.Web\FWU.Exam.Management.Web.csproj" />
   </ItemGroup>
 
+  <!-- NPOI brings ImageSharp for pictures in sheets. No export has any, and this version has known vulnerabilities. -->
+  <ItemGroup>
+    <PrunePackageReference Include="SixLabors.ImageSharp" Version="2.1.11" />
+  </ItemGroup>
+
 </Project>

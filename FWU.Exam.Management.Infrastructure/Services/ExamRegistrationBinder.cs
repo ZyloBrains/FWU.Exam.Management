@@ -1,3 +1,4 @@
+using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Domain.Entities.Exams;
 using FWU.Exam.Management.Domain.Entities.Semesters;
 using FWU.Exam.Management.Domain.Entities.Subjects;
@@ -223,6 +224,114 @@ public static class ExamRegistrationBinder
             .OrderByDescending(esr => esr.Id)
             .FirstOrDefaultAsync();
     }
+
+    /// <summary>
+    /// The latest internal mark each student got for a subject in an exam before the given
+    /// re-exam, by exam registration id. Subjects are matched by code, ignoring spaces: a re-exam
+    /// form often points at another curriculum's offering of the same subject ("EE 244" and
+    /// "EE244"). A form without a known student gets nothing. The earlier form may sit in another
+    /// office's tenant, so query filters are off; rows are tied to the student instead.
+    /// </summary>
+    public static async Task<Dictionary<int, PreviousInternalMarkDto>> FindPreviousInternalMarksAsync(
+        AppDbContext context, ExamSchedule schedule, SubjectOffering offering, IReadOnlyCollection<int> examRegistrationIds)
+    {
+        var result = new Dictionary<int, PreviousInternalMarkDto>();
+        if (examRegistrationIds.Count == 0)
+            return result;
+
+        var code = (await context.SubjectCatalogs
+            .IgnoreQueryFilters()
+            .Where(sc => sc.Id == offering.SubjectCatalogId)
+            .Select(sc => sc.SubjectCode)
+            .FirstOrDefaultAsync())?.Replace(" ", "");
+        if (string.IsNullOrEmpty(code))
+            return result;
+
+        var students = await context.ExamRegistrations
+            .AsNoTracking()
+            .Where(er => examRegistrationIds.Contains(er.Id))
+            .Select(er => new
+            {
+                er.Id,
+                StudentId = er.StudentRegistrationId
+                    ?? (er.ApplicationVoucher != null ? er.ApplicationVoucher.StudentRegistrationId : null)
+            })
+            .Where(x => x.StudentId != null)
+            .ToListAsync();
+        var studentIds = students.Select(s => s.StudentId!.Value).Distinct().ToList();
+        if (studentIds.Count == 0)
+            return result;
+
+        var candidates = await context.ExamSubjectResults
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(esr => esr.IsActive
+                       && esr.ObtainedMarksTheoryInternal != null
+                       && esr.ExamScheduleId != schedule.Id
+                       && esr.ExamRegistration!.IsActive
+                       && esr.ExamRegistration.ExamScheduleId != schedule.Id
+                       && esr.SubjectOffering!.SubjectCatalog!.SubjectCode.Replace(" ", "") == code)
+            .Select(esr => new
+            {
+                esr.Id,
+                StudentId = esr.ExamRegistration!.StudentRegistrationId
+                    ?? (esr.ExamRegistration.ApplicationVoucher != null
+                        ? esr.ExamRegistration.ApplicationVoucher.StudentRegistrationId
+                        : null),
+                Mark = esr.ObtainedMarksTheoryInternal!.Value,
+                FullMarks = esr.SubjectOffering!.InternalTheoryFullMarks,
+                ExamTypeName = esr.ExamRegistration.ExamSchedule!.ExamType!.Name,
+                esr.ExamRegistration.ExamSchedule.StartDate,
+                YearName = esr.ExamRegistration.ExamSchedule.SemesterInstance!.AcademicYear!.AcademicYearName
+            })
+            .Where(x => x.StudentId != null && studentIds.Contains(x.StudentId.Value))
+            .ToListAsync();
+
+        var scheduleYearName = await context.AcademicYears
+            .IgnoreQueryFilters()
+            .Where(ay => ay.Id == schedule.SemesterInstance!.AcademicYearId)
+            .Select(ay => ay.AcademicYearName)
+            .FirstOrDefaultAsync();
+        var scheduleYear = ExamYear(schedule.StartDate, scheduleYearName);
+
+        // Row ids do not follow time (older exams were imported later), so the exam's year and date decide.
+        var latest = candidates
+            .Select(c => new { Row = c, Year = ExamYear(c.StartDate, c.YearName) })
+            .Where(c => c.Year < scheduleYear
+                     || (c.Year == scheduleYear
+                         && !(c.Row.StartDate.HasValue && schedule.StartDate.HasValue
+                              && c.Row.StartDate > schedule.StartDate)))
+            .GroupBy(c => c.Row.StudentId!.Value)
+            .ToDictionary(g => g.Key, g => g
+                .OrderByDescending(c => c.Year)
+                .ThenByDescending(c => c.Row.StartDate)
+                .ThenByDescending(c => c.Row.Id)
+                .First().Row);
+
+        foreach (var student in students)
+        {
+            if (!latest.TryGetValue(student.StudentId!.Value, out var previous)) continue;
+
+            var nowFull = offering.InternalTheoryFullMarks;
+            result[student.Id] = new PreviousInternalMarkDto
+            {
+                Mark = previous.Mark,
+                FullMarks = previous.FullMarks,
+                ExamName = $"{previous.ExamTypeName} {previous.YearName}".Trim(),
+                CanFillIn = previous.FullMarks == nowFull && (nowFull == null || previous.Mark <= nowFull)
+            };
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The year an exam was held. The start date comes first: a partial exam can carry its
+    /// batch's academic year (2024) and still be held years later (November 2026).
+    /// </summary>
+    private static int ExamYear(DateOnly? startDate, string? yearName) =>
+        startDate?.Year ??
+        (int.TryParse(yearName?.Trim().Split('/', '-')[0], out var year) ? year : 0);
 
     /// <summary>
     /// Distinct subject offerings that have an active marks row registered on the

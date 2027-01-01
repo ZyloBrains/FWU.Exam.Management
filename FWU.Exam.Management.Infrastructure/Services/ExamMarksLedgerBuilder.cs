@@ -47,6 +47,7 @@ internal static class ExamMarksLedgerBuilder
                 .ThenInclude(sa => sa!.StudentRegistration)
             .Include(er => er.ApplicationVoucher).ThenInclude(av => av!.StudentRegistration)
             .Include(er => er.StudentRegistration)
+            .Include(er => er.ExamCenter).ThenInclude(ec => ec!.College)
             .ToListAsync(cancellationToken);
 
         // A form's subjects are its result rows on this exam: registering creates
@@ -54,11 +55,24 @@ internal static class ExamMarksLedgerBuilder
         var registrationIds = registrationQuery.Select(er => er.Id);
         var results = await context.ExamSubjectResults
             .AsNoTracking()
-            .Include(esr => esr.SubjectOffering).ThenInclude(so => so!.SubjectCatalog)
             .Where(esr => esr.ExamScheduleId == schedule.Id
                        && esr.IsActive
                        && registrationIds.Contains(esr.ExamRegistrationId))
             .ToListAsync(cancellationToken);
+
+        // The subjects are read past the office filter, and apart from the marks. The
+        // FWUEMIS import left the Engineering office's marks on subjects whose catalogue
+        // entry belongs to the Controller Office; joined under the filter, such a subject
+        // is hidden and takes its marks row out of the export with it.
+        var offeringIds = results.Select(esr => esr.SubjectOfferingId).Distinct().ToList();
+        var offerings = await context.SubjectOfferings
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(so => so.SubjectCatalog)
+            .Where(so => offeringIds.Contains(so.Id))
+            .ToDictionaryAsync(so => so.Id, cancellationToken);
+        foreach (var result in results)
+            result.SubjectOffering = offerings.GetValueOrDefault(result.SubjectOfferingId);
 
         var subjects = BuildSubjects(results);
         var subjectOrder = subjects
@@ -72,6 +86,11 @@ internal static class ExamMarksLedgerBuilder
         var genderNames = await context.Genders
             .AsNoTracking()
             .ToDictionaryAsync(g => g.Id, g => g.GenderName, cancellationToken);
+
+        var yearNames = await context.AcademicYears
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .ToDictionaryAsync(y => y.Id, y => y.AcademicYearName, cancellationToken);
 
         // The published results of this exam and college, by registration number: they give
         // the ledger's Result and SGPA columns once a result is published.
@@ -102,7 +121,8 @@ internal static class ExamMarksLedgerBuilder
                 subjectOrder,
                 genderNames,
                 GradePoint,
-                published))
+                published,
+                yearNames))
             .OrderBy(student => string.IsNullOrEmpty(student.ExamRollNo))
             .ThenBy(student => student.ExamRollNo?.Length ?? 0)
             .ThenBy(student => student.ExamRollNo, StringComparer.OrdinalIgnoreCase)
@@ -120,6 +140,10 @@ internal static class ExamMarksLedgerBuilder
             LevelName = schedule.Program?.Level?.LevelName ?? "",
             ProgramName = schedule.Program?.ProgramName ?? "",
             SemesterName = schedule.SemesterInstance?.Semester?.Name ?? "",
+            ProgramCode = NullIfBlank(schedule.Program?.ProgramCode),
+            SemesterNumber = schedule.SemesterInstance?.Semester?.Number,
+            ExamStartDate = schedule.StartDate,
+            ExamEndDate = schedule.EndDate,
             CollegeId = collegeId,
             CollegeName = college?.Name ?? $"College {collegeId.ToString(CultureInfo.InvariantCulture)}",
             CollegeCode = college?.Code,
@@ -175,7 +199,8 @@ internal static class ExamMarksLedgerBuilder
         IReadOnlyDictionary<string, int> subjectOrder,
         IReadOnlyDictionary<int, string> genderNames,
         Func<string?, decimal?>? gradePointOf = null,
-        IReadOnlyDictionary<string, (string? Gpa, string? Result)>? published = null)
+        IReadOnlyDictionary<string, (string? Gpa, string? Result)>? published = null,
+        IReadOnlyDictionary<int, string>? yearNames = null)
     {
         var admission = registration.SemesterEnrollment?.StudentAdmission;
         var ownStudent = registration.StudentRegistration ?? registration.ApplicationVoucher?.StudentRegistration;
@@ -199,6 +224,8 @@ internal static class ExamMarksLedgerBuilder
                      ?? GenderNameOf(admission?.StudentRegistration?.GenderId, genderNames)
                      ?? GenderNameOf(admission?.GenderId, genderNames);
 
+        var intakeYearId = (ownStudent ?? admission?.StudentRegistration)?.AcademicYearId;
+
         // One entry per subject code: marks stored on two rows of one subject
         // (for example theory and practical apart) are put together.
         var subjects = results
@@ -218,6 +245,7 @@ internal static class ExamMarksLedgerBuilder
                     PracticalStatus = group.Select(esr => esr.PracticalMarkStatus).FirstOrDefault(s => s != MarkStatus.Normal),
                     Grade = grade,
                     GradePoint = gradePointOf?.Invoke(grade),
+                    LegacyGradePoint = group.Select(esr => esr.LegacyGradePoint).FirstOrDefault(p => p.HasValue),
                     CreditHours = group.Select(esr => esr.SubjectOffering?.SubjectCatalog?.CreditHours).FirstOrDefault(c => c.HasValue),
                     Remark = group.Select(esr => NullIfBlank(esr.Remarks)).FirstOrDefault(r => r != null)
                 };
@@ -241,7 +269,20 @@ internal static class ExamMarksLedgerBuilder
             Remark = remark,
             Subjects = subjects,
             PublishedSgpa = hasRecord ? NullIfBlank(record.Gpa) : null,
-            StudentResult = hasRecord ? NullIfBlank(record.Result) ?? remark : remark
+            StudentResult = hasRecord ? NullIfBlank(record.Result) ?? remark : remark,
+            HasPublishedResult = hasRecord,
+            IsLegacyForm = registration.LegacyExamRegistrationId.HasValue,
+            LegacyYear = NullIfBlank(registration.LegacyYear),
+            LegacyPart = NullIfBlank(registration.LegacyPart),
+            LegacyResultStatus = NullIfBlank(registration.LegacyResultStatus),
+            IsBack = registration.IsBack,
+            IsWithHeld = registration.IsWithHeld,
+            IsResultConfirmed = registration.IsResultConfirmed,
+            ResultConfirmedDate = registration.ResultConfirmedDate,
+            RegistrationDate = registration.RegistrationDate,
+            FormRemarks = NullIfBlank(registration.Remarks),
+            CenterCode = NullIfBlank(registration.ExamCenter?.College?.Code) ?? NullIfBlank(registration.ExamCenter?.Code),
+            IntakeYearName = intakeYearId.HasValue ? NullIfBlank(yearNames?.GetValueOrDefault(intakeYearId.Value)) : null
         };
     }
 

@@ -1,4 +1,5 @@
 using FWU.Exam.Management.Domain.Constants;
+using FWU.Exam.Management.Domain.Entities.Permissions;
 using FWU.Exam.Management.Application.DTOs;
 using FWU.Exam.Management.Application.Interfaces;
 using FWU.Exam.Management.Web.Authorization;
@@ -155,6 +156,36 @@ public class CollegeAdminMarksController(
         catch (KeyNotFoundException ex)
         {
             return Json(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// The saved internal marks of the whole exam, one row per student, at one college or
+    /// (exam offices, <paramref name="allColleges"/>) at every college, in the column layout the core system uses for its exam forms.
+    /// </summary>
+    [HttpGet]
+    [RequirePermission(Permissions.MarksEntryExport)]
+    public async Task<IActionResult> ExportInternalMarksForCoreSystem(
+        int examScheduleId, int collegeId, bool allColleges, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var ledgers = await collegeAdminMarksService.GetInternalMarksForCoreSystemAsync(
+                examScheduleId, allColleges ? null : collegeId, cancellationToken);
+            return File(CoreSystemInternalMarksExporter.Build(ledgers), CoreSystemInternalMarksExporter.ContentType,
+                $"{MarksPreviewExporter.SanitizeFileName(CoreSystemInternalMarksExporter.FileBaseName(ledgers))}.xls");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
         }
     }
 
