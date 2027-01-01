@@ -34,7 +34,10 @@ public class AuditableSaveChangesInterceptor(IAuditUserProvider userProvider, IL
             }
             entry.Property("UpdatedBy").CurrentValue = user;
             entry.Property("UpdatedDate").CurrentValue = DateTime.UtcNow;
-            logger.LogInformation("Audit fields set for {EntityType} by {User}", entry.Entity.GetType().Name, user);
+            // Readiness audit (PERF-12): Debug, not Information. This runs once per saved
+            // row, so a 10,000-row import wrote 10,000 lines to the console and the log
+            // file on the request thread.
+            logger.LogDebug("Audit fields set for {EntityType} by {User}", entry.Entity.GetType().Name, user);
         }
     }
 }
