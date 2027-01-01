@@ -7,10 +7,14 @@ using FWU.Exam.Management.Domain.Entities.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace FWU.Exam.Management.Infrastructure.Services;
 
-public class ESewaService(AppDbContext context, HttpClient httpClient, IConfiguration configuration, IHostEnvironment environment) : IESewaService
+// Readiness audit (SEC-14): the optional logger replaces the two Console.WriteLine calls in
+// the status check below, one of which printed the gateway's whole response.
+public class ESewaService(AppDbContext context, HttpClient httpClient, IConfiguration configuration, IHostEnvironment environment,
+    ILogger<ESewaService>? logger = null) : IESewaService
 {
     public string GenerateTransactionUuid()
     {
@@ -124,7 +128,9 @@ public class ESewaService(AppDbContext context, HttpClient httpClient, IConfigur
                 // or { "message": "..." } when the lookup fails (bad amount, unknown uuid, service down).
                 if (!response.IsSuccessStatusCode && string.IsNullOrWhiteSpace(parsed.Status))
                 {
-                    System.Console.WriteLine($"ESewa status check failed ({response.StatusCode}): {json}");
+                    // Readiness audit (SEC-14): the status only. The response body, which used to
+                    // be printed here, can carry payer and transaction details.
+                    logger?.LogWarning("eSewa status check failed with HTTP {StatusCode}", (int)response.StatusCode);
                     return null;
                 }
 
@@ -133,7 +139,8 @@ public class ESewaService(AppDbContext context, HttpClient httpClient, IConfigur
             catch (Exception ex) when (attempt < maxAttempts)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2));
-                System.Console.WriteLine($"ESewa status check retry {attempt}: {ex.Message}");
+                // Readiness audit (SEC-14): through the logger, with the exception type only.
+                logger?.LogWarning("eSewa status check attempt {Attempt} failed ({Error}); retrying", attempt, ex.GetType().Name);
             }
         }
         return null;
