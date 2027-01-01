@@ -472,6 +472,12 @@ public partial class EntryPoint
                 var path = ctx.Context.Request.Path;
                 if (path.StartsWithSegments("/images") || path.StartsWithSegments("/lib"))
                     ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
+                // Readiness audit: the site's own CSS and JS are linked with a content hash
+                // (?v=...), so a changed file gets a new URL and the browser can keep the old
+                // one for a year.
+                else if ((path.StartsWithSegments("/css") || path.StartsWithSegments("/js"))
+                         && ctx.Context.Request.Query.ContainsKey("v"))
+                    ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
             }
         });
 
