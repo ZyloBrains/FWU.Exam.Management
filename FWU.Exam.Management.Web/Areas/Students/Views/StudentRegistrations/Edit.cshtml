@@ -660,7 +660,8 @@
             if (spinner) spinner.classList.remove('hidden');
             if (result) result.classList.add('hidden');
 
-            $.post(tenantUrl('/Students/StudentRegistrations/GenerateRegistrationNumber'), { id: id })
+            @* Readiness audit (SEC-5): GenerateRegistrationNumber now checks the antiforgery token. *@
+            $.post(tenantUrl('/Students/StudentRegistrations/GenerateRegistrationNumber'), { id: id, __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val() })
                 .done(function (res) {
                     if (res.success) {
                         if (section) {

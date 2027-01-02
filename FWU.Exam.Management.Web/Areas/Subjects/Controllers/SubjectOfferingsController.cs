@@ -674,7 +674,11 @@ public class SubjectOfferingsController : Controller
         return View(subjectOffering);
     }
 
+    // Readiness audit (SEC-5): POST only, with the antiforgery token. This changes data, so
+    // it must not be reachable by following a link.
     [RequirePermission("subjectofferings.delete")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Archive(int id)
     {
         try

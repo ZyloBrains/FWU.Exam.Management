@@ -616,9 +616,11 @@ public class UserController(
         return View(user);
     }
 
-    [RequirePermission("users.delete")]
     // Deletes a user the caller may manage. Returns null when the user was deleted, or
     // the message to show when it was not, so a refused delete is never reported as done.
+    // Readiness audit (SEC-4): [RequirePermission("users.delete")] used to sit on this
+    // private method, where it is never evaluated. Each action that calls this now
+    // carries the attribute itself.
     private async Task<string?> DeleteUserAsync(string id)
     {
         var user = await LoadScopedUserAsync(id);
@@ -650,8 +652,10 @@ public class UserController(
         return null;
     }
 
+    // Readiness audit (SEC-4): the delete permission is checked here, on the action that runs.
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [RequirePermission("users.delete")]
     public async Task<IActionResult> DeleteConfirmed(string id)
     {
         try
@@ -1098,8 +1102,11 @@ public class UserController(
         return Json(new { data, totalCount });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required. Views/User/Create.cshtml
+    // sends it in the RequestVerificationToken header.
     [RequirePermission("users.create")]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUsersFromRegistrations([FromBody] List<int> registrationIds)
     {
         if (registrationIds == null || registrationIds.Count == 0)
@@ -1117,8 +1124,11 @@ public class UserController(
         });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required. Views/User/Create.cshtml
+    // sends it in the RequestVerificationToken header.
     [RequirePermission("users.create")]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUsersFromFilters([FromBody] FilterModel filters)
     {
         var userId = userManager.GetUserId(User) ?? "unknown";

@@ -33,6 +33,10 @@ using QuestPDF.Infrastructure;
 
 public partial class EntryPoint
 {
+    // Readiness audit (PERF-11): longest wait for the SMS, email and payment gateways before
+    // the call is given up.
+    private static readonly TimeSpan OutboundHttpTimeout = TimeSpan.FromSeconds(30);
+
     private static async Task Main(string[] args)
     {
         QuestPDF.Settings.License = LicenseType.Community;
@@ -267,6 +271,11 @@ public partial class EntryPoint
         });
         builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+        // Readiness audit (OPS-3): /healthz/live and /healthz/ready (mapped below, ahead of the
+        // tenant and sign-in middleware).
+        builder.Services.AddHealthChecks()
+            .AddCheck<FWU.Exam.Management.Web.Health.DatabaseHealthCheck>("database", tags: ["ready"]);
+
         builder.Services.AddScoped<ISemesterEnrollmentService, SemesterEnrollmentService>();
         builder.Services.AddHostedService<SemesterPromotionBackgroundService>();
         builder.Services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
@@ -274,9 +283,12 @@ public partial class EntryPoint
         builder.Services.AddScoped<ISmtpConfigurationService, SmtpConfigurationService>();
         builder.Services.AddScoped<IEmailService, EmailService>();
         builder.Services.AddScoped<ISmsConfigurationService, SmsConfigurationService>();
-        builder.Services.AddHttpClient<ISmsService, SmsService>();
+        // Readiness audit (PERF-11): outbound calls get a bounded wait. The HttpClient default
+        // is 100 seconds, which a slow gateway turns into a request held for that long
+        // (twice, on a retry).
+        builder.Services.AddHttpClient<ISmsService, SmsService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<IGumpNowEmailConfigurationService, GumpNowEmailConfigurationService>();
-        builder.Services.AddHttpClient<IGumpNowEmailService, GumpNowEmailService>();
+        builder.Services.AddHttpClient<IGumpNowEmailService, GumpNowEmailService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
         builder.Services.AddScoped<INotificationService, NotificationService>();
 
@@ -301,6 +313,8 @@ public partial class EntryPoint
         builder.Services.AddScoped<ILocalLevelService, LocalLevelService>();
         builder.Services.AddScoped<IEntranceExamApplicationService, EntranceExamApplicationService>();
         builder.Services.AddScoped<IFileUploadHelper, FileUploadHelper>();
+        // Readiness audit (PERF-5): the cached page-header lookup that _Layout.cshtml uses.
+        builder.Services.AddScoped<ILayoutHeaderProvider, LayoutHeaderProvider>();
         builder.Services.AddSingleton<IEntranceVoucherAccess, EntranceVoucherAccess>();
         builder.Services.AddSingleton<Ganss.Xss.IHtmlSanitizer>(_ => NoticeHtml.CreateSanitizer());
         builder.Services.AddScoped<IFacultyResolver, FacultyResolver>();
@@ -313,9 +327,11 @@ public partial class EntryPoint
         builder.Services.AddScoped<IPaymentTypeService, PaymentTypeService>();
         builder.Services.AddScoped<IBillTitleService, BillTitleService>();
         builder.Services.AddScoped<IStudentDashboardService, StudentDashboardService>();
-        builder.Services.AddScoped<IESewaService, ESewaService>();
-        builder.Services.AddHttpClient<IESewaService, ESewaService>();
-        builder.Services.AddHttpClient<IKhaltiService, KhaltiService>();
+        // Readiness audit (PERF-11): the same limit for the two payment gateways. The line
+        // AddScoped<IESewaService, ESewaService>() that stood here was removed: the
+        // typed-client registration below came after it and already took its place.
+        builder.Services.AddHttpClient<IESewaService, ESewaService>(client => client.Timeout = OutboundHttpTimeout);
+        builder.Services.AddHttpClient<IKhaltiService, KhaltiService>(client => client.Timeout = OutboundHttpTimeout);
         builder.Services.AddScoped<IPaymentStateTokenService, PaymentStateTokenService>();
         builder.Services.AddScoped<IKhaltiLookupVerificationService, KhaltiLookupVerificationService>();
         builder.Services.AddScoped<IESewaVerificationService, ESewaVerificationService>();
@@ -436,6 +452,15 @@ public partial class EntryPoint
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
 
+        // Readiness audit (OPS-3): health probes for the hosting platform, the deploy workflow
+        // and uptime monitors.
+        // They answer here, before the tenant, sign-in and rate-limit middleware, so a probe
+        // is never redirected to the login page. The body is only "Healthy" or "Unhealthy".
+        //   /healthz/live   the process is up; nothing else is checked
+        //   /healthz/ready  the process can also reach its database
+        app.UseHealthChecks("/healthz/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+        app.UseHealthChecks("/healthz/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+
         app.UseMiddleware<TenantResolutionMiddleware>();
 
         app.UseResponseCompression();
@@ -447,6 +472,12 @@ public partial class EntryPoint
                 var path = ctx.Context.Request.Path;
                 if (path.StartsWithSegments("/images") || path.StartsWithSegments("/lib"))
                     ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
+                // Readiness audit: the site's own CSS and JS are linked with a content hash
+                // (?v=...), so a changed file gets a new URL and the browser can keep the old
+                // one for a year.
+                else if ((path.StartsWithSegments("/css") || path.StartsWithSegments("/js"))
+                         && ctx.Context.Request.Query.ContainsKey("v"))
+                    ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
             }
         });
 

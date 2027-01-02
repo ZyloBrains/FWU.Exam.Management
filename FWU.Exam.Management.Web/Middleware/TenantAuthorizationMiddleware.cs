@@ -44,7 +44,7 @@ public class TenantAuthorizationMiddleware(RequestDelegate next)
         }
 
         var path = context.Request.Path.Value ?? string.Empty;
-        if (IsExemptPath(path))
+        if (IsExemptPath(context, path))
         {
             await next(context);
             return;
@@ -185,12 +185,28 @@ public class TenantAuthorizationMiddleware(RequestDelegate next)
         });
     }
 
-    private static bool IsExemptPath(string path)
+    private static bool IsExemptPath(HttpContext context, string path)
     {
-        return path.StartsWith("/identity/", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith("/home/error", StringComparison.OrdinalIgnoreCase)
-               || _staticExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+        if (path.StartsWith("/identity/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/home/error", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Readiness audit (SEC-1): this exemption used to apply to every URL that ends in a
+        // static file extension, which let a user open another office's pages.
+        // A static file needs no tenant check. A URL that only ends like one does:
+        // the conventional route takes any last segment as {id}, so
+        // /Core/Notices/Index/x.js is a controller action, not a file. Routing has
+        // already matched the endpoint here, so anything that resolved to an action
+        // or a Razor page is checked like every other request.
+        return HasStaticExtension(path) && !IsApplicationEndpoint(context);
     }
+
+    // Readiness audit (SEC-1): the two tests that IsExemptPath above combines.
+    private static bool HasStaticExtension(string path) =>
+        _staticExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsApplicationEndpoint(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor>() != null;
 
     private sealed record AllowedTenants(bool IsSuperAdmin, HashSet<string> Codes);
 }

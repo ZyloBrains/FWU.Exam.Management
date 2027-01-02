@@ -3,9 +3,7 @@
 @using FWU.Exam.Management.Domain.Entities
 @using FWU.Exam.Management.Domain.Entities.Students
 @using FWU.Exam.Management.Web.Helpers
-@inject SignInManager<AppUser> SignInManager
-@inject UserManager<AppUser> UserManager
-@inject FWU.Exam.Management.Infrastructure.AppDbContext DbContext
+@inject ILayoutHeaderProvider HeaderProvider
 @inject FWU.Exam.Management.Domain.Interfaces.IUserContext CurrentUser
 
 <!DOCTYPE html>
@@ -115,86 +113,18 @@
 
 <body class="bg-gray-50 text-gray-800 font-poppins antialiased h-dvh overflow-hidden">
     @{
-        var appUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
-        var displayName = appUser != null ? (appUser.UserName ?? appUser.Email ?? "User") : "Guest";
-
-        string? resolvedStudentFullName = null;
-        // Admins have no student record, so do not search the student tables for them.
-        if (appUser != null && !CurrentUser.IsSuperAdmin && !CurrentUser.IsFacultyAdmin && !CurrentUser.IsCollegeAdmin)
-        {
-            var admission = await DbContext.Set<StudentAdmission>()
-                .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(sa => sa.AppUserId == appUser.Id)
-                .Select(sa => new { sa.FirstName, sa.MiddleName, sa.LastName })
-                .FirstOrDefaultAsync();
-            if (admission != null)
-            {
-                resolvedStudentFullName = admission.FirstName
-                    + (admission.MiddleName != null ? " " + admission.MiddleName : "")
-                    + " " + admission.LastName;
-            }
-            else
-            {
-                var registration = await DbContext.Set<StudentRegistration>()
-                    .AsNoTracking()
-                    .IgnoreQueryFilters()
-                    .Where(s =>
-                        (s.RegistrationNumber != null && s.RegistrationNumber == appUser.UserName)
-                        || (s.Email != null && s.Email == appUser.Email))
-                    .Select(s => new { s.FirstName, s.MiddleName, s.LastName })
-                    .FirstOrDefaultAsync();
-                if (registration != null)
-                {
-                    resolvedStudentFullName = registration.FirstName
-                        + (registration.MiddleName != null ? " " + registration.MiddleName : "")
-                        + " " + registration.LastName;
-                }
-            }
-        }
-
-        var userDisplayName = appUser != null
-            ? (resolvedStudentFullName ?? appUser.FullName ?? appUser.UserName ?? appUser.Email ?? "User")
-            : "Guest";
-        var roleLabel = "Guest";
-        var sidebarLogoPath = "~/images/oce.png";
-        var orgName = "";
-
+        // Readiness audit (PERF-5): the header (office name, person's name, logo) comes from
+        // a short-lived cache instead of four to five queries on every page. See
+        // LayoutHeaderProvider.
         var tenantCode = Context.Items["TenantCode"] as string;
-        if (!string.IsNullOrEmpty(tenantCode))
-        {
-            var tenant = await DbContext.Set<Tenant>()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(t => t.OfficeCode == tenantCode);
-            if (tenant != null)
-            {
-                displayName = tenant.Name;
-                orgName = tenant.OfficeCode;
-                if (!string.IsNullOrWhiteSpace(tenant.BannerImagePath))
-                {
-                    sidebarLogoPath = tenant.BannerImagePath;
-                }
-            }
-        }
+        var layoutHeader = await HeaderProvider.GetAsync(User, tenantCode);
+        var displayName = layoutHeader.DisplayName;
+        var userDisplayName = layoutHeader.UserDisplayName;
+        var roleLabel = "Guest";
+        var sidebarLogoPath = layoutHeader.SidebarLogoPath;
+        var orgName = layoutHeader.OrgName;
 
-        if (appUser?.FacultyId != null)
-        {
-            var faculty = await DbContext.Faculties.FindAsync(appUser.FacultyId.Value);
-            if (faculty != null)
-            {
-                orgName = faculty.Name;
-                displayName = faculty.TenantId is int tenantId
-                    ? (await DbContext.Set<Tenant>().AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId))?.Name
-                      ?? faculty.Name
-                    : faculty.Name;
-                if (!string.IsNullOrWhiteSpace(faculty.LogoPath))
-                {
-                    sidebarLogoPath = faculty.LogoPath;
-                }
-            }
-        }
-
-        if (appUser != null)
+        if (layoutHeader.IsSignedIn)
         {
             var firstRole = CurrentUser.Roles.FirstOrDefault();
             roleLabel = firstRole != null

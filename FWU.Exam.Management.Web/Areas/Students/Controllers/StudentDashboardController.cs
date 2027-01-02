@@ -55,7 +55,10 @@ public class StudentDashboardController(
 
     public IActionResult Profile()
     {
-        return RedirectToAction("Index", "Profile");
+        // Readiness audit: fixes a 404. ProfileController is outside the Students area;
+        // without area = "" the redirect kept the current area and went to
+        // /Students/Profile, which does not exist.
+        return RedirectToAction("Index", "Profile", new { area = "" });
     }
 
     [HttpPost]

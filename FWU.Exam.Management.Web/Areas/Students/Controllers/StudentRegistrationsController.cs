@@ -27,6 +27,13 @@ namespace FWU.Exam.Management.Web.Areas.Students.Controllers;
 [MaxPageSize(MaxPageSizeAttribute.ShowAll)]
 public class StudentRegistrationsController(IStudentRegistrationService studentRegistrationService, UserManager<AppUser> userManager, AppDbContext context, IFileUploadHelper fileUploadHelper, IUserContext userContext, ITenantContext tenantContext) : Controller
 {
+    // Readiness audit (SEC-12, PERF-6): limits for the Excel import. Each row is created one
+    // at a time (about thirty database calls, an account, an email and an SMS), so a very
+    // large sheet cannot finish inside one request; the office splits it instead.
+    private const long ImportMaxUploadBytes = 10 * 1024 * 1024;
+    public const int ImportMaxRows = 2000;
+    private const int ImportMaxErrorsShown = 30;
+
     /// <summary>
     /// Resolves the AppUser for a student whose UserName (or legacy Email) equals the
     /// registration number. Photo and signature live on the AppUser row and are edited
@@ -323,7 +330,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return Json(new { data, totalCount });
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Index.cshtml sends it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
@@ -334,11 +343,21 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("students.create")]
+    // Readiness audit (SEC-12): a request above 11 MB (the 10 MB file limit plus room for
+    // the other form fields) is refused by the server.
+    [RequestSizeLimit(ImportMaxUploadBytes + (1024 * 1024))]
     public async Task<IActionResult> ImportExcel(IFormFile file)
     {
         if (file == null || file.Length == 0)
         {
             TempData["ErrorMessage"] = "No file uploaded";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Readiness audit (SEC-12): file size limit, with a message the office can act on.
+        if (file.Length > ImportMaxUploadBytes)
+        {
+            TempData["ErrorMessage"] = "The file is larger than 10 MB. Split it into smaller files and import them one at a time.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -364,6 +383,14 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
                     if (rowCount < 2)
                     {
                         TempData["ErrorMessage"] = "Excel file is empty";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    // Readiness audit (SEC-12, PERF-6): row limit. Row 1 is the heading, so the
+                    // sheet holds rowCount - 1 students.
+                    if (rowCount - 1 > ImportMaxRows)
+                    {
+                        TempData["ErrorMessage"] = $"The file has {rowCount - 1:N0} rows. At most {ImportMaxRows:N0} students can be imported at a time; split the file and import the parts one after another.";
                         return RedirectToAction(nameof(Index));
                     }
 
@@ -614,7 +641,11 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
 
                     if (errors.Count > 0)
                     {
-                        TempData["ErrorMessage"] = string.Join(Environment.NewLine, errors);
+                        // Readiness audit (SEC-12): only the first errors are shown. TempData travels
+                        // in a cookie; thousands of row errors made the cookie larger than a browser
+                        // or the server accepts, which broke the next page.
+                        TempData["ErrorMessage"] = string.Join(Environment.NewLine, errors.Take(ImportMaxErrorsShown)) +
+                            (errors.Count > ImportMaxErrorsShown ? $"{Environment.NewLine}... and {errors.Count - ImportMaxErrorsShown} more error(s)" : "");
                     }
 
                     return RedirectToAction(nameof(Index));
@@ -849,11 +880,18 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         var collegeIds = userContext.FacultyCollegeIds.ToList();
         var (data, totalCount) = await studentRegistrationService.GetPagedDataAsync(searchTerm, 1, 99999, collegeIds.Count > 0 ? collegeIds : null);
 
+        // Readiness audit (SEC-9): every exported value goes through EscapeCsv.
+        static string Csv(object? value) => value?.ToString().EscapeCsv() ?? "";
+
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("Reg No,Student Name,Academic Year,Faculty,Contact,Email,Status");
         foreach (var r in data)
         {
-            sb.AppendLine($"\"{r.RegistrationNumber}\",\"{r.FullName}\",\"{r.AcademicYear}\",\"{r.Faculty}\",\"{r.ContactNumber}\",\"{r.Email}\",\"{r.Status}\"");
+            // Readiness audit (SEC-9): EscapeCsv doubles embedded quotes and neutralises
+            // spreadsheet formulas; the hand-built quoting it replaces did neither.
+            sb.AppendLine(string.Join(",",
+                Csv(r.RegistrationNumber), Csv(r.FullName), Csv(r.AcademicYear), Csv(r.Faculty),
+                Csv(r.ContactNumber), Csv(r.Email), Csv(r.Status)));
         }
         var csvBytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
         return File(csvBytes, "text/csv", $"StudentRegistrations_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
@@ -1063,7 +1101,9 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         return Json(programs);
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Index.cshtml sends it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.delete")]
     public async Task<IActionResult> DeleteAjax(int id)
     {
@@ -1082,7 +1122,10 @@ public class StudentRegistrationsController(IStudentRegistrationService studentR
         }
     }
 
+    // Readiness audit (SEC-5): the antiforgery token is now required; Details.cshtml and
+    // Edit.cshtml send it.
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequirePermission("students.edit")]
     public async Task<IActionResult> GenerateRegistrationNumber(int id)
     {

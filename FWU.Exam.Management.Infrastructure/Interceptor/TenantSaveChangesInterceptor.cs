@@ -39,7 +39,9 @@ public class TenantSaveChangesInterceptor(ITenantContext tenantContext, ILogger<
             var currentValue = entry.Property("TenantId").CurrentValue;
             if (currentValue is int id && id != 0) continue;
             entry.Property("TenantId").CurrentValue = tenantContext.TenantId;
-            logger.LogInformation("TenantId {TenantId} set for {EntityType}", tenantContext.TenantId, entry.Entity.GetType().Name);
+            // Readiness audit (PERF-12): Debug, not Information. One line per saved row was
+            // too much for the log during imports.
+            logger.LogDebug("TenantId {TenantId} set for {EntityType}", tenantContext.TenantId, entry.Entity.GetType().Name);
         }
     }
 

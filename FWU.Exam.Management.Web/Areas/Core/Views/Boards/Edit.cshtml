@@ -131,6 +131,8 @@
                         url: '/Core/Boards/CreateCountry',
                         type: 'POST',
                         contentType: 'application/json',
+                        @* Readiness audit (SEC-5): CreateCountry now checks the antiforgery token. *@
+                        headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
                         data: JSON.stringify({ name: name }),
                         success: function (result) {
                             var opt = new Option(result.text, result.id, true, true);

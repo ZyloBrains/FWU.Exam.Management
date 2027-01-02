@@ -313,7 +313,9 @@
     </div>
 </div>
 
+@* Readiness audit (SEC-5): the token below is sent with the two bulk account requests of this page. *@
 @section Scripts {
+    @Html.AntiForgeryToken()
     <link href="~/lib/select2/css/select2.min.css" asp-append-version="true" rel="stylesheet" />
     <script src="~/lib/select2/js/select2.min.js" asp-append-version="true"></script>
     <style>
@@ -627,9 +629,11 @@
                     this.alertMessage = '';
 
                     try {
+                        @* Readiness audit (SEC-5): CreateUsersFromRegistrations now checks the antiforgery token. *@
                         var headers = {
                             'Content-Type': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
                         };
 
                         var response = await fetch('@Url.Action("CreateUsersFromRegistrations", "User")', {
@@ -667,9 +671,14 @@
                     this.alertMessage = '';
 
                     try {
+                        @* Readiness audit (SEC-5): CreateUsersFromFilters now checks the antiforgery token. *@
                         var response = await fetch('@Url.Action("CreateUsersFromFilters", "User")', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                            },
                             body: JSON.stringify({
                                 collegeId: this.filterCollegeId ? parseInt(this.filterCollegeId) : null,
                                 facultyId: this.filterFacultyId ? parseInt(this.filterFacultyId) : null,

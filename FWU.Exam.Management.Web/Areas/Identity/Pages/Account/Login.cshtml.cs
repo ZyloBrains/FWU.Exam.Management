@@ -79,11 +79,15 @@ public class LoginModel(SignInManager<AppUser> signInManager, UserManager<AppUse
 
         if (ModelState.IsValid)
         {
-            logger.LogWarning("Login attempt for: {Input}", Input.EmailOrRegNumber);
+            // Readiness audit (SEC-14): Debug only. At Warning these two lines put every
+            // sign-in name (registration numbers and email addresses) into the log file.
+            // Failed and successful sign-ins are already recorded in the audit log.
+            logger.LogDebug("Login attempt for: {Input}", Input.EmailOrRegNumber);
             var isEmailLogin = Input.EmailOrRegNumber != null && Input.EmailOrRegNumber.Contains('@');
             var user = await ResolveUserAsync(Input.EmailOrRegNumber);
-            logger.LogWarning("Resolved user: {UserId}, UserName: {UserName}, IsActive: {IsActive}, PasswordHash present: {HasHash}",
-                user?.Id, user?.UserName, user?.IsActive, user?.PasswordHash != null);
+            // Readiness audit (SEC-14): the user name is no longer part of this line.
+            logger.LogDebug("Resolved user: {UserId}, IsActive: {IsActive}, PasswordHash present: {HasHash}",
+                user?.Id, user?.IsActive, user?.PasswordHash != null);
 
             if (user != null)
             {

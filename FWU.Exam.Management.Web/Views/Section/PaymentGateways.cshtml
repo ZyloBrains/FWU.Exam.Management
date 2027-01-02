@@ -1,14 +1,15 @@
-@inject SignInManager<AppUser> SignInManager
-@inject UserManager<AppUser> UserManager
+@inject FWU.Exam.Management.Domain.Interfaces.IUserContext CurrentUser
 @inject IPermissionService PermissionService
 
 @{
     ViewData["Title"] = "Payment Gateways";
 
-    var sectionUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
-    var isSuperAdmin = sectionUser != null && await UserManager.IsInRoleAsync(sectionUser, Role.SuperAdmin);
-    var sectionPermissions = sectionUser != null
-        ? await PermissionService.GetUserPermissionsAsync(sectionUser.Id)
+    // Readiness audit (PERF-5): roles come from the request's user context (already loaded
+    // and cached for this request) instead of three Identity queries per page view.
+    var sectionUserId = CurrentUser.IsAuthenticated ? CurrentUser.UserId : null;
+    var isSuperAdmin = sectionUserId != null && CurrentUser.IsSuperAdmin;
+    var sectionPermissions = sectionUserId != null
+        ? await PermissionService.GetUserPermissionsAsync(sectionUserId)
         : new List<string>();
     bool HasPerm(string permission) => isSuperAdmin || sectionPermissions.Contains(permission);
 }
